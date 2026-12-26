@@ -1,4 +1,5 @@
 import unittest
+from urllib.error import HTTPError
 
 from neighbourhood.openmap import SERVERS, ask
 
@@ -29,6 +30,17 @@ class OpenMap(unittest.TestCase):
 
     def test_a_server_that_gave_up_or_sent_a_page_is_no_answer(self):
         self.assertEqual(self.ask([b'{"remark": "runtime error: timed out", "elements": []}', b"<html>busy</html>", ANSWER]), ANSWER)
+
+    def test_who_is_told_to_wait_waits_that_long(self):
+        busy = HTTPError(SERVERS[0], 429, "Too Many Requests", {"Retry-After": "150"}, None)
+        self.assertEqual(self.ask([busy, busy, busy, ANSWER]), ANSWER)
+        self.assertEqual(self.pauses, [150])
+
+    def test_the_pause_grows_while_nobody_answers(self):
+        with self.assertRaises(SystemExit):
+            self.ask([ConnectionResetError()])
+        self.assertEqual(self.pauses, sorted(self.pauses))
+        self.assertGreater(self.pauses[-1], self.pauses[0])
 
     def test_when_none_answers_the_step_stops_and_says_why(self):
         with self.assertRaisesRegex(SystemExit, "OpenStreetMap does not answer.*reset by peer"):
