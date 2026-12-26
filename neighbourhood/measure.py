@@ -16,3 +16,8 @@ def measure(text):
         return None
     ends = [float(n.replace(",", ".")) for n in found.groups() if n]
     return sum(ends) / len(ends) or None
+
+
+def lanes(tags):
+    """The lanes of a street, 0 where nobody counted them."""
+    return int(measure(tags.get("lanes")) or 0)

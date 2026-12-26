@@ -11,7 +11,6 @@ import io
 import json
 import math
 import time
-import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,7 +18,7 @@ import cv2 as cv
 import numpy as np
 from pyproj import Transformer
 
-from neighbourhood import city
+from neighbourhood import city, openmap
 from neighbourhood.area import AREA_RUNS, E, N, PHOTO, PILOT, PARKS, WORK
 from neighbourhood.district import layer
 from neighbourhood import photo_download
@@ -29,7 +28,6 @@ AGENT = {"User-Agent": city.AGENT}
 # Seconds between two requests to one server.
 APART = 10
 TIMETABLE = "https://www.stm.info/sites/default/files/gtfs/gtfs_stm.zip"
-OVERPASS = "https://overpass-api.de/api/interpreter"
 TERRAIN = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 SPACE = "https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless_3857&styles=&srs=EPSG:3857&bbox={},{},{},{}&width={}&height={}&format=image/jpeg"
 AROUND = AREA_RUNS / "around"
@@ -98,11 +96,7 @@ def open_map():
     for path, query in queries().items():
         if path.exists():
             continue
-        body = urllib.parse.urlencode({"data": f"[out:json][timeout:280];{query}"}).encode()
-        found = ask(OVERPASS, body)
-        if "remark" in json.loads(found):
-            raise SystemExit(f"OpenStreetMap gave up on {path.name}: {json.loads(found)['remark']}")
-        keep(path, found)
+        keep(path, openmap.ask(f"[out:json][timeout:280];{query}"))
         time.sleep(APART)
 
 

@@ -1,6 +1,6 @@
 import unittest
 
-from neighbourhood.measure import measure
+from neighbourhood.measure import lanes, measure
 
 
 class Measure(unittest.TestCase):
@@ -23,6 +23,10 @@ class Measure(unittest.TestCase):
 
     def test_what_says_no_size_is_none(self):
         self.assertEqual([measure(t) for t in (None, "", "inconnu", "0", "-3")], [None] * 5)
+
+    def test_lanes_are_counted_however_they_are_written(self):
+        self.assertEqual([lanes({"lanes": t}) for t in ("4", "3;2", "2.0", "2-3")], [4, 3, 2, 2])
+        self.assertEqual([lanes(t) for t in ({}, {"lanes": ""}, {"lanes": "oui"}, {"lanes": "0"})], [0] * 4)
 
 
 if __name__ == "__main__":

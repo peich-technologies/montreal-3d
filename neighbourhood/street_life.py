@@ -19,6 +19,7 @@ import shapely.ops
 
 from neighbourhood import area, clear_ways, cycle_lanes, seam
 from neighbourhood.area import E, N
+from neighbourhood.measure import lanes as lane_count
 
 PUBLIC = area.PUBLIC / "district"
 DRIVEN = {"residential", "tertiary", "secondary", "primary", "unclassified", "living_street"}
@@ -818,7 +819,7 @@ def build(folder):
         b = cross_edge(s, 1)
         if a is not None and b is not None and b - a > 25:
             a, b = lines.get(-1, a + 1), lines.get(1, b - 1)
-            count = int(s.tags.get("lanes", 0) or 0) if str(s.tags.get("lanes", "")).isdigit() else 0
+            count = lane_count(s.tags)
 
             def along(offset, wide, color, dash=0, gap=0):
                 t = a

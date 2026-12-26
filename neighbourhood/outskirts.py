@@ -8,6 +8,7 @@ from pyproj import Transformer
 from neighbourhood.around import ways
 from neighbourhood import seam
 from neighbourhood.district import E, N
+from neighbourhood.measure import lanes as lane_count
 
 _LON, _LAT = Transformer.from_crs(2950, 4326, always_xy=True).transform(E, N)
 # Latitudes and longitudes between which the saved files are complete: 3 km north and south of the
@@ -28,10 +29,9 @@ MEADOWS = {"grass", "cemetery", "recreation_ground"}
 
 def width(tags):
     kind = tags["highway"]
-    lanes = tags.get("lanes", "")
-    if kind in LANE and lanes.isdigit():
+    if kind in LANE and (lanes := lane_count(tags)):
         # A lane of parked cars or a shoulder lies on either side.
-        return LANE[kind] * int(lanes) + 2.4
+        return LANE[kind] * lanes + 2.4
     if tags.get("service") == "parking_aisle":
         return 6.0
     if tags.get("service") == "driveway":

@@ -23,11 +23,11 @@ import numpy as np
 import shapely as sh
 from shapely import affinity
 
+from neighbourhood import openmap
 from neighbourhood.area import E, N, PLACE, PUBLIC
 
 OUT = PLACE / "fuelStations.json"
 REGISTER = "https://regieessencequebec.ca/stations.geojson.gz"
-OVERPASS = "https://overpass-api.de/api/interpreter"
 # How far from the middle of the map a visitor can go, and a little more.
 REACH = (2790, 2540)
 
@@ -254,12 +254,11 @@ def settled(canopy, roof):
     return affinity.translate(canopy, dx, dz)
 
 
-def fetch(path, url, data=None):
+def fetch(path, url):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         # curl trusts what the system trusts, which includes the province's certificate.
-        body = ["--data-urlencode", f"data={data}"] if data else []
-        found = subprocess.run(["curl", "-fsSL", "--max-time", "120", "-A", "open-map-reader/1.0", *body, url], capture_output=True, check=True).stdout
+        found = subprocess.run(["curl", "-fsSL", "--max-time", "120", "-A", "open-map-reader/1.0", url], capture_output=True, check=True).stdout
         path.write_bytes(gzip.decompress(found) if found[:2] == b"\x1f\x8b" else found)
     return json.loads(path.read_text())
 
@@ -288,7 +287,10 @@ def surroundings(folder, stations):
 
     to_map = Transformer.from_crs(4326, 2950, always_xy=True).transform
     lines = "".join(f'way(around:75,{s["lat"]:.6f},{s["lon"]:.6f})["building"];way(around:75,{s["lat"]:.6f},{s["lon"]:.6f})["highway"];nwr(around:75,{s["lat"]:.6f},{s["lon"]:.6f})["amenity"~"fuel|car_wash"];' for s in stations)
-    record = fetch(folder / "surroundings.json", OVERPASS, f"[out:json][timeout:100];({lines});out tags geom;")
+    path = folder / "surroundings.json"
+    if not path.exists():
+        path.write_bytes(openmap.ask(f"[out:json][timeout:100];({lines});out tags geom;"))
+    record = json.loads(path.read_text())
     found = []
     for e in record["elements"]:
         points = [e] if e["type"] == "node" else e.get("geometry") or []

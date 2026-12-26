@@ -19,6 +19,7 @@ from pyproj import Transformer
 
 from neighbourhood import area
 from neighbourhood.area import E, N
+from neighbourhood.measure import lanes as lane_count
 from neighbourhood.measure import measure
 
 OUT = area.PUBLIC / "around"
@@ -205,7 +206,7 @@ def raised_roads(path, floor, reach=(2300, 2300), deck=8.4, slope=0.05):
                 heapq.heappush(queue, (far + more, q))
     result = []
     for tags, line in rows:
-        lanes = int(measure(tags.get("lanes")) or 1)
+        lanes = lane_count(tags) or 1
         width = 3.6 * lanes + (2.4 if lanes > 1 else 2.6)
         along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
         t = np.linspace(0, along[-1], max(2, math.ceil(along[-1] / 12) + 1))

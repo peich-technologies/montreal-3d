@@ -9,6 +9,8 @@ from neighbourhood.outskirts import drawn, sort, width
 class Outskirts(unittest.TestCase):
     def test_a_wide_street_has_all_its_lanes(self):
         self.assertAlmostEqual(width({"highway": "secondary", "lanes": "4"}), 15.6)
+        self.assertAlmostEqual(width({"highway": "secondary", "lanes": "4;3"}), 15.6)
+        self.assertAlmostEqual(width({"highway": "secondary", "lanes": "deux"}), 10)
         self.assertEqual(width({"highway": "corridor"}), 0)
 
     def test_each_line_becomes_its_own_kind_of_ground(self):
