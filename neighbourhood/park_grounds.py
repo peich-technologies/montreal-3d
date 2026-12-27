@@ -201,6 +201,7 @@ def compile_grounds(park, known, source):
     built = sh.union_all([sh.Polygon(r["rings"][0]) for r in known["buildings"]])
     sh.prepare(built)
     blocked = sh.union_all([streets, built.buffer(0.2)])
+    beside = built.buffer(0.3)
     yards = [g for t, _, g in features if t.get("leisure") == "schoolyard" and g.geom_type == "Polygon"]
     land = sh.union_all([border, *yards]).buffer(1.5)
 
@@ -248,7 +249,7 @@ def compile_grounds(park, known, source):
             continue
         if leisure == "swimming_pool" and not border.contains(shape.centroid):
             continue
-        shape = shape.difference(built.buffer(0.3)) if leisure != "dog_park" else shape
+        shape = shape.difference(beside) if leisure != "dog_park" else shape
         shape = max(sh.get_parts(shape), key=lambda g: g.area)
         park.photo = photograph(source, shape)
         if leisure == "pitch":
@@ -304,7 +305,7 @@ def compile_grounds(park, known, source):
             if any(f.exterior.distance(line.centroid) < 2 for f in fields):
                 continue
             # Railway fences are drawn right across the streets that pass over or under the tracks.
-            for piece in sh.get_parts(sh.line_merge(line.difference(blocked).difference(built.buffer(0.3)))):
+            for piece in sh.get_parts(sh.line_merge(line.difference(blocked).difference(beside))):
                 if piece.length > 2:
                     park.fence("mesh", 1.2, piece.coords)
     shelters = []
