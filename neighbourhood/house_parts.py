@@ -6,6 +6,9 @@ Plans use centimetres: x to the right, y down with the ground at 860, z towards 
 import math
 from collections import defaultdict
 
+import numpy as np
+
+from neighbourhood.house_colour import lab
 from neighbourhood.house_reader import NUMBER, choice, many, thing
 from neighbourhood.wall_textures import SURFACES
 
@@ -32,6 +35,8 @@ SCHEMA = thing(
     dormers=many(thing(x=NUMBER, width=NUMBER, top=NUMBER, bottom=NUMBER, color=COLOR)),
     signs=many(thing(**PLACE, board={"type": ["string", "null"]}, letters=COLOR, text={"type": "string"})),
 )
+# The least a support of brick measures, in centimetres, and how near its colour comes to the wall.
+PIER, ALIKE = 24, 10
 MATERIALS = {"brick": None, "stone": "cut_stone"}
 
 
@@ -136,7 +141,7 @@ def columns(plan, box):
             raise ValueError("Invalid column")
         y = (c["top"] + c["bottom"]) / 2
         if not c["round"]:
-            box(x, y, z, w, tall, w, c["color"])
+            box(x, y, z, w, tall, w, c["color"], surface(plan) if c.get("masonry") else None)
             continue
         side = w * 0.93
         for turn in (0, math.pi / 4):
@@ -286,12 +291,13 @@ def line_up(supports, plan):
     l, _, r, _ = plan["wall"]
     groups = defaultdict(list)
     for c in supports:
+        # Of two balconies side by side, the nearer one is theirs.
         near = [
-            (min(abs(level - c["top"]), abs(level - c["bottom"])), a, b)
-            for a, b, level, *_ in plan.get("decks", []) if b - a > 100
+            (max(a - c["x"], c["x"] - b, 0), off, a, b)
+            for a, b, level, *_ in plan.get("decks", [])
+            if b - a > 100 and (off := min(abs(level - c["top"]), abs(level - c["bottom"]))) < 45
         ]
-        off, a, b = min(near, default=(math.inf, l, r))
-        groups[(a, b) if off < 45 else (l, r)].append(c)
+        groups[min(near)[2:] if near else (l, r)].append(c)
     for (a, b), rows in groups.items():
         first, last = min(c["x"] - c["width"] / 2 for c in rows), max(c["x"] + c["width"] / 2 for c in rows)
         back = max(0, a - first) or min(0, b - last)
@@ -345,6 +351,9 @@ def fit(plan, parts, x, height, eye, doors, here):
                 x=round(u), width=round(max(8, min(110, c["width"] * scale))), out=round(out * 100), top=round(top),
                 bottom=round(foot), round=c["round"], color=c["color"],
             ))
+            # A thick square support in the colour of the wall is laid in its brick.
+            if not c["round"] and c["width"] * scale >= PIER and np.linalg.norm(lab(c["color"]) - lab(plan["brick"])) < ALIKE:
+                rows[-1]["masonry"] = True
     line_up(rows, plan)
     listed("columns", rows)
     listed("fins", [

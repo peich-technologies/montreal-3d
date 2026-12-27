@@ -65,7 +65,7 @@ def elevations(root, readings, lanes={}, shared={}, usual={}, yields={}):
     homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1), "yields": yields.get(k, {})}, lanes.get(k, 1)) for k, h in homes.items()}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
-        if homes[key].get("flat"):
+        if homes[key].get("flat") or house_drawing.one_front(homes[key], reading):
             house, front, hidden = house_drawing.flattened(homes[key], groups[key])
             walls, notes[key] = house_drawing.draw(house, reading, level)
             shapes[key] = house_drawing.extended(front, notes[key]["extended"])

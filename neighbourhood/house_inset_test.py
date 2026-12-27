@@ -46,6 +46,16 @@ class HouseInsetTest(unittest.TestCase):
         self.assertEqual(plan["decks"][0][3], 0.8)
         self.assertFalse(plan["insets"][0]["guard"])
 
+    def test_a_recess_the_map_already_sets_back_is_not_set_back_twice(self):
+        # Found on 6000 Christophe-Colomb: the court between two wings lost its windows and its entrance.
+        court = [recess(3, 5, 0, 7.5, 3.8, guarded=False)]
+        walls = [["f1", 0.0, 3.0, 0.0], ["f2", 3.0, 5.0, -3.9], ["f3", 5.0, 8.0, 0.0]]
+        plans, _ = hd.draw({**HOUSE, "walls": walls}, reading(insets=court))
+        self.assertNotIn("insets", plans["f2"])
+        walls[1][3] = -1.0
+        plans, _ = hd.draw({**HOUSE, "walls": walls}, reading(insets=court))
+        self.assertAlmostEqual(plans["f2"]["insets"][0]["depth"], 280)
+
     def test_recess_gives_way_to_windows_of_the_front_wall(self):
         window = opening("w", "window", "window", 1.2, 2.2, 3.4, 5, 2)
         plan = drawn([recess(2, 6, 3, 5.5)], openings=[window])

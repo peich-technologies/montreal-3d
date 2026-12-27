@@ -42,8 +42,8 @@ FLUSH = 0.2
 LOWEST = 2.6
 SMALLEST = 22
 YARD = 480
-# Entrance steps from end to end, in centimetres.
-NARROWEST, WIDEST = 60, 450
+# Entrance steps from end to end, in centimetres. Wider ones than usual count when the reader is sure.
+NARROWEST, WIDEST, GRANDEST = 60, 450, 800
 SUNKEN = 150
 # Two stairs start level with each other within this many pixels, and share a landing within these centimetres.
 SHARED = 130
@@ -59,6 +59,9 @@ NARROW, SLIVER = 1.2, 0.8
 STRIP = 1.3
 # A mapped wall this many metres before the next one stands forward.
 PROUD = 0.3
+# An opening straddles a mapped joint when it reaches this many metres past it on both sides, and a balcony runs into
+# a wall that stands forward when it reaches so far. A strip farther before the front than `FORWARD` is left alone.
+STRADDLES, RUNS_INTO, FORWARD = 0.25, 0.4, 1.5
 # The measured edge of a roof is a band from this many centimetres on, and ends this far above the openings.
 BAND, ABOVE_HEADS = 12, 6
 # An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
@@ -228,6 +231,36 @@ def flattened(house, rows):
     return {**house, "curb": curb, "walls": [[main["id"], 0.0, house["width"], 0.0]]}, front, hidden
 
 
+def one_front(house, reading):
+    """Whether what was read contradicts the narrow strips that the map sets back or forward beside a front.
+
+    No window goes round a corner, and no balcony runs into a wall that stands before it.
+    """
+    walls = house["walls"]
+    front = max(walls, key=lambda w: w[2] - w[1])
+    strips = [w for w in walls if w is not front]
+    if not strips or house.get("measured") or any(w[2] - w[1] > STRIP or w[3] - front[3] > FORWARD for w in strips):
+        return False
+    frame = Frame(house, reading)
+
+    def past(joint, left, right):
+        """How far a mark from `left` to `right` reaches over a joint, on the side where it reaches less."""
+        a, b = joint
+        return min(a[2] - behind(house, frame, a[0], frame.x(left)), behind(house, frame, b[0], frame.x(right)) - b[1])
+
+    def denied(joint):
+        a, b = joint
+        ahead = b if a is front else a if b is front else None
+        openings = [past(joint, o["box"][0], o["box"][2]) for o in reading["openings"]]
+        rails = [past(joint, r["left"], r["right"]) for r in reading["balconies"]] if ahead and ahead[3] - front[3] > PROUD else []
+        return max(openings, default=0) >= STRADDLES or max(rails, default=0) >= RUNS_INTO
+
+    at = walls.index(front)
+    sides = [list(zip(walls[: at + 1], walls[1 : at + 1])), list(zip(walls[at:], walls[at + 1 :]))]
+    stepped = [[j for j in side if abs(j[0][3] - j[1][3]) >= PROUD] for side in sides]
+    return any(stepped) and all(any(denied(j) for j in side) for side in stepped if side)
+
+
 def blank(plan, width):
     """A plain wall as high as the front that stands before it."""
     l, t, _, g = plan["wall"]
@@ -324,6 +357,16 @@ def owner(house, frame, x):
     return min(house["walls"], key=distance)[0]
 
 
+def mapped_depth(house, frame, name, inset):
+    """How much of the depth of a recess the map already gives the wall it lies on, when it is most of that wall."""
+    walls = house["walls"]
+    at = next(i for i, w in enumerate(walls) if w[0] == name)
+    _, left, right, out = walls[at]
+    if min(right, frame.x(inset["right"])) - max(left, frame.x(inset["left"])) < 0.6 * (right - left):
+        return 0
+    return max(0, max((w[3] for w in walls[max(0, at - 1) : at + 2] if w[0] != name), default=out) - out)
+
+
 def snapped(values, tolerance):
     """Share one height between openings that nearly line up."""
     result = {}
@@ -365,6 +408,15 @@ def below_yard(reading, frame):
     return {
         key for key in reading.get("wells", ())
         if key in boxes and not any(frame.x(boxes[key][0]) - 0.6 < x < frame.x(boxes[key][2]) + 0.6 for x in crossing)
+    }
+
+
+def wickets(reading):
+    """Small doors cut into a garage door, with the garage door that holds each."""
+    garages = [o for o in reading["openings"] if o["kind"] == "garage"]
+    return {
+        o["id"]: g["id"] for g in garages for o in reading["openings"]
+        if KINDS[o["kind"]] in DOORS and all((v - w) * way > 0 for v, w, way in zip(o["box"][:3], g["box"], (1, 1, -1)))
     }
 
 
@@ -763,7 +815,7 @@ def draw(house, reading, level=None):
     heads = snapped({k: v for k, v in levels.items() if k[0] == "head"}, 12)
     feet = snapped({k: v for k, v in levels.items() if k[0] != "head"}, 14)
     where, floors, sunk = {}, {}, {}
-    wells = below_yard(reading, frame)
+    wells, cut = below_yard(reading, frame), wickets(reading)
     for o in reading["openings"]:
         l, t, r, b = o["box"]
         name = owner(house, frame, frame.x((l + r) / 2))
@@ -788,6 +840,9 @@ def draw(house, reading, level=None):
             else:
                 kind, head, foot = basement(kind, head, foot, height(b))
         box = [kind, local(name, frame.x(l)), head, local(name, frame.x(r)), foot]
+        if o["id"] in cut:
+            plans[name].setdefault("wickets", []).append([*box[1:]])
+            continue
         marks[name].append((o["id"], box))
     dropped = []
     placed = {}
@@ -873,6 +928,7 @@ def draw(house, reading, level=None):
         found = [
             n for n in reading.get("insets", []) if owner(house, frame, frame.x((n["left"] + n["right"]) / 2)) == name
         ]
+        found = [{**n, "depth_m": n["depth_m"] - mapped_depth(house, frame, name, n)} for n in found]
         stairs = [height(s["level"]) for s in climbs(outside, frame.scale)]
         house_inset.fit(plan, found, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), stairs, fitted)
         if plan.get("insets"):
@@ -902,7 +958,7 @@ def draw(house, reading, level=None):
         if close["kind"] in ("steps", "shared") and close["right"] - close["left"] > 0:
             # The top step stands at the front of the landing, nearer the camera than the wall.
             ends = [nearer(local(name, frame.x(close[k])), out * 100, eye_at(name)) for k in ("left", "right")]
-            if NARROWEST <= ends[1] - ends[0] <= WIDEST:
+            if NARROWEST <= ends[1] - ends[0] <= (GRANDEST if close.get("sure") else WIDEST):
                 span, foot = ends[1] - ends[0], sum(ends) / 2
                 a, b = min(a, ends[0]), max(b, ends[1])
         a, b = min(a, foot - 45), max(b, foot + 45)

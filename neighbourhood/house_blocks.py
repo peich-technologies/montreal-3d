@@ -733,6 +733,15 @@ def body(plan, box):
         box((l + r) / 2, (t + g) / 2, -start - deep / 2, r - l - 4, g - t - 4, deep, plan["brick"])
 
 
+def wickets(plan, box):
+    """The small doors cut into garage doors, each a leaf with a window in a thin frame."""
+    for l, t, r, b in plan.get("wickets", []):
+        x, w, h = (l + r) / 2, r - l, b - t
+        box(x, (t + b) / 2, -3, w, h, 5, shade(plan["door"], 0.55))
+        box(x, (t + b) / 2 + 2, -1, w - 10, h - 6, 4, plan["door"])
+        box(x, t + h * 0.32, 1, w * 0.6, h * 0.4, 2, "#4c585f")
+
+
 def add(plan, box, rod, rail, lining, cells, named, drawn):
     """Draw every optional part the plan asks for."""
     body(plan, lining)
@@ -741,6 +750,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     facings(plan, box, cells)
     heads(plan, box, named, drawn)
     surrounds(plan, box)
+    wickets(plan, box)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod, named, drawn)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
