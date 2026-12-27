@@ -11,7 +11,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Inputs.** The archives of 26 December with the city's files, the 2018 orthophoto and the built neighbours. OpenStreetMap of the same evening. No Mapillary key, no photo, no reading. The dated BIXI lists came in an archive, as the web archive refuses the machine. Code: branch `parc-extension`, from 35695a7.
 
-**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it waiting for OpenStreetMap. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
+**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it in `gather`, which downloads. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
 
 **What changed for every area.**
 
