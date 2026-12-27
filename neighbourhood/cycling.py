@@ -86,13 +86,18 @@ def display(line, side, walks):
     return moved, round(amount, 2)
 
 
+def number(value):
+    """A number of the city's lists, or 0 where a row has none, as a path along the river that belongs to no street."""
+    return int(value) if value == value and value is not None else 0
+
+
 def segment(group, line, roads, walks):
     rows = sorted(group, key=lambda r: int(r.TYPE_VOIE_CODE), reverse=True)
     r = rows[0]
     kind = KINDS[r.TYPE_VOIE_CODE]
     bidirectional = r.TYPE_VOIE2_CODE in ("44", "84", "31") or len(rows) > 1
     offroad = kind == "offroad"
-    road, link = street(line, int(r.ID_TRC), roads)
+    road, link = street(line, number(r.ID_TRC), roads)
     name = (
         road.ODONYME
         if road is not None
@@ -103,7 +108,7 @@ def segment(group, line, roads, walks):
     distance, flow = alignment(line, road) if road is not None else (None, 0)
     if link != "id":
         flow = 0
-    lanes = sum(int(item.NBR_VOIE) for item in rows)
+    lanes = sum(number(item.NBR_VOIE) for item in rows)
     source = (
         "offroad"
         if offroad
@@ -131,7 +136,7 @@ def segment(group, line, roads, walks):
     return {
         "id": int(r.ID_CYCL),
         "ids": [int(item.ID_CYCL) for item in rows],
-        "roadId": int(r.ID_TRC),
+        "roadId": number(r.ID_TRC),
         "name": name,
         "nameSource": link,
         "kind": kind,
