@@ -27,8 +27,11 @@ export function* busLanes(lanes: Lane[], stops: readonly (readonly number[])[]):
 export const suits = (size: Halves, lane: Lane, served: Set<Lane>) =>
   isBus(size) ? served.has(lane) : !isLarge(size) || lane.main;
 
-/** How gladly someone takes a turn: straight on and along main streets, above all in a truck. */
+/** Radians from which a turn leads back along the lane that it came from, into whoever waits behind. */
+const hairpin = 2.2;
+/** How gladly someone takes a turn: straight on and along main streets, above all in a truck. Nobody turns back round a sharp corner who can go on. */
 export const liking = ({ turn, into }: Turning, size: Halves) => {
+  if (Math.abs(turn) > hairpin) return 0;
   const straight = Math.abs(turn) < 0.5;
   return isLarge(size) ? (straight ? 8 : 1) * (into.main ? 10 : 0.2) : (straight ? 3 : 1) * (into.main ? 1.8 : 1);
 };
