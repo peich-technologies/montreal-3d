@@ -165,5 +165,6 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.
 - [ ] Keep the curve of a stair in the room it has beside a neighbour, and look again at [the homes still held back](LEARNINGS.md#what-a-drawing-could-not-hold). Two on De Chateaubriand (8539–8541, 8545–8547) lost windows in the last build: find out why.
 - [ ] Put a bus stop on the street that its name gives first. [Two of 56 in Parc-Extension](LEARNINGS.md#cloud-build) stand on the side street.
-- [ ] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
-- [ ] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [x] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
+- [x] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [ ] Compare the homes whose front stair reaches over [the edge of a back lane](LEARNINGS.md#walkers-lanes-doors) with a photo: 25 in Villeray, 4 in Parc-Extension.
