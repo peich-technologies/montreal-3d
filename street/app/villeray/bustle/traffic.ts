@@ -154,10 +154,21 @@ export function traffic(
   /** Metres from the front of a mover to the line at the end of its lane. */
   const toLine = (m: Mover) => m.leg.path.long - m.s - m.long;
 
+  /** Whether someone has stood for a while behind another one, or behind others who stand behind that one. */
+  function standsBehind(who: Mover, first: Mover) {
+    let at: Mover | undefined = who;
+    for (let k = 0; k < 6 && at && at.stuck > 4; k++) {
+      if (at.blocker === first) return true;
+      at = movers.has(at.blocker as Mover) ? (at.blocker as Mover) : undefined;
+    }
+    return false;
+  }
   /** Whether nobody would be cut off by going across now. */
   function clearAcross(m: Mover, t: Turning) {
     for (const other of t.crossed)
-      for (const who of holders.get(other) ?? []) if (who !== m) return false;
+      for (const who of holders.get(other) ?? [])
+        // Who has the right to go and stands behind this one waits for it to go first.
+        if (who !== m && !standsBehind(who, m)) return false;
     // A car and a bicycle never turn side by side.
     if (Math.abs(t.turn) > 0.4)
       for (const who of holders.get(t) ?? [])
