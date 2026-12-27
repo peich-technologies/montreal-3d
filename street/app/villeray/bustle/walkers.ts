@@ -247,6 +247,17 @@ export function walkers(
     if (!places.length) return { side: w.side, near: false };
     return { side: places.reduce((a, b) => (cost(b) < cost(a) ? b : a)), near };
   }
+  /** Whether a car that moves is right before someone on the road, who lets it pass. */
+  function passing(w: Walker, rounds: Round[]) {
+    const c = Math.cos(w.heading),
+      s = -Math.sin(w.heading);
+    return rounds.some((r) => {
+      if (r.radius < 0.4 || r.asks || Math.hypot(r.vx, r.vz) < 0.5) return false;
+      const ahead = (r.x - w.x) * c + (r.z - w.z) * s,
+        aside = (r.z - w.z) * c - (r.x - w.x) * s;
+      return ahead > 0 && ahead < r.radius + 0.9 && Math.abs(aside) < r.radius + 0.36;
+    });
+  }
   function go(w: Walker, move: Move) {
     if (w.move === move) return;
     w.before = w.move;
@@ -299,6 +310,7 @@ export function walkers(
         pace = Math.max(pace, Math.min(2.1, (roadOf(w)[1] - w.s) / Math.max(0.5, left - 1)));
       }
     }
+    if (pace && across && w.goes && !w.mate && passing(w, rounds)) pace = 0;
     const long = w.way.path.long;
     const { mate } = w;
     /** Metres a second along the way, of all that they walk. */

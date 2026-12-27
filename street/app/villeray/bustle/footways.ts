@@ -257,6 +257,7 @@ export function footways(
   }
   /** Where people halt between two halves of a crossing: the island or the pavement beside that place, or the place itself where there is none. */
   function refuge(at: Point): Point {
+    if (!road(...at)) return at;
     const spots = [at];
     for (let far = 0.25; far <= halfway; far += 0.25)
       for (let k = 0; k < 24; k++) spots.push([at[0] + Math.cos((k * Math.PI) / 12) * far, at[1] + Math.sin((k * Math.PI) / 12) * far]);
@@ -274,16 +275,26 @@ export function footways(
     let found: { ways: Footway[]; armed: string[] } | undefined;
     if (a !== undefined && b !== undefined && a !== b) {
       const armed: string[] = [];
-      const ways = line.slice(1).map((q, i): Footway => {
-        const p = line[i],
-          first = i === 0,
-          last = i === line.length - 2;
+      // A bend that comes to lie on the sidewalk where the crossing ends is no halt: the way from there to its end leads over no road.
+      const dry = (p: Point, q: Point) => kerbsOf(path([p, q])).reduce((sum, v) => sum + v) >= apart(p, q) - 0.1,
+        idle = (i: number) => line[i] !== given[i] && (dry(line[i - 1], line[i]) || dry(line[i], line[i + 1]));
+      const halts = line.flatMap((_, i) => (i && i < line.length - 1 && !idle(i) ? [i] : [])),
+        stops = [0, ...halts, line.length - 1];
+      const ways = stops.slice(1).map((to, i): Footway => {
+        const from = stops[i],
+          first = from === 0,
+          last = to === line.length - 1;
+        // The longest piece of the painted line says which street this is, wherever they halt.
+        const [p, q] = given
+          .slice(from, to)
+          .map((p, k): [Point, Point] => [p, given[from + k + 1]])
+          .reduce((best, piece) => (apart(...piece) > apart(...best) ? piece : best));
         const under = armUnder(p, q);
         if (under) armed.push(under.node + "," + under.arm.axis);
         // Without a street in sight, it lies across the way over it.
         const street = under?.arm.heading ?? Math.atan2(p[1] - q[1], q[0] - p[0]) + Math.PI / 2;
         return crossingOver(
-          path([...(first ? [endOf(a)] : []), p, q, ...(last ? [endOf(b)] : [])]),
+          path([...(first ? [endOf(a)] : []), ...line.slice(from, to + 1), ...(last ? [endOf(b)] : [])]),
           [first ? a : -1, last ? b : -1],
           under?.node,
           street,
