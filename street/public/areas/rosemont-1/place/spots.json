@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Maisonneuve, Golf municipal de Montréal",
+      "x": 519,
+      "z": 396,
+      "scale": 1050
+    },
+    {
+      "name": "Jardin Botanique",
+      "x": 431,
+      "z": 914,
+      "scale": 1000
+    },
+    {
+      "name": "Parc de la Louisiane",
+      "x": -330,
+      "z": -12,
+      "scale": 380
+    }
+  ],
+  "also": [],
+  "about": []
+}

@@ -1,0 +1,13 @@
+[
+{"id": "6226", "name": "Chatelain / Rosemont", "docks": 23, "x": 447.93, "z": -834.45, "heading": 1.116, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6713", "name": "29e avenue / St-Zotique", "docks": 19, "x": -897.53, "z": 55.52, "heading": -1.993, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6723", "name": "26e avenue / Beaubien", "docks": 15, "x": -724.67, "z": 381.11, "heading": 1.151, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6730", "name": "26e avenue / Bélanger", "docks": 19, "x": -1322.45, "z": 116.85, "heading": 1.138, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6731", "name": "28e avenue / de Bellechasse", "docks": 19, "x": -349.74, "z": 377.59, "heading": -1.988, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6753", "name": "Centre ÉPIC (St-Zotique / 40e avenue)", "docks": 23, "x": -510.67, "z": -648.85, "heading": -0.555, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "7044", "name": "Parc Maisonneuve (Viau / Sherbrooke)", "docks": 23, "x": 976.65, "z": 366.36, "heading": -0.13, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "7125", "name": "Rosemont / Viau", "docks": 23, "x": 136.98, "z": -64.02, "heading": 2.592, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "7126", "name": "41e avenue / Rosemont", "docks": 19, "x": 291.16, "z": -404.07, "heading": -1.988, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8141", "name": "Hôpital Santa Cabrini (de Pontoise / d'Évreux)", "docks": 15, "x": -350.2, "z": -1459.18, "heading": 1.123, "panel": 1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8242", "name": "35e avenue / Beaubien", "docks": 23, "x": -380.05, "z": -190.44, "heading": 1.16, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false}
+]
