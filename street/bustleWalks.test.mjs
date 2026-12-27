@@ -1,5 +1,5 @@
 // Watches people on the sidewalks and over the streets for some minutes.
-import { block, car, covers, crossings, dice, feet, life, litPlaces, lively, onIsland, onWalk, onWay, paved, plan, post, roads, roadway, seenAs, stroll, town, unseen, walkers } from "./bustling.mjs";
+import { corner, block, car, covers, crossings, dice, feet, life, litPlaces, lively, onIsland, onWalk, onWay, paved, plan, post, roads, roadway, seenAs, stroll, town, unseen, walkers } from "./bustling.mjs";
 import { pilot } from "./here.mjs";
 import { leftovers } from "./leftovers.mjs";
 import test from "node:test";
@@ -104,6 +104,7 @@ test("everyone sets out with the white figure of their own crossing", () => {
   const was = new Map();
   let out = 0,
     wrong = 0;
+  // Around lights, which a block of homes need not have near.
   stroll(700, 33, (people, cars) => {
     for (const w of people.all) {
       const before = was.get(w);
@@ -114,7 +115,7 @@ test("everyone sets out with the white figure of their own crossing", () => {
       }
       was.set(w, { goes: w.goes });
     }
-  });
+  }, corner);
   assert.ok(out > 25, `${out} set out`);
   assert.equal(wrong, 0);
 });

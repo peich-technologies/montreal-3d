@@ -439,8 +439,14 @@ test("nobody waits for a signal where a crosswalk leads over an island", () => {
     while (walkLeft(turn, 1 - group, clock) > 0) clock += 0.5;
     const people = walkers(feet, dice(5));
     const w = people.add(0, 0, way, 0, false);
-    for (let t = 0; t < 3; t += 1 / 30) people.advance(1 / 30, (clock += 1 / 30), [], []);
-    assert.ok(!w.stand && (w.way !== way || w.s > 2), "walks on");
+    let farthest = 0;
+    for (let t = 0; t < 3; t += 1 / 30) {
+      people.advance(1 / 30, (clock += 1 / 30), [], []);
+      assert.ok(w.way !== way || !w.stand, "stands");
+      // Where the island leads nowhere else, whoever came to its end walks back along the same way.
+      farthest = Math.max(farthest, w.way === way ? w.s : Infinity);
+    }
+    assert.ok(!w.stand && farthest > 2, "walks on");
   }
 });
 

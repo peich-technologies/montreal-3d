@@ -118,13 +118,14 @@ export const onIsland = covers([
   ...life.unwalked.map((n) => plan.walk[n]),
 ]);
 
-export function stroll(seconds, seed, each) {
+/** Cars and people around a place for some minutes: the block of homes, unless another one is named. */
+export function stroll(seconds, seed, each, place = block) {
   const luck = dice(seed);
   const cars = traffic(town, luck);
   const people = walkers(feet, luck);
   const near = town.lanes.filter((l) => {
     const [x, z] = pointAt(l.drive, l.drive.long / 2);
-    return Math.hypot(x - block[0], z - block[1]) < 220 && l.drive.long > 20;
+    return Math.hypot(x - place[0], z - place[1]) < 220 && l.drive.long > 20;
   });
   for (let i = 0; i < 40; i++) {
     const lane = near[Math.floor(luck() * near.length)],
@@ -133,7 +134,7 @@ export function stroll(seconds, seed, each) {
     if ([...cars.movers].every((m) => Math.hypot(m.x - x, m.z - z) > 11))
       cars.add("car", i, car, lane, s);
   }
-  const walks = feet.near(...block, 110);
+  const walks = feet.near(...place, 110);
   for (let i = 0; i < 40; i++) {
     const way = walks[Math.floor(luck() * walks.length)];
     people.add(i, i % 16, way, luck() * way.path.long, luck() < 0.5);
