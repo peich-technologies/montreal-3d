@@ -1,12 +1,15 @@
 """uv run --with geopandas --with rasterio python -m unittest neighbourhood.extract_test"""
 
+import tempfile
 import unittest
+import zipfile
+from pathlib import Path
 
 import numpy as np
 import shapely as sh
 from rasterio.transform import from_origin
 
-from neighbourhood.extract import NONE, draped, measured, repaired
+from neighbourhood.extract import NONE, draped, measured, repaired, triangles
 
 PLACE = from_origin(100, 200, 1, 1)
 
@@ -19,6 +22,15 @@ class Grids(unittest.TestCase):
         np.testing.assert_allclose(out[:, 0], 0.5, atol=1e-5)
         np.testing.assert_allclose(out[:, 9], 9.5, atol=1e-5)
         self.assertTrue((out[:, 10:] == NONE).all())
+
+    def test_the_corners_and_triangles_of_a_terrain_file_go_by_their_numbers(self):
+        path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "terrain.zip"
+        lines = ['<P id="7">5041733.800 294004.170 52.120</P>', '<P id="2">5041733.9 294004.25 -0.5</P>', '<P id="4">5041730 294000 1</P>', "<F>2 7 4</F>"]
+        with zipfile.ZipFile(path, "w") as pack:
+            pack.writestr("terrain.xml", "<Pnts>\r\n" + "\r\n".join(lines))
+        points, faces = triangles(path)
+        self.assertEqual(points.tolist(), [[294004.17, 5041733.8, 52.12], [294004.25, 5041733.9, -0.5], [294000, 5041730, 1]])
+        self.assertEqual(faces.tolist(), [[1, 0, 2]])
 
     def test_a_roof_is_measured_within_its_rim(self):
         ground = np.full((20, 20), 50, "f")
