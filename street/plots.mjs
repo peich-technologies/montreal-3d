@@ -1,5 +1,6 @@
 // plots.mjs : lays the files of every area that the map shows but the first out in the frame of the first, below public/plots, where the page finds
 // them. The page counts the metres of the whole city from one origin. What the homes of an area need is worked out there anew.
+import "./leave-out.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

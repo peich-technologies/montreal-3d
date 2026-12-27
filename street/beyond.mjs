@@ -1,6 +1,7 @@
 // beyond.mjs : writes district/beyond.bin for every plot, the first area's too: what of the other areas lies along its edge. A plot
 // works out its snow banks, signs and street works with it, so that they do not depend on which neighbours are up. Runs after plots.mjs,
 // whose files all count their metres from one origin.
+import "./leave-out.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { lengthOf, axisPoint, passes } from "./app/villeray/axes.ts";

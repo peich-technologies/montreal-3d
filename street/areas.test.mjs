@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { absent } from "./missing.mjs";
 import test from "node:test";
 import { fuelStations, onForecourt } from "./app/villeray/fuelPlan.ts";
 import { models, siteSpruces } from "./app/villeray/landmarks/index.ts";
@@ -112,4 +113,15 @@ test("what the page needs first is asked for early, in the folder of the area th
   }
   assert.equal(asked.pop(), "/district/homes.bin");
   assert.ok(asked.length === 2 && asked.every((path) => path.startsWith("/areas/petite-patrie/")));
+});
+
+test("a build to look at one area leaves out released ones whose files are not there, and a build for all stops at them", () => {
+  const list = [{ slug: "a", released: true, base: "" }, { slug: "b", released: true, base: "/areas/b" }, { slug: "c", base: "/areas/c" }];
+  assert.deepEqual(shownWith(list, "c").map(({ slug }) => slug), ["a", "b", "c"]);
+  assert.deepEqual(shownWith(list, "c", "b").map(({ slug }) => slug), ["a", "c"]);
+  const there = (base) => base !== "/areas/b";
+  assert.equal(absent(list, "c", there), "b");
+  assert.equal(absent(list, undefined, there), "", "nothing is left out in silence");
+  // Its own files have to be there, whatever is set.
+  assert.equal(absent(list, "b", there), "");
 });

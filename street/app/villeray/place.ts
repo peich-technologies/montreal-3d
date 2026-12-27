@@ -26,10 +26,10 @@ export type Area = {
 };
 /** Every area on the list, those that are still being built too. */
 export const areas = list as unknown as readonly Area[];
-/** The released areas of a list, and the one that somebody works on. */
-export const shownWith = (list: readonly Area[], own?: string) => list.filter((a) => a.released || a.slug === own);
-/** The areas that this map shows. A build with AREA=<slug> shows that one as well (`next.config.mjs` hands it to the page). */
-export const shown = shownWith(areas, process.env.AREA);
+/** The released areas of a list but those that are `missing`, and the one that somebody works on. */
+export const shownWith = (list: readonly Area[], own?: string, missing = "") => list.filter((a) => a.slug === own || (a.released && !missing.split(" ").includes(a.slug)));
+/** The areas that this map shows. A build with AREA=<slug> shows that one as well, and does without released ones that are not on the machine (`next.config.mjs` hands both to the page). */
+export const shown = shownWith(areas, process.env.AREA, process.env.MISSING);
 /** The area of a link. One without or with an unknown `area` means the first. */
 export const areaOf = (search: string) => {
   const asked = new URLSearchParams(search).get("area");
