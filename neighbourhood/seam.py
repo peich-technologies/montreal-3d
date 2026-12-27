@@ -49,8 +49,25 @@ def middle(shapes):
 
 def nearest(points):
     """The place in the list of the area whose quarter holds each point, or is nearest to it."""
-    away = np.stack([sh.distance(q, points) for q in quarters()])
-    return away.argmin(0)
+    shape, points = np.shape(points), np.ravel(np.asarray(points, object))
+    found, away = np.zeros(len(points), int), np.full(len(points), np.inf)
+    # The first of the list that holds a point has it, as nothing is nearer than that.
+    for i, q in reversed(list(enumerate(quarters()))):
+        held = sh.intersects(q, points)
+        found[held], away[held] = i, 0
+    left = np.flatnonzero(away)
+    x, y = sh.get_coordinates(points[left]).T
+    boxes = []
+    for q in quarters():
+        x0, y0, x1, y1 = q.bounds
+        # A quarter is no nearer than its box, but for the last digits.
+        boxes.append(np.hypot(np.maximum(0, np.maximum(x0 - x, x - x1)), np.maximum(0, np.maximum(y0 - y, y - y1))) - 1e-6)
+    for i, (q, box) in enumerate(zip(quarters(), boxes)):
+        close = np.flatnonzero(box <= away[left])
+        far = sh.distance(q, points[left[close]])
+        nearer = far < away[left[close]]
+        found[left[close[nearer]]], away[left[close[nearer]]] = i, far[nearer]
+    return found.reshape(shape)
 
 
 def owner(shapes):
