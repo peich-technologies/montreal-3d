@@ -19,6 +19,7 @@ import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
 import { abroad, borrowed, borrowedShops, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
+import { withoutLooseDoors } from "./app/villeray/upperDoors.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 import { crowded, tangled } from "./clashes/neighbours.mjs";
 import { all } from "./clashes/world.mjs";
@@ -31,9 +32,9 @@ const read = readIn(folder);
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn))));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn)))));
 // The same walls with plain shop fronts, which decide who lends to whom.
-const common = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(withShops(d, stores)));
+const common = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(withShops(d, stores))));
 const place = read("district"),
   { buildings } = place;
 const records = read("roofs");
@@ -50,7 +51,7 @@ function neighbours() {
   const [x, z] = shiftOf(areas[0], area),
     [east, south] = place.middle ?? [0, 0],
     shifted = [x + east, z + south];
-  const drawn = read("facades").map((d) => roofWithinLot(clearStairs(withShops(d, stores)))).filter((d) => !tangled(d));
+  const drawn = read("facades").map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores))))).filter((d) => !tangled(d));
   return abroad(models(buildings, bindDrawings(buildings, drawn)), shifted);
 }
 let guests = neighbours();
@@ -133,6 +134,7 @@ const town = {
   cuts: fine(cuts.map(quads)),
   hedges: fine(hedges),
   walks: fine(walks),
+  lanes: read("streetlife").alleys.map(([, , , ring]) => ring),
 };
 const version = createHash("sha256")
   .update(JSON.stringify([drawn, portraits.plain, town, records]))
