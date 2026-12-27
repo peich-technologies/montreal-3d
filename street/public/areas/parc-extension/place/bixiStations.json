@@ -1,0 +1,10 @@
+[
+{"id": "6155", "name": "Parc St-Roch (Ball / Durocher)", "docks": 15, "x": 106.16, "z": -307.89, "heading": 2.739, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "6503", "name": "Métro Parc (Hutchison / Ogilvy)", "docks": 33, "x": 668.58, "z": -117.83, "heading": -1.965, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "6728", "name": "Wiseman/ Ogilvy", "docks": 19, "x": 437.83, "z": 314.26, "heading": -1.971, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6745", "name": "Jean-Talon / de l'Épée", "docks": 15, "x": 691.32, "z": 152.96, "heading": -0.4, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "6746", "name": "Métro Acadie (de l'Acadie / Beaumont)", "docks": 21, "x": 729.58, "z": 624.69, "heading": -1.995, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
+{"id": "7001", "name": "Ball / Bloomfield", "docks": 11, "x": -5.04, "z": -92.34, "heading": -0.381, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8075", "name": "Durocher / Beaumont", "docks": 19, "x": 1048.23, "z": 131.46, "heading": -1.969, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8228", "name": "Parc Howard (de l'Épée / de Liège)", "docks": 21, "x": -740.83, "z": -462.69, "heading": -1.944, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false}
+]

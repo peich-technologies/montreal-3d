@@ -1,0 +1,6 @@
+{"date":"2026-12-25","permits":[
+{"id":"OCC-2603LX01371859","start":"2026-03-02","end":"2026-12-31","reason":"Entretien","by":"arboclinique inc.","x":766.1,"z":383.2,"impacts":[{"street":"avenue Champagneur","from":"avenue Beaumont","to":"rue Jean-Talon Ouest","width":3,"lane":"parking","walk":"narrowed","far":"","bike":false},{"street":"avenue d'Outremont","from":"avenue Beaumont","to":"rue Jean-Talon Ouest","width":3,"lane":"parking","walk":"","far":"","bike":false},{"street":"avenue Wiseman","from":"avenue Beaumont","to":"rue Jean-Talon Ouest","width":3,"lane":"parking","walk":"","far":"","bike":false}]},
+{"id":"OCC-2606JE19535145","start":"2026-09-20","end":"2027-12-22","reason":"Construction/rénovation sans excavation","by":"Construction Demathieu & Bard (CDB) inc.","x":-986.4,"z":-600.5,"impacts":[]},
+{"id":"OCC-2611LJ03119997","start":"2026-11-09","end":"2027-01-22","reason":"Construction/rénovation sans excavation","by":"Construction Guillaume Mailhot inc","x":492.2,"z":145.9,"impacts":[]},
+{"id":"OCC-2612EO08428977","start":"2026-04-13","end":"2027-12-17","reason":"Construction/rénovation sans excavation","by":"Construction Demathieu & Bard (CDB) inc.","x":-996.9,"z":-649.7,"impacts":[{"street":"boulevard Crémazie Ouest","from":"boulevard Crémazie Ouest","to":"avenue d'Outremont","width":3,"lane":"traffic","walk":"","far":"","bike":false}]}
+]}

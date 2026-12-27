@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Howard",
+      "x": -816,
+      "z": -533,
+      "scale": 230
+    },
+    {
+      "name": "Barclay",
+      "x": -190,
+      "z": 22,
+      "scale": 190
+    },
+    {
+      "name": "Parc Saint-Roch",
+      "x": 60,
+      "z": -362,
+      "scale": 190
+    }
+  ],
+  "also": [],
+  "about": []
+}
