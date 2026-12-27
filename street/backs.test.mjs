@@ -3,7 +3,11 @@ import "./here.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { inLanes, upperDoors } from "./clashes/backs.mjs";
+import { overLanes } from "./clashes/neighbours.mjs";
+import { Solids } from "./clashes/solids.mjs";
+import { front } from "./clashes/things.mjs";
 import { code, world } from "./clashes/world.mjs";
+import { leftovers } from "./leftovers.mjs";
 
 const map = world();
 const some = (list, tell) => `${list.length}: ${list.slice(0, 6).map(tell).join(", ")}`;
@@ -13,6 +17,15 @@ test("no gallery and no stair stands in the way through a back lane", () => {
   assert.ok(map.data.lanes?.length > 0, "the homes know no lanes: run homes.mjs again");
   const met = inLanes(map);
   assert.equal(met.length, 0, some(met, ({ kind, at }) => `${kind} at ${place(at)}`));
+});
+
+test("hardly any stair before a home reaches into the lane at its side", () => {
+  const fronts = [...map.shown, ...map.lent],
+    solids = new Solids();
+  fronts.forEach((d, i) => front(solids, d, i, map));
+  const over = new Set([...overLanes(solids, { lanes: map.data.lanes, ground: map.ground })].map(({ i }) => fronts[solids.owners[i]].name));
+  if (process.env.SHOW) console.log(over.size, "homes");
+  assert.ok(over.size <= leftovers.frontsInLanes, `${over.size}, at most ${leftovers.frontsInLanes}: ${[...over].slice(0, 6).join("; ")}`);
 });
 
 test("a door on an upper floor opens onto a gallery, a balcony or a stair", () => {

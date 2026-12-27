@@ -65,6 +65,7 @@ const lenders = new Set(
 );
 guests = guests.filter(({ drawing }) => lenders.has(drawing.name));
 
+const lanes = read("streetlife").alleys.map(([, , , ring]) => ring);
 const { data, edges, fields } = settle(read("district"), stores, { outlines: grounds, replaced, shore });
 const step = (x, z) => pavementHeight(data.heights, x, z) + sidewalkRise,
   ground = (x, z) => height(data.heights, x, z);
@@ -92,7 +93,7 @@ const lentBy = (plans) => all(borrowed(data, plans, step, ground));
 /** Which homes stand in the stairs, balconies and porches of the next one. */
 const meeting = (drawings, { homes, bound, plans }) => {
   const shown = new Set(bound.values());
-  return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground });
+  return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground, lanes });
 };
 const sections = (plans) =>
   [...plans].flatMap(([face, plan]) => typicalDrawings(face, plan, 8).map((d, i) => ({ plan, i, key: standsAt(d) })));
@@ -134,7 +135,7 @@ const town = {
   cuts: fine(cuts.map(quads)),
   hedges: fine(hedges),
   walks: fine(walks),
-  lanes: read("streetlife").alleys.map(([, , , ring]) => ring),
+  lanes,
 };
 const version = createHash("sha256")
   .update(JSON.stringify([drawn, portraits.plain, town, records]))
