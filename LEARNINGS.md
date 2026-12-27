@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="plateau-parts"></a>
+## 2026-12-27 | Can two neighbourhoods that touch be built in one go on a cloud machine?
+
+**Question.** Le Plateau-Mont-Royal is cut in two parts that share a long edge. Can one cloud session build both from open data alone, without a stop, so that the edge between them is clean?
+
+**Inputs.** The archives of 26 December for both parts, with the city's files, the 2018 orthophoto and the built areas beside them. No Mapillary key, no photo, no reading. Code: branch `plateau`, from 529b019.
+
+**Outcome.** The build is running.
+
 <a id="cloud-build"></a>
 ## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
 
