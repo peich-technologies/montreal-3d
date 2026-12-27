@@ -41,7 +41,12 @@ function nearest<R extends readonly (number | string)[]>(rows: readonly R[], x: 
 
 /** Metres within which two posts with the same names mark one corner, and the cosine from which two plates lie over each other. */
 const oneCorner = 2,
-  sameWay = Math.cos(0.35);
+  sameWay = Math.cos(0.35),
+  /** Metres from a post to the middle of its plate. */
+  plateAt = 0.55;
+/** Whether two plates, each by its post and the way it sticks out, hang in one plane over the same place. */
+const overlie = ([[x, z], out]: [at: readonly [number, number], out: number], [[u, v], other]: [at: readonly [number, number], out: number]) =>
+  Math.abs(Math.sin(out - other)) < Math.sin(0.35) && Math.hypot(x + Math.cos(out) * plateAt - u - Math.cos(other) * plateAt, z - Math.sin(out) * plateAt - v + Math.sin(other) * plateAt) < 0.45;
 /**
  * Works out what hangs where, from what stands on the streets. A crossing on the edge of the map has
  * streets and stops of the next one.
@@ -75,10 +80,18 @@ export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "la
     if (Math.cos(first.out - second.out) > sameWay) second.out += Math.PI;
     return { at: [spot[0], spot[1]], on: signal ? "signal" : lamp ? "lamp" : "own", flags };
   });
-  // Where a crossing is drawn as two, both have a plate for the corner that they share.
-  const names = all.filter(
-    (post, i) => !all.slice(0, i).some(({ at, flags }) => Math.hypot(at[0] - post.at[0], at[1] - post.at[1]) < oneCorner && post.flags.every(({ name }) => flags.some((f) => f.name === name))),
-  );
+  // Where a crossing is drawn as two, both have plates for the corner that they share. Each street is named once there.
+  const names: NamePost[] = [];
+  for (const { flags, ...post } of all) {
+    const beside = names.filter(({ at }) => Math.hypot(at[0] - post.at[0], at[1] - post.at[1]) < oneCorner);
+    const own: Flag[] = [];
+    for (const flag of flags) {
+      if (beside.some((other) => other.flags.some(({ name }) => name === flag.name))) continue;
+      const free = [flag.out, flag.out + Math.PI].find((out) => ![...beside, { at: post.at, flags: own }].some(({ at, flags }) => flags.some((other) => overlie([post.at, out], [at, other.out]))));
+      own.push(free === undefined ? flag : { ...flag, out: free });
+    }
+    if (own.length) names.push({ ...post, flags: own });
+  }
   return {
     names,
     tabs,

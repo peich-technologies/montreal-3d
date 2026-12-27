@@ -150,6 +150,15 @@ test("one corner has one post with its two names, and streets that go the same w
   assert.deepEqual(square.flags.map(({ out }) => out), [0, 1.2]);
 });
 
+test("two corners less than two metres apart name each street once, and no plate lies over another", () => {
+  // The shape of a real corner, moved to the origin: two streets go nearly the same way, and a third one is on both posts.
+  const plates = [[0, 0, 0, 2.55, 1, -2.14], [-0.42, -1.91, 0, -0.51, 2, -0.6]];
+  const { names } = signPlan({ ...life, axes: [], signals: [], stops: [], lamps: [], buses: [], names: ["Rue A", "Rue B", "Rue C"], plates }, { ...wayside, lines: [], signs: [], boards: [] });
+  assert.deepEqual(names.flatMap(({ flags }) => flags.map(({ name }) => name)).sort(), ["Rue A", "Rue B", "Rue C"]);
+  const at = names.flatMap(({ at, flags }) => flags.map(({ out }) => [at[0] + Math.cos(out) * 0.55, at[1] - Math.sin(out) * 0.55, out]));
+  for (const [i, p] of at.entries()) for (const q of at.slice(i + 1)) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.45 || Math.abs(Math.sin(p[2] - q[2])) > 0.34);
+});
+
 test("the sheet takes no more of the graphics memory than it is worth", async () => {
   for (const [name, most] of [["faces", 2048], ["faces-phone", 1448]]) {
     const { width, height } = await sharp(fileURLToPath(new URL(`signs/${name}.webp`, files))).metadata();
