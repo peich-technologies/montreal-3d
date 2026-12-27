@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="ahuntsic"></a>
+## 2026-12-27 | What do a river, expressways and five parts at once show about a build from open data?
+
+**Question.** Ahuntsic is larger than one map, so it is built in five parts. It lies along the Rivière des Prairies, with bridges, the expressways 15, 19 and 40 and railways. Do the five parts build one after the other, are the edges between them clean, and which classes of things go wrong at water, bridges and ramps?
+
+**Inputs.** The archives of 27 December with the files of the city, the 2018 orthophoto, the dated BIXI lists and the built files of Villeray, Parc-Extension and two parts of Saint-Michel. No Mapillary key, no photo, no reading. Ubuntu 24.04, 4 cores, 16 GB. Code: branch `ahuntsic`, from ffd1864.
+
+**Outcome.** Being built.
+
 <a id="rosemont-open-data"></a>
 ## 2026-12-27 | Can two areas that touch each other be built from open data on one cloud machine?
 
