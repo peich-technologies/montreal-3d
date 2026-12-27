@@ -47,7 +47,7 @@ class HouseInsetTest(unittest.TestCase):
         self.assertFalse(plan["insets"][0]["guard"])
 
     def test_a_recess_the_map_already_sets_back_is_not_set_back_twice(self):
-        # Found on 6000 Christophe-Colomb: the court between two wings lost its windows and its entrance.
+        # Found on 6000 Christophe-Colomb, with a court between two wings.
         court = [recess(3, 5, 0, 7.5, 3.8, guarded=False)]
         walls = [["f1", 0.0, 3.0, 0.0], ["f2", 3.0, 5.0, -3.9], ["f3", 5.0, 8.0, 0.0]]
         plans, _ = hd.draw({**HOUSE, "walls": walls}, reading(insets=court))
@@ -57,7 +57,7 @@ class HouseInsetTest(unittest.TestCase):
         self.assertAlmostEqual(plans["f2"]["insets"][0]["depth"], 280)
 
     def test_a_door_half_hidden_in_a_recess_goes_down_to_its_floor(self):
-        # Found on 7661-7675 Saint-Denis: a railing hid the lower half of the doors of a loggia.
+        # Found on 7661-7675 Saint-Denis, where a railing hides the lower half of the doors of a loggia.
         # Where the recess itself was read from the railing up, the door looks lower than it is behind it.
         for sill, floor, head in ((4.1, 3, 5.2), (4.35, 3, 5.2), (4.1, 4.05, 5.1)):
             door = opening("d", "glass_door", "balcony", 3, 4, sill, head, 2)

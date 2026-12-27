@@ -55,7 +55,7 @@ class Parts(unittest.TestCase):
         self.assertEqual([c["x"] for c in rows], [410, 610])
 
     def test_supports_belong_to_the_balcony_they_stand_under(self):
-        # Found on 5968-5976 Christophe-Colomb: the white posts of the right porch stood at the left one.
+        # Found on 5968-5976 Christophe-Colomb, with two porches side by side.
         plan = {"wall": [200, 160, 1200, 860], "decks": [[200, 600, 590, 1.2, "plain"], [700, 1200, 590, 1.2, "plain"]]}
         rows = [dict(x=x, width=20, top=600, bottom=860) for x in (300, 500, 760, 1100)]
         hp.line_up(rows, plan)

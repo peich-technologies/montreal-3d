@@ -121,7 +121,7 @@ class HouseSiteTest(unittest.TestCase):
         self.assertNotIn("roofline", plans["f1"])
 
     def test_a_small_angled_entrance_does_not_replace_the_section_it_stands_on(self):
-        # Found on 6240-6260 Christophe-Colomb: the taller middle of the block was gone.
+        # Found on 6240-6260 Christophe-Colomb, whose taller middle has an angled entrance before it.
         block = dict(left=px(2), right=px(7), top=py(9), projection_m=1.8, color="#774d45")
         entrance = dict(left=px(3.5), right=px(5.5), side=20, top=py(3), projection_m=0.7, spire_top=None, color="#774d45", spire_color="#333333")
         site = {**BARE, "angled": [entrance]}
@@ -130,7 +130,7 @@ class HouseSiteTest(unittest.TestCase):
         self.assertEqual(house_site.angled(site, {**EMPTY, "projecting": [same]}, py(0))["projecting"], [entrance])
 
     def test_a_dormer_read_in_a_wall_gable_is_that_gable(self):
-        # Found on 6665 Christophe-Colomb: a second roof stood behind the gable.
+        # Found on 6665 Christophe-Colomb.
         roof = {**FLAT, "kind": "hip", "eave_y": py(5), "peak_y": py(8)}
         gable = dict(kind="wall_gable", apex=[px(3), py(8)], left_foot=[px(1), py(5)], right_foot=[px(5), py(5)],
                      edge="#eeeeee", face="#e4e4de", sure=True)
@@ -140,7 +140,7 @@ class HouseSiteTest(unittest.TestCase):
         self.assertEqual([d["x"] for d in plan["dormers"]], [850])
 
     def test_a_pitched_roof_stands_over_a_front_with_a_narrow_strip_beside_it(self):
-        # Found on 6664 Christophe-Colomb: 60 cm of mapped wall beside the front made its roof flat.
+        # Found on 6664 Christophe-Colomb, with 60 cm of mapped wall beside the front.
         house = {**HOUSE, "walls": [["f0", 0.0, 0.6, -2.0], ["f1", 0.6, 8.0, 0.0]]}
         roof = {**FLAT, "kind": "hip", "eave_y": py(4), "peak_y": py(5.5)}
         plans, _ = hd.draw(house, reading(site={**BARE, "roof": roof}, trim=EMPTY))

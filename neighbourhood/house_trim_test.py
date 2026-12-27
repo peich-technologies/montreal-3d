@@ -239,7 +239,7 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(len(plan["roofline"]["steps"]), 1)
 
     def test_a_measured_edge_band_is_drawn_under_a_plain_roof_edge(self):
-        # Found on 6765-6769 Christophe-Colomb: the cream edge was measured from top to bottom and lost.
+        # Found on 6765-6769 Christophe-Colomb, whose cream edge is measured from top to bottom.
         finish = {**reading()["finish"], "roof_edge_color": "#eeeadb", "roof_edge_bottom": py(7.2)}
         plan, _ = drawn({}, finish=finish)
         l, t, r, _ = plan["wall"]
@@ -250,7 +250,7 @@ class HouseTrimTest(unittest.TestCase):
         self.assertNotIn("bands", drawn({}, finish=finish, openings=[window])[0])
 
     def test_the_front_of_a_porch_gable_takes_its_measured_colour(self):
-        # Found on 5842 Christophe-Colomb: a white gable under a dark roof was drawn dark.
+        # Found on 5842 Christophe-Colomb, with a white gable under a dark roof.
         cover = dict(over="balcony", kind="gable", left=px(3), right=px(5), wall_y=py(6), front_y=py(5), depth_m=1.5,
                      posts=False, color="#6a5654", post_color="#ffffff")
         gable = dict(kind="porch", apex=[px(4), py(6)], left_foot=[px(3), py(5)], right_foot=[px(5), py(5)],

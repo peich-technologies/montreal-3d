@@ -77,7 +77,7 @@ class ClimbTest(unittest.TestCase):
         self.assertLess(made["flight"][2][-1][0], 600)
 
     def test_stair_along_the_wall_that_heads_for_the_far_end_runs_before_the_balcony(self):
-        # Found on 6212-6214 Casgrain: it left the left end and headed right, and was drawn past the right end.
+        # Found on 6212-6214 Casgrain, whose stair leaves the left end and heads right.
         for leaves, side, start, x in (("left_end", "right", 290, 5.0), ("right_end", "left", 510, 1.5)):
             s = stair(**seen(x, 1.8, self.eye), course="along", side=side, leaves=leaves, sure=False)
             made = house_climb.climb(DECK, start, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE)
@@ -87,7 +87,7 @@ class ClimbTest(unittest.TestCase):
             self.assertGreater((route[-1][0] - route[0][0]) * (1 if side == "right" else -1), 0)
 
     def test_stair_from_a_long_gallery_leaves_where_it_was_seen(self):
-        # Found on 6500-6520 Christophe-Colomb: four metres are less than a quarter of its gallery.
+        # Found on 6500-6520 Christophe-Colomb, where four metres are less than a quarter of the gallery.
         gallery = [200, 2500, 500, 1.2, "access"]
         s = stair(**seen(21.0, 3.2, self.eye), leaves="front")
         made = house_climb.climb(gallery, 2100, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE)
