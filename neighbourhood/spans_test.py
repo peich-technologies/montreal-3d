@@ -56,6 +56,16 @@ class Spans(unittest.TestCase):
         self.assertTrue((after[~bad] == levelled(block, bad, X, Y, STEP, spans(roads))[~bad]).all())
         self.assertEqual(after[21, 30], 27)
 
+    def test_two_halves_side_by_side_give_the_same_ground_in_any_order(self):
+        # Two areas get the same ways from the map, one after the other and drawn from either end.
+        tags = {"highway": "secondary", "tunnel": "yes"}
+        one, two = line((176, 198), (224, 198)), line((224, 204), (176, 204))
+        block = grid(lambda x, z: self.bank(x, z) + np.where(z > 201, 0.3, 0))
+        known = np.zeros(block.shape, bool)
+        a = levelled(block, known, X, Y, STEP, spans([(tags, one), ({**tags, "name": "B"}, two)]))
+        b = levelled(block, known, X, Y, STEP, spans([({**tags, "name": "B"}, two.reverse()), (tags, one.reverse())]))
+        np.testing.assert_array_equal(a, b)
+
     def test_a_bridge_carries_its_street_over_a_trench(self):
         # In two pieces, as they often come.
         tags = {"highway": "tertiary", "bridge": "yes", "name": "Boulevard Gouin"}

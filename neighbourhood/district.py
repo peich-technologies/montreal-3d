@@ -113,11 +113,10 @@ def cells(path, step):
         )
         block = a[np.ix_(pz, px)].astype("f")
         bad = (block == f.nodata) | ~np.isfinite(block)
-        if path.parent == BESIDE:
-            # A cut of a neighbour's grid says nothing about what lies past its rim.
-            x, z = np.arange(-W // 2, W // 2 + 1, step) + E, N - np.arange(-H // 2, H // 2 + 1, step)
-            bad |= (x < f.bounds.left) | (x > f.bounds.right)
-            bad |= ((z < f.bounds.bottom) | (z > f.bounds.top))[:, None]
+        # A grid says nothing about what lies past its rim. Two areas that fill the ground beyond both of them then do it alike.
+        x, z = np.arange(-W // 2, W // 2 + 1, step) + E, N - np.arange(-H // 2, H // 2 + 1, step)
+        bad |= (x < f.bounds.left) | (x > f.bounds.right)
+        bad |= ((z < f.bounds.bottom) | (z > f.bounds.top))[:, None]
         return block, bad
 
 

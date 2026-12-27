@@ -103,9 +103,10 @@ def onward(line, start, end):
 
 def levelled(block, bad, x0, y1, step, found):
     """The heights at the nodes of a grid from `x0` east and `y1` south, with every span at the level of its street."""
-    out = block.copy()
+    out, done = block.copy(), np.zeros(block.shape, int)
     # A cut comes last: where a bridge crosses an underpass, the street below is the one that must get through.
-    for way, line, wide in sorted(found, key=lambda s: (-s[0], s[1].wkb)):
+    # Two areas may get the ways in another order, so nothing depends on it.
+    for way, line, wide in sorted(((w, g.normalize(), r) for w, g, r in found), key=lambda s: (-s[0], s[1].wkb)):
         low, high = ends(line, way, block, bad, x0, y1, step)
         unseen = np.isnan([low, high])
         if unseen.all():
@@ -126,7 +127,11 @@ def levelled(block, bad, x0, y1, step, found):
         held = sh.contains_xy(own, x, y) | (sh.contains_xy(reach, x, y) & bad[np.ix_(j, i)])
         t = sh.line_locate_point(line, sh.points(x[held], y[held])) / line.length
         v, u = np.nonzero(held)
-        out[j[v], i[u]] = low + (high - low) * t
+        nodes, height = (j[v], i[u]), low + (high - low) * t
+        # Where two halves of one street overlap, the lower cut and the higher bridge hold.
+        both = np.maximum if way > 0 else np.minimum
+        out[nodes] = np.where(done[nodes] == way, both(out[nodes], height), height)
+        done[nodes] = way
     return out
 
 
