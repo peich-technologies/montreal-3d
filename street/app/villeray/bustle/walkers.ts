@@ -29,7 +29,18 @@ export type Walker = {
   /** Whether it goes over the crossing that it is on, instead of still being before the road. */
   goes?: boolean;
   /** Where it waits to cross, how far that is to the right of the way and behind the kerb, and the road before it. */
-  stand?: { x: number; z: number; aside: number; behind: number; heading: number; there: boolean; road: Point[] };
+  stand?: {
+    x: number;
+    z: number;
+    aside: number;
+    behind: number;
+    heading: number;
+    there: boolean;
+    road: Point[];
+    /** How near it has come to that place, and for how many seconds it has not come nearer. */
+    nearest?: number;
+    tried?: number;
+  };
   /** Where on the road it does not get on, and for how many seconds. */
   held?: { x: number; z: number; t: number };
   /** How far to the right it walks where it does not cross. */
@@ -236,6 +247,17 @@ export function walkers(
     if (!places.length) return { side: w.side, near: false };
     return { side: places.reduce((a, b) => (cost(b) < cost(a) ? b : a)), near };
   }
+  /** Whether a car that moves is right before someone on the road, who lets it pass. */
+  function passing(w: Walker, rounds: Round[]) {
+    const c = Math.cos(w.heading),
+      s = -Math.sin(w.heading);
+    return rounds.some((r) => {
+      if (r.radius < 0.4 || r.asks || Math.hypot(r.vx, r.vz) < 0.5) return false;
+      const ahead = (r.x - w.x) * c + (r.z - w.z) * s,
+        aside = (r.z - w.z) * c - (r.x - w.x) * s;
+      return ahead > 0 && ahead < r.radius + 0.9 && Math.abs(aside) < r.radius + 0.36;
+    });
+  }
   function go(w: Walker, move: Move) {
     if (w.move === move) return;
     w.before = w.move;
@@ -288,6 +310,7 @@ export function walkers(
         pace = Math.max(pace, Math.min(2.1, (roadOf(w)[1] - w.s) / Math.max(0.5, left - 1)));
       }
     }
+    if (pace && across && w.goes && !w.mate && passing(w, rounds)) pace = 0;
     const long = w.way.path.long;
     const { mate } = w;
     /** Metres a second along the way, of all that they walk. */
@@ -458,6 +481,18 @@ export function walkers(
         stand.there = true;
         w.strays = false;
       } else if (far > 0.4) stand.there = false;
+      if (!stand.there) {
+        if (far < (stand.nearest ?? Infinity) - 0.05) [stand.nearest, stand.tried] = [far, 0];
+        else stand.tried = (stand.tried ?? 0) + dt;
+        // Others stand in the way. Nobody pushes through them: this is as good a place to wait.
+        if (stand.tried! > 0.8 && !ways.road(x, z)) {
+          const c = Math.cos(stand.heading),
+            s = -Math.sin(stand.heading);
+          stand.aside += dx * s - dz * c;
+          stand.behind += dx * c + dz * s;
+          Object.assign(stand, { x, z, there: true, nearest: undefined, tried: 0 });
+        }
+      }
       if (stand.there) {
         // They face the other side and its signal, and shift now and then.
         way = stand.heading + Math.sin(clock * 0.31 + w.slot * 2.4) * 0.22;
@@ -485,6 +520,8 @@ export function walkers(
       }
     }
     const astray = !w.alarm && Math.hypot(w.dx, w.dz) > 0.7;
+    // Whoever others keep from getting off the road squeezes through between them.
+    const caught = w.stand && !w.stand.there && ways.road(x, z) ? Math.min(0.32, (w.stand.tried ?? 0) * 0.4) : 0;
     // Nobody walks through a car or through someone else.
     for (let k = 0; k < rounds.length; k++) {
       const dx = home[0] + w.dx - spots[3 * k],
@@ -494,7 +531,7 @@ export function walkers(
       if (dx * dx + dz * dz >= most * most) continue;
       const r = rounds[k];
       const // Between two that stand close, someone on the road turns sideways and squeezes through.
-        room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 5) * 0.3))),
+        room = r.radius + 0.3 - (r.radius < 0.3 ? caught : 0) - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 5) * 0.3))),
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
       // A car that comes too fast is not walked around.
