@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc La Fontaine",
+      "x": 603,
+      "z": 417,
+      "scale": 720
+    },
+    {
+      "name": "Parc Sir-Wilfrid-Laurier",
+      "x": -877,
+      "z": -209,
+      "scale": 420
+    },
+    {
+      "name": "Baldwin",
+      "x": 741,
+      "z": -729,
+      "scale": 330
+    }
+  ],
+  "also": [],
+  "about": []
+}
