@@ -1,0 +1,5 @@
+{"date":"2026-12-25","permits":[
+{"id":"OCC-2605JI23010490","start":"2026-07-03","end":"2026-12-31","reason":"Autre","by":"Énergère Inc.","x":-178.4,"z":710,"impacts":[{"street":"rue Chabanel Ouest","from":"avenue du Parc","to":"rue Meilleur","width":3,"lane":"parking","walk":"","far":"","bike":false}]},
+{"id":"OCC-2610JP24787791","start":"2026-11-01","end":"2026-12-31","reason":"Autre","by":"Sajo Inc.","x":-581.5,"z":335.4,"impacts":[{"street":"rue de Port-Royal Ouest","from":"rue Jeanne-Mance","to":"rue Verville","width":0,"lane":"","walk":"closed","far":"closed","bike":false},{"street":"rue Jeanne-Mance","from":"rue de Port-Royal Ouest","to":"rue Sauvé Ouest","width":3,"lane":"parking","walk":"closed","far":"closed","bike":false}]},
+{"id":"OCC-2612CS08292729","start":"2026-04-12","end":"2027-12-17","reason":"Construction/rénovation avec excavation","by":"Construction Demathieu & Bard (CDB) inc.","x":534.1,"z":1011.1,"impacts":[{"street":"boulevard Crémazie Ouest","from":"rue Jeanne-Mance","to":"boulevard Crémazie Ouest","width":3,"lane":"traffic","walk":"","far":"","bike":false}]}
+]}

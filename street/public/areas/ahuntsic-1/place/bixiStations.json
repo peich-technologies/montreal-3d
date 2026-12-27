@@ -1,0 +1,6 @@
+[
+{"id": "7090", "name": "de St-Firmin / Fleury", "docks": 15, "x": -61.96, "z": 396.13, "heading": 1.038, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "7091", "name": "Fleury / Sackville", "docks": 19, "x": 385.71, "z": -308.0, "heading": 2.607, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8011", "name": "Parc nature de l'Île-de-la-Visitation (Gouin / Bruchési)", "docks": 19, "x": -374.82, "z": -460.58, "heading": -0.25, "panel": 1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8077", "name": "de St-Firmin / Sauvé", "docks": 23, "x": 394.67, "z": 667.94, "heading": 1.034, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false}
+]

@@ -1,0 +1,7 @@
+[
+{"id": "6716", "name": "Francis / Fleury", "docks": 15, "x": -981.95, "z": -338.66, "heading": -1.967, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6726", "name": "Hamel / Sauriol", "docks": 15, "x": -810.65, "z": -85.18, "heading": 1.169, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6733", "name": "Legendre / André-Grasset", "docks": 19, "x": 372.62, "z": 247.42, "heading": 2.584, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6737", "name": "Jacques-Casault / Christophe-Colomb", "docks": 21, "x": 989.96, "z": 975.53, "heading": -1.091, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "7005", "name": "Marquette / Fleury", "docks": 15, "x": -830.35, "z": -711.91, "heading": 1.03, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false}
+]

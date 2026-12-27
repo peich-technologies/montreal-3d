@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Henri-Julien",
+      "x": 229,
+      "z": -355,
+      "scale": 450
+    },
+    {
+      "name": "Parc Saint-Benoît",
+      "x": -998,
+      "z": 346,
+      "scale": 280
+    },
+    {
+      "name": "Parc Saint-Simon-Apôtre",
+      "x": 339,
+      "z": 436,
+      "scale": 260
+    }
+  ],
+  "also": [],
+  "about": []
+}

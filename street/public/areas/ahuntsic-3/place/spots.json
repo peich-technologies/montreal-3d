@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Complexe Sportif Claude-Robillard",
+      "x": 1182,
+      "z": 686,
+      "scale": 490
+    },
+    {
+      "name": "Parc Ahuntsic",
+      "x": -1011,
+      "z": 325,
+      "scale": 480
+    },
+    {
+      "name": "Parc du Boisé-De-Saint-Sulpice",
+      "x": 889,
+      "z": 507,
+      "scale": 350
+    }
+  ],
+  "also": [],
+  "about": []
+}

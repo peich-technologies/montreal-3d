@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc-nature de l'Île-de-la-Visitation",
+      "x": -636,
+      "z": -487,
+      "scale": 680
+    },
+    {
+      "name": "Parc des Hirondelles",
+      "x": 613,
+      "z": -176,
+      "scale": 490
+    },
+    {
+      "name": "Parc Gabriel-Lalemant",
+      "x": 664,
+      "z": 434,
+      "scale": 300
+    }
+  ],
+  "also": [],
+  "about": []
+}

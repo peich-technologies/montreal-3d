@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Jean-Martucci",
+      "x": 596,
+      "z": 525,
+      "scale": 300
+    },
+    {
+      "name": "Parc Saint-Paul-De-La-Croix",
+      "x": -737,
+      "z": 32,
+      "scale": 270
+    },
+    {
+      "name": "Collège Mont Saint-Louis",
+      "x": -1124,
+      "z": -822,
+      "scale": 200
+    }
+  ],
+  "also": [],
+  "about": []
+}

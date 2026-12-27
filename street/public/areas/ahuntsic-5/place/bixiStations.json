@@ -1,0 +1,9 @@
+[
+{"id": "6210", "name": "Métro Sauvé (Berri / Sauvé)", "docks": 21, "x": -270.38, "z": -721.6, "heading": 1.18, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "7002", "name": "Tolhurst / Fleury", "docks": 19, "x": -1089.55, "z": 22.69, "heading": -1.964, "panel": 1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "7006", "name": "Clark / Fleury", "docks": 19, "x": -951.69, "z": -369.34, "heading": -1.973, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "7095", "name": "Chabanel / de l'Esplanade", "docks": 23, "x": 10.89, "z": 318.83, "heading": 2.754, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "7096", "name": "Chabanel / du Parc", "docks": 30, "x": -156.57, "z": 659.24, "heading": -0.394, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "8262", "name": "Legendre / Henri-Julien", "docks": 23, "x": 486.8, "z": -187.13, "heading": -0.376, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8297", "name": "St-Denis / Chabanel", "docks": 19, "x": 318.07, "z": -424.16, "heading": 1.186, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false}
+]

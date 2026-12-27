@@ -1,0 +1,14 @@
+{"date":"2026-12-25","permits":[
+{"id":"OCC-2605VU06590463","start":"2026-05-13","end":"2026-12-31","reason":"Autre","by":"Sidcan Inc.","x":269.7,"z":111.9,"impacts":[]},
+{"id":"OCC-2605XE06589440","start":"2026-05-13","end":"2026-12-31","reason":"Autre","by":"Sidcan Inc.","x":252.4,"z":54.5,"impacts":[]},
+{"id":"OCC-2605XI06591333","start":"2026-05-13","end":"2026-12-31","reason":"Autre","by":"Sidcan Inc.","x":239.3,"z":176.4,"impacts":[]},
+{"id":"OCC-2606YM08219515","start":"2026-06-10","end":"2026-12-31","reason":"Autre","by":"Sidcan Inc.","x":175.9,"z":243.6,"impacts":[]},
+{"id":"OCC-2610IG19459367","start":"2026-10-26","end":"2027-04-01","reason":"Autre","by":"Sidcan Inc.","x":285.4,"z":137.7,"impacts":[]},
+{"id":"OCC-2611AX08246244","start":"2026-11-10","end":"2027-01-15","reason":"S-3 Infrastructure souterraine majeure - Puits d'accès","by":"CMS Entrepreneurs Généraux Inc.","x":199.5,"z":431.5,"impacts":[{"street":"rue de Louvain Est","from":"rue Saint-Hubert","to":"avenue des Solidarités","width":6,"lane":"traffic","walk":"closed","far":"","bike":true}]},
+{"id":"OCC-2611OQ08433815","start":"2026-11-19","end":"2027-07-16","reason":"Construction/rénovation avec excavation","by":"Les Entreprises Christian Arbour","x":-1132.4,"z":-6.3,"impacts":[{"street":"avenue Péloquin","from":"rue Prieur Est","to":"boulevard Henri-Bourassa Est","width":9,"lane":"both","walk":"closed","far":"closed","bike":false}]},
+{"id":"OCC-2611QC04970090","start":"2026-11-09","end":"2027-03-31","reason":"Autre","by":"Sidcan Inc.","x":231.2,"z":40.5,"impacts":[{"street":"avenue Christophe-Colomb","from":"rue de Louvain Est","to":"avenue Christophe-Colomb","width":0,"lane":"","walk":"closed","far":"closed","bike":true}]},
+{"id":"OCC-2612DM00544343","start":"2026-12-03","end":"2027-01-15","reason":"Autre","by":"Sidcan Inc.","x":187.6,"z":302.2,"impacts":[]},
+{"id":"OCC-2612NX14424752","start":"2026-12-19","end":"2027-01-31","reason":"Construction/rénovation sans excavation","by":"ST-DENIS THOMPSON INC.","x":-1418.3,"z":-225,"impacts":[{"street":"avenue Saint-Charles","from":"boulevard Gouin Est","to":"avenue Park Stanley","width":0,"lane":"","walk":"closed","far":"","bike":false}]},
+{"id":"OCC-2612OC06775115","start":"2026-11-09","end":"2027-01-15","reason":"S-3 Infrastructure souterraine majeure - Puits d'accès","by":"CMS Entrepreneurs Généraux Inc.","x":292.3,"z":224.3,"impacts":[{"street":"rue de Louvain Est","from":"avenue des Solidarités","to":"avenue Christophe-Colomb","width":6,"lane":"both","walk":"closed","far":"","bike":true}]},
+{"id":"OCC-2612ZV06775583","start":"2026-11-09","end":"2027-01-15","reason":"S-3 Infrastructure souterraine majeure - Puits d'accès","by":"CMS Entrepreneurs Généraux Inc.","x":234.3,"z":353.6,"impacts":[{"street":"rue de Louvain Est","from":"rue de Louvain Est","to":"avenue Olivier-Maurault","width":6,"lane":"both","walk":"closed","far":"","bike":true}]}
+]}

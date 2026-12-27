@@ -1,0 +1,10 @@
+[
+{"id": "6410", "name": "Métro Crémazie (Crémazie / Lajeunesse)", "docks": 15, "x": 994.79, "z": 1369.73, "heading": -0.547, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "6422", "name": "Chambord / Fleury", "docks": 23, "x": -574.19, "z": -128.75, "heading": -1.963, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
+{"id": "6710", "name": "Péloquin / Fleury", "docks": 14, "x": -647.51, "z": 189.24, "heading": -1.97, "panel": 1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "6736", "name": "Métro Henri-Bourassa (Henri-Bourassa / Millen)", "docks": 16, "x": -1245.13, "z": 209.08, "heading": 2.998, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
+{"id": "7004", "name": "Basile-Routhier / Émile-Jounault", "docks": 19, "x": 726.56, "z": 1167.88, "heading": -1.988, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8013", "name": "Émile-Journault / Christophe-Colomb", "docks": 23, "x": 1065.95, "z": 421.97, "heading": 2.755, "panel": 1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8223", "name": "Collège André-Grasset (Crémazie / Christophe-Colomb)", "docks": 19, "x": 1493.29, "z": 858.68, "heading": -1.383, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
+{"id": "8258", "name": "Collège Ahuntsic (St-Hubert / Émile-Journault)", "docks": 23, "x": 825.99, "z": 838.02, "heading": -1.956, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false}
+]
