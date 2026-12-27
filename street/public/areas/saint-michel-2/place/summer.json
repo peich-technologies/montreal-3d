@@ -1,0 +1,6 @@
+{"date":"2025-08-08","permits":[
+{"id":"OCC-2505AM04165404","start":"2025-05-14","end":"2025-11-30","reason":"Autre","by":"Les entreprises Roseneige","x":769.3,"z":482.4,"impacts":[{"street":"rue des Regrattiers","from":"rue Michel-Jurdant","to":"rue Paul-Boutet","width":3,"lane":"traffic","walk":"","far":"","bike":false}]},
+{"id":"OCC-2507NL24682417","start":"2025-08-02","end":"2025-08-23","reason":"Entretien","by":"ENTREPRISE TECHLINE INC.","x":-447.1,"z":462.5,"impacts":[{"street":"avenue Papineau","from":"rue Barnabé-Larocque","to":"rue de Louvain Est","width":3,"lane":"traffic","walk":"","far":"","bike":false}]},
+{"id":"OCC-2507RH25723288","start":"2025-08-04","end":"2025-08-13","reason":"Autre","by":"Les Pavages Céka","x":1156.8,"z":-54.1,"impacts":[{"street":"10e avenue","from":"rue Jarry Est","to":"rue D'Hérelle","width":6,"lane":"both","walk":"","far":"","bike":false}]},
+{"id":"OCC-2508PV03227421","start":"2025-08-08","end":"2025-08-10","reason":"Égouts et aqueducs - Excavation","by":"Insituform Technologies Limited","x":1139,"z":10,"impacts":[{"street":"9e avenue","from":"rue Jarry Est","to":"rue D'Hérelle","width":9,"lane":"closed","walk":"closed","far":"","bike":false}]}
+]}

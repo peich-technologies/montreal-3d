@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, net, onStreets, outside, sharedEdge, together, within } from "./border.mjs";
+import { away, borders, endsOf, halfWay, loose, middle, net, onStreets, outside, sharedEdge, strayed, stripes, together, within } from "./border.mjs";
 import { groupFor, walkingOnly } from "./app/villeray/bustle/lights.ts";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
@@ -19,6 +19,28 @@ test("a place is found in its quarter, and a thing at its middle", () => {
   assert.equal(away([5, 13], [[0, 10], [10, 10]]), 3);
   assert.deepEqual(halfWay([[0, 0], [2, 0], [10, 0]]), [5, 0]);
   assert.deepEqual(middle(square), { at: [5, 5], size: 100 });
+});
+
+test("a painted crossing that reaches over the edge is one thing, and belongs where its middle is", () => {
+  // Stripes from 0 to 12 m along x, with an edge at 9: four of them lie beyond it.
+  const lines = Array.from({ length: 13 }, (_, x) => [x, -2, x, 2, 0.4]);
+  const rows = stripes([{ lines }], ([x, z]) => [x + 100, z]);
+  assert.deepEqual(rows.map(({ at }) => at[0]), lines.map(([x]) => x + 100));
+  const beyond = ([x]) => x > 109;
+  assert.equal(strayed(rows, beyond).length, 0);
+  assert.equal(strayed(rows, ([x]) => x > 103).length, 13);
+  assert.equal(strayed([{ at: [111, 0] }], beyond).length, 1);
+});
+
+test("a street that goes on in a third area does not end where the edge of two others does", () => {
+  const [p, q, r] = [
+    [[[0, 0], [50, 0]]],
+    [[[50, 0], [90, 0]], [[50, 0.01], [50, 60]]],
+    [[[90, 0], [200, 0]]],
+  ].map((lines) => ({ lists: { axes: lines.map((line) => ({ line })) } }));
+  const all = [p, q].flatMap(endsOf);
+  assert.deepEqual(loose(all, [p, q]).map(({ at }) => at), [[0, 0], [90, 0], [50, 60]]);
+  assert.deepEqual(loose(all, [p, q, r]).map(({ at }) => at), [[0, 0], [50, 60]]);
 });
 
 for (const { between, twice, astray, ends, traffic, heights, pictures } of found) {

@@ -44,8 +44,26 @@ class ClearWaysTests(unittest.TestCase):
         # A house or a park makes it a block.
         district["parks"] = [["Square", *at(35, 0), 180]]
         self.assertEqual(c.unwalked(district, life), [2])
-        district["buildings"].append(dict(rings=band(-2, 2, -0.5, 0.5)))
+        # The shelter of a bus station in the middle of a boulevard does not: no house has room there.
+        district["buildings"].append(dict(rings=band(-8, 8, -0.8, 0.8)))
+        self.assertEqual(c.unwalked(district, life), [2])
+
+    def test_a_house_makes_a_block_of_the_pavement_around_it(self):
+        block = band(-20, 20, -10, 10)
+        district, life = town(walk=[*town()[0]["walk"], [block[0], band(-18, 18, -8, 8)[0]]])
+        district["road"] = [band(-60, 60, -14, 14) + block]
+        self.assertEqual(c.unwalked(district, life), [2])
+        district["buildings"].append(dict(rings=band(-15, 15, -6, 6)))
         self.assertEqual(c.unwalked(district, life), [])
+
+    def test_a_crosswalk_halts_on_the_platform_of_a_bus_station(self):
+        # Two painted halves that end on it, a metre and a half apart, as on Pie-IX.
+        platform = band(-55, 10, -1.6, 1.6)
+        district, life = town(paint=self.zebra(0, -5, -1.9) + self.zebra(0, 1.9, 5), walk=[*town()[0]["walk"], band(-3, 3, -1.4, 1.4)])
+        district["road"] = [band(-60, 60, -6, 6) + platform]
+        district["buildings"].append(dict(rings=band(-50, -20, -1.2, 1.2)))
+        (line,) = c.crosswalks(district, life, dict(crossings=[]))
+        self.assertEqual(sorted(round(self.north(sh.Point(p))) for p in line), [-6, 0, 6])
 
     def test_no_car_stands_on_an_island(self):
         _, life = town(islands=[band(-10, 10, -1, 1)], cars=[[*at(0, 0.6), 0.5, 0, 0, 0], [*at(0, 4), 0.5, 0, 0, 0]])

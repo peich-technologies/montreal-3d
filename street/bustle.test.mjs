@@ -1,5 +1,5 @@
 // Lanes, lights, cyclists and what the streets of an area are made of.
-import { benches, block, car, carRound, cast, corner, crossings, dice, far, feet, floors, footways, gap, life, moves, ours, outdoors, paved, persona, post, roadway, shapes, share, stoops, town, walkers, watch } from "./bustling.mjs";
+import { benches, bicycle, block, car, carRound, cast, corner, crossings, dice, far, feet, floors, footways, gap, life, moves, ours, outdoors, paved, persona, post, roadway, shapes, share, stoops, town, walkers, watch } from "./bustling.mjs";
 import { pilot } from "./here.mjs";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
@@ -9,6 +9,7 @@ import { blind, colourOf, cycle, groupFor, turnsAt, walkingOnly, walkLeft } from
 import { bend, headingAt, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { busLanes, liking, suits } from "./app/villeray/bustle/routes.ts";
 import { steer, upright } from "./app/villeray/bustle/cyclist.ts";
+import { streets } from "./app/villeray/bustle/streets.ts";
 import { traffic } from "./app/villeray/bustle/traffic.ts";
 
 test("a bend starts and ends the way it is told", () => {
@@ -97,6 +98,63 @@ test("cars and bicycles keep moving and never touch", () => {
   assert.ok(touched.size <= 1, `${touched.size} pairs touched`);
   assert.ok(moving / looks > 0.55, `only ${moving / looks} on the move`);
   assert.ok(longest < 75, `someone waited ${longest} s`);
+});
+
+/** Traffic at one crossing for five minutes: how many came, and the longest that someone stood still. */
+function atCorner(axes, stops, seed) {
+  const plan = streets({ axes, signals: [], stops });
+  const middle = plan.arms.findIndex((arms) => arms.length === 3),
+    into = plan.lanes.filter((l) => l.to === middle),
+    luck = dice(seed * 7919),
+    all = traffic(plan, dice(seed));
+  let count = 0,
+    longest = 0;
+  for (let t = 0; t < 300; t += 1 / 30) {
+    for (const lane of into) {
+      const start = Math.max(3, lane.drive.long - 35);
+      if (luck() < 1 / 270 && [...all.movers].every((m) => m.leg.lane !== lane || m.s > start + 13)) {
+        const rides = luck() < 0.3;
+        all.add(rides ? "bicycle" : "car", count++, rides ? bicycle : car, lane, start);
+      }
+    }
+    all.advance(1 / 30, []);
+    // Whoever has left the corner behind is gone, so that nothing jams where the streets end.
+    for (const m of [...all.movers]) if (m.leg.lane && !into.includes(m.leg.lane) && m.s > 25) all.leave(m);
+    for (const m of all.movers) longest = Math.max(longest, m.stuck);
+  }
+  assert.ok(count > 12 * into.length, `${count} came`);
+  return { into, longest };
+}
+
+test("nobody turns back round a sharp corner into the car behind, unless there is no other way", () => {
+  // The shape of a skew corner in Saint-Michel, where a bicycle and the car behind it held each other for a hundred seconds.
+  const skew = [
+    [[[0, 0], [-117.6, -74.3]], 5.8, 6.4, 1, 128.8, 0, 0],
+    [[[0, 0], [-76.8, 17.8]], 6.1, 6.2, 6, 77.5, 0, 0],
+    [[[70.8, 45.2], [0, 0]], 6.1, 6, 11.5, 82.5, 0, 0],
+  ];
+  for (const seed of [1, 2, 3, 4]) {
+    const { into, longest } = atCorner(skew, [[-3.1, 7.9, -2.92]], seed);
+    assert.ok(into.some((l) => l.turns.some((t) => t.turn < -2.2)));
+    assert.ok(longest < 30, `someone waited ${longest.toFixed()} s`);
+  }
+  // Where a street ends, everyone turns around as before.
+  const end = streets({ axes: [[[[0, 0], [100, 0]], 6, 6, undefined, undefined, 0, 0]], signals: [], stops: [] });
+  const m = traffic(end, dice(1)).add("car", 0, car, end.lanes[0], 50);
+  assert.ok(Math.abs(m.next.turn) > 2.6);
+});
+
+test("whoever has the right to go but stands behind another one lets that one go first", () => {
+  // The shape of a corner where a one-way street has no kerb on one side of the crossing, so that its lane ends in the middle of it.
+  const open = [
+    [[[129.1, 80.3], [0, 0]], 4.6, 4.7, 6.5, 151, 0, 1],
+    [[[0, 0], [-152.7, -94.8]], 4.6, 4.5, 1, 173.5, 0, 1],
+    [[[0, 0], [-22.5, 35.4]], 6.5, 6.8, 5, 40.5, 0, 0],
+  ];
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { longest } = atCorner(open, [], seed);
+    assert.ok(longest < 30, `someone waited ${longest.toFixed()} s`);
+  }
 });
 
 test("nobody drives through a red light or past a stop sign", () => {
@@ -213,7 +271,8 @@ test("the sidewalks around a place are laid out one at a time", () => {
 test("the ways on from a corner are worked out a sidewalk at a time", () => {
   let asked = 0;
   const own = footways(life, town, (x, z) => (asked++, paved(x, z)), (x, z) => !post(x, z, 0.35), undefined, roadway);
-  const ids = feet.near(...block, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
+  // Beside lights, where more sidewalks meet than among the homes of a quiet area.
+  const ids = feet.near(...corner, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
   let most = 0,
     whole = 0;
   for (const id of ids) {
@@ -405,8 +464,14 @@ test("nobody waits for a signal where a crosswalk leads over an island", () => {
     while (walkLeft(turn, 1 - group, clock) > 0) clock += 0.5;
     const people = walkers(feet, dice(5));
     const w = people.add(0, 0, way, 0, false);
-    for (let t = 0; t < 3; t += 1 / 30) people.advance(1 / 30, (clock += 1 / 30), [], []);
-    assert.ok(!w.stand && (w.way !== way || w.s > 2), "walks on");
+    let farthest = 0;
+    for (let t = 0; t < 3; t += 1 / 30) {
+      people.advance(1 / 30, (clock += 1 / 30), [], []);
+      assert.ok(w.way !== way || !w.stand, "stands");
+      // Where the island leads nowhere else, whoever came to its end walks back along the same way.
+      farthest = Math.max(farthest, w.way === way ? w.s : Infinity);
+    }
+    assert.ok(!w.stand && farthest > 2, "walks on");
   }
 });
 

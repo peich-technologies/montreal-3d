@@ -9,8 +9,9 @@ import { headingAt, path, pointAt } from "./app/villeray/bustle/path.ts";
 
 test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
   const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => ours(from, to));
-  const lights = [...town.turns.keys()].filter((n) => ours(town.nodes[n])).length;
-  assert.ok(ways.length > 3 * lights, `${ways.length} at ${lights} lights`);
+  // Of a crossroads at the end of the area it may have one street, and the neighbour the others. So the streets at lights count.
+  const arms = [...town.turns.keys()].filter((n) => ours(town.nodes[n])).reduce((sum, n) => sum + town.arms[n].length, 0);
+  assert.ok(ways.length > 0.95 * arms, `${ways.length} beside ${arms} streets at lights`);
   const blind = [],
     wrong = [];
   for (const { from, to, shore, legs } of ways) {
@@ -69,7 +70,7 @@ test("nobody who waits at a crossing walks on the spot behind the others, and al
       if (!w.stand?.there || Math.cos(w.heading - w.stand.heading) < 0.85) away.push([w.x, w.z].map(Math.round).join());
     }
   }
-  assert.ok(waited > 40, `${waited} wait`);
+  assert.ok(waited > 0.4 * town.turns.size, `${waited} wait at ${town.turns.size} lights`);
   assert.deepEqual(away, []);
 });
 
@@ -126,7 +127,8 @@ test("whoever has to wait for a second light halfway over a street stands on an 
 
 test("nobody waits on the road, however full the corner is", () => {
   let on = 0,
-    stood = 0;
+    stood = 0,
+    came = 0;
   for (const way of crossings().filter(({ across, path }) => across.turn && Math.min(...across.kerbs) > 0.8 && path.long > 8).filter((_, i) => i % 5 === 0))
     for (const back of [false, true]) {
       const { turn, group } = way.across;
@@ -134,6 +136,7 @@ test("nobody waits on the road, however full the corner is", () => {
       let clock = 0;
       while (walkLeft(turn, 1 - group, clock) > 0 || walkLeft(turn, 1 - group, clock - 0.2) === 0) clock += 0.1;
       for (let i = 0; i < 9; i++) people.add(i, i, way, 0, back);
+      came += 9;
       for (let t = 0; t < 12; t += 1 / 15) people.advance(1 / 15, (clock += 1 / 15), [], []);
       for (const { stand } of people.all) {
         if (!stand) continue;
@@ -141,7 +144,8 @@ test("nobody waits on the road, however full the corner is", () => {
         if (roadway(stand.x, stand.z)) on++;
       }
     }
-  assert.ok(stood > 2 * town.turns.size, `${stood} wait at ${town.turns.size} lights`);
+  if (process.env.SHOW) console.log({ came, stood, on });
+  assert.ok(came > 0 && stood > 0.75 * came, `${stood} of ${came} wait`);
   assert.equal(on, 0, `${on} of ${stood} wait on the road`);
 });
 

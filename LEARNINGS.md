@@ -19,7 +19,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 - The sheet of sign faces was filled in rows. Part 2 has 208 faces, which cover 88% of the sheet and still found no room. Each now goes to the free place nearest to the top ([`layout.mjs`](street/layout.mjs)). The sheet of part 2 is 98% full.
 - A note about the cycle lane on one carriageway of Saint-Denis lent its side as well as its form. On 22 blocks where the city lists both directions, one lane was laid and the traffic was pushed over the middle. A lane now lies on the side of its own riders.
 - Trees of a median stayed in the traffic when the lanes left a strip too narrow for a trunk. 13 trees stood in lanes, none now.
-- The rule about cycle lanes counted painted and shared streets, which have none. The [builds of Rosemont](#rosemont-open-data) found the same. The rule now asks for a lane on more than 80% of the streets with a protected route, and counts streets instead of the city's pieces of route.
+- The rule about cycle lanes counted painted and shared streets, which have none. The [builds of Rosemont](#rosemont-open-data) found the same. So did those of Saint-Michel, whose wording holds in both parts here.
 
 **After the merge of the repaired crossings, backs and doors (804443a).** Both parts were built again, in 92 and 76 s. No gallery stands in a back lane and no upper door opens onto nothing. Eleven homes have a front stair that reaches into the lane at their side, where the rule allows four in each part. What is left is mostly clearances: trees whose crowns reach into walls (66 and 36), front stairs along lanes in the way of cars, and a street of OpenStreetMap that runs through two buildings.
 
@@ -53,6 +53,31 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limits.** No picture was compared with a photo. No traffic signs from photos. OpenStreetMap turned the machine away for some minutes after the first area. Waiting there cost more than any step.
 
 **Next test.** Join the short pieces between two roadways to the streets, and count the gaps again in all areas.
+
+<a id="saint-michel"></a>
+## 2026-12-27 | What do three new areas that touch each other show about the edges?
+
+**Question.** Saint-Michel is larger than one map, so it is built in three parts that share edges with each other and with Villeray, La Petite-Patrie and Rosemont. Does everything stand once along the edges of the three, and which rules break in an area whose neighbours are not built?
+
+**Inputs.** The archives of 27 December with the files of the city, the 2018 orthophoto, the dated BIXI lists and the built files of Villeray and La Petite-Patrie. No Mapillary key, no photo, no reading. Ubuntu 24.04, 4 cores, 16 GB. Code: branch `saint-michel`, from 32ee3f3.
+
+**Outcome.** The three build in 502, 451 and 540 seconds, about 245 of them in `gather`, which downloads. Between the three parts nothing is in two files, nothing is on the wrong side and the ground is the same. Building the first two again once the third stood changed no byte: the edges come from the list of areas, not from the files of the neighbour. After the merge of 804443a each part still breaks two rules, listed below.
+
+**What changed for every area.**
+
+- Nobody turns back round a corner of more than 2.2 radians when another way is open. The one who turned and the car behind held each other for minutes.
+- Whoever has the right to go, but stands behind the one that waits for it, no longer holds that one back. With both repairs, 3 of 30 runs of seven minutes still jam (six in each of five areas). With the first repair alone it was 8 of 30, 5 of them in part 1.
+- The platform of a bus station is an island. Each one on Pie-IX has a roof, which counted as a house and made the platform a block. Platforms are at most 7.5 m wide and blocks at least 23 m, in all five areas. 34 ends of crosswalks were out of use for this.
+- Checks: a painted crossing is judged at the edge as one thing, a street may go on in a third area, and floors taken from Villeray now count pavement, stop signs, streets at lights or people.
+- The rule about the walking signal looked at four places with one throw of the dice, and one skew corner of Villeray decided it. Ten visits there gave 1.9% of the time against the signal before these areas, 1.4% with the repairs of Rosemont and 1.2% with these. It looks at eight places now, with the same limits.
+
+**Counterexample.** An invented skew corner did not jam without the repair. Only the shape of the real corner did, so the tests hold the real shapes, moved to the origin.
+
+**Still reported.** Lights that are not on the city's list of walking signals: 1re Avenue at Crémazie (148 m from the nearest on the list) and two crossings of Pie-IX (178 m). One halt on bare road at Saint-Michel and Villeray. Two counts of signal posts (17 of 53 in part 2, 30 of 118 in part 1), where half of the crossroads lies in a neighbour's file. Part 2 has no crossing at lights with room for five people, which one rule asks for.
+
+**Limits.** No picture was compared with a photo. Short links within a crossroads have no kerbs, so `street_life.py` leaves them out, and 10 to 24 lanes in each area end there, 24 in Villeray and 17 in La Petite-Patrie. The outline of the quarter has a tail 1,028 m long and 7 m wide.
+
+**Next test.** Give the short links within a crossroads the width of the streets that they join, and count jams and loose ends in all areas before and after.
 
 <a id="walkers-lanes-doors"></a>
 ## 2026-12-27 | Why do people set out late, stand in lanes of cars, and why do doors open onto nothing?

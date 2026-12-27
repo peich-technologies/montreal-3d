@@ -1,0 +1,5 @@
+[
+{"id": "6068", "name": "Jean-Rivard / du Cirque", "docks": 19, "x": 769.9, "z": 60.95, "heading": 2.575, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
+{"id": "8243", "name": "Cité des arts du cirque (Paul-Boutet)", "docks": 19, "x": 849.95, "z": 377.03, "heading": -2.131, "panel": 1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "8247", "name": "Papineau / Émile-Journault", "docks": 27, "x": -564.1, "z": 372.99, "heading": -2.091, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false}
+]

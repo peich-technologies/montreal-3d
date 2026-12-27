@@ -58,6 +58,17 @@ export function middle(ring) {
   return Math.abs(twice) < 1e-6 ? { at: ring[0], size: 0 } : { at: [u + x / (3 * twice), v + z / (3 * twice)], size: Math.abs(twice / 2) };
 }
 
+const across = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
+/** The lines of painted crossings, each with the middle of the crossing that it is a part of. `share.py` keeps a crossing whole. */
+export const stripes = (crossings, move) =>
+  crossings.flatMap(({ lines }) => {
+    const middles = lines.map(across),
+      of = move([0, 1].map((k) => sum(middles.map((p) => p[k])) / middles.length));
+    return middles.map((p) => ({ at: move(p), of }));
+  });
+/** The rows whose place, or that of the thing they are a part of, is where it should not be. */
+export const strayed = (rows, wrong) => rows.filter(({ at, of }) => wrong(of ?? at));
+
 const symbols = [2, 6, 7, 8, 9];
 /** Everything that stands in the files of an area, with its place in the metres of the first one. */
 function things(area, folder) {
@@ -73,7 +84,6 @@ function things(area, folder) {
     wayside = read("signs/wayside");
   const points = (rows, at = (r) => r.slice(0, 2)) => rows.map((r) => ({ at: move(at(r)) }));
   const rings = (rows, of = (r) => r) => rows.map((r) => { const { at, size } = middle(of(r)); return { at: move(at), size }; });
-  const line = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
   const lists = {
     buildings: rings(map.buildings, (b) => b.rings[0]),
     "road pieces": rings(map.road, (r) => r[0]),
@@ -82,16 +92,16 @@ function things(area, folder) {
     trees: points(map.trees),
     benches: points(map.benches),
     ...Object.fromEntries(["cars", "lamps", "stops", "signals", "plates", "hydrants", "buses", "racks", "post", "bins", "poles", "drains", "holes", "bollards", "bikeSigns"].map((n) => [n, points(life[n])])),
-    paint: life.paint.map((r) => ({ at: move(symbols.includes(r[5]) ? r.slice(0, 2) : line(r)) })),
+    paint: life.paint.map((r) => ({ at: move(symbols.includes(r[5]) ? r.slice(0, 2) : across(r)) })),
     islands: rings(life.islands, (r) => r[0]),
     lots: rings(life.lots),
     lanes: rings(life.alleys, (r) => r[3]),
     axes: life.axes.map((a) => ({ at: move(halfWay(a[0])), line: a[0].map(move) })),
     crosswalks: life.crosswalks.map((r) => ({ at: move(halfWay(r)) })),
     "parking signs": points(streets.poles, (p) => [p.x, p.z]),
-    "painted crossings": points(streets.crossings.flatMap((c) => c.lines), line),
+    "painted crossings": stripes(streets.crossings, move),
     "bicycle routes": streets.routes.map((r) => ({ at: move(halfWay(r.points)) })),
-    fences: points(lanes.fences, line),
+    fences: points(lanes.fences, across),
     "things in lanes": points(lanes.things),
     "flower beds": points(forest.beds),
     "yard trees": points(read("greenery/yard-trees"), ([x, z]) => [x / 10, z / 10]),
@@ -231,7 +241,16 @@ const same = { cars: 1.5, bins: 0.4, paint: 0.05, "painted crossings": 0.3, plat
 /** What goes with the lot it stands on, wherever its own middle is. */
 const ofLots = ["fences", "things in lanes"];
 
-export async function measure(p, q) {
+/** Both ends of every street of an area. */
+export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side })));
+/** The ends of streets from which none of these areas goes on. Three of them can meet at one crossing. */
+export function loose(ends, areas) {
+  const meet = net(areas.flatMap(endsOf));
+  return ends.filter(({ at }) => meet(at, 0.021).length < 2);
+}
+
+/** What does not fit between two areas, among all that are on this machine. */
+export async function measure(p, q, all = [p, q]) {
   const edge = sharedEdge(p, q);
   if (edge.length < 20) return undefined;
   const line = net(edge.map((at) => ({ at }))),
@@ -244,19 +263,19 @@ export async function measure(p, q) {
     const both = a.filter(({ at, size }) => other(at, same[kind] ?? 0.3).some((r) => size === undefined || Math.abs(size - r.size) < 0.02 * size + 0.1));
     if (both.length) report.twice[kind] = both.map(({ at }) => at);
     // The published outline of a quarter is simplified by up to 14 cm.
-    const lost = [[a, q], [b, p]].flatMap(([rows, side]) => rows.filter(({ at }) => holds(side, at) && !near(at, 1.2)));
+    const lost = [[a, q], [b, p]].flatMap(([rows, side]) => strayed(rows, (at) => holds(side, at) && !near(at, 1.2)));
     if (lost.length && !ofLots.includes(kind)) report.astray[kind] = lost.map(({ at }) => at);
     report.beside[kind] = [a, b].map((rows) => rows.filter(({ at }) => near(at)).length);
   }
   // Every street that ends beside the edge goes on from there, at a crossroads or as itself.
-  const ends = [p, q].flatMap((side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side }))));
+  const ends = [p, q].flatMap(endsOf);
   const close = ends.filter(({ at }) => near(at, 20));
   const meet = net(ends);
   const apartFrom = net(outside(edge, p, q).map((at) => ({ at })));
   report.ends = {
     all: close.length,
-    // Where the edge itself ends, its street leaves both areas, for one that may not be here.
-    alone: close.filter(({ at }) => meet(at, 0.021).length < 2 && !apartFrom(at, 24).length).map(({ at }) => at),
+    // Where the edge itself ends, its street leaves both areas, for a third one that goes on with it or that may not be here.
+    alone: loose(close, all).filter(({ at }) => !apartFrom(at, 24).length).map(({ at }) => at),
     beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
     joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
     // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.
@@ -302,7 +321,7 @@ export async function borders(from = {}) {
     found = [];
   for (const [i, p] of open.entries())
     for (const q of open.slice(i + 1)) {
-      const report = await measure(p, q);
+      const report = await measure(p, q, open);
       if (report) found.push({ between: [p.area.slug, q.area.slug], ...report });
     }
   return found;

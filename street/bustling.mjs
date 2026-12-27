@@ -118,13 +118,14 @@ export const onIsland = covers([
   ...life.unwalked.map((n) => plan.walk[n]),
 ]);
 
-export function stroll(seconds, seed, each) {
+/** Cars and people around a place for some minutes: the block of homes, unless another one is named. */
+export function stroll(seconds, seed, each, place = block) {
   const luck = dice(seed);
   const cars = traffic(town, luck);
   const people = walkers(feet, luck);
   const near = town.lanes.filter((l) => {
     const [x, z] = pointAt(l.drive, l.drive.long / 2);
-    return Math.hypot(x - block[0], z - block[1]) < 220 && l.drive.long > 20;
+    return Math.hypot(x - place[0], z - place[1]) < 220 && l.drive.long > 20;
   });
   for (let i = 0; i < 40; i++) {
     const lane = near[Math.floor(luck() * near.length)],
@@ -133,7 +134,7 @@ export function stroll(seconds, seed, each) {
     if ([...cars.movers].every((m) => Math.hypot(m.x - x, m.z - z) > 11))
       cars.add("car", i, car, lane, s);
   }
-  const walks = feet.near(...block, 110);
+  const walks = feet.near(...place, 110);
   for (let i = 0; i < 40; i++) {
     const way = walks[Math.floor(luck() * walks.length)];
     people.add(i, i % 16, way, luck() * way.path.long, luck() < 0.5);
@@ -330,8 +331,8 @@ export function atLights() {
   const red = { starts: 0, late: 0, on: 0, against: 0, facing: 0, still: 0 },
     inside = { on: 0, inside: 0, who: new Set() };
   for (const [i, [x, z]] of litPlaces.entries()) {
-    // Four places, and more where some of them have hardly anyone.
-    if (i >= Number(process.env.PLACES ?? 4) && (red.starts > 40 || i >= 12)) break;
+    // Eight places, as one group that is held up in the middle of a street counts for much at fewer. More where some of them have hardly anyone.
+    if (i >= Number(process.env.PLACES ?? 8) && (red.starts > 40 || i >= 12)) break;
     const before = { ...red },
       dt = 1 / 15;
     const { all } = lively(31);

@@ -39,6 +39,8 @@ VERGE = 1.0
 TRUNK = 0.45
 # Pavement that is nowhere wider than this is the kerb of a verge or a ramp.
 KERB = 0.9
+# Metres across that ground between roadways has at its widest when a house stands on it. Platforms of bus stations have up to 7.5, blocks 23 and more.
+HOUSED = 12.0
 
 
 def outline(rings):
@@ -126,18 +128,18 @@ def unwalked(district, life):
     """Numbers of the sidewalk outlines along which nobody walks: on islands, and mere kerbs.
 
     The city draws the pavement of a median or a traffic island like that of a block. The roadway
-    closes around both, but only a block has a house or a park.
+    closes around both, but only a block has a house or a park. A roof on a strip too narrow for a
+    house is the shelter of a bus station in the middle of a boulevard.
     """
     road = union(district["road"] + district["junction"] + life["gaps"]).buffer(0.05).buffer(-0.05)
     walks = [outline(r) for r in district["walk"]]
     frame = sh.box(*sh.union_all([road, *walks]).bounds).buffer(50)
-    homes = sh.STRtree(
-        [outline(b["rings"]).representative_point() for b in district["buildings"]]
-        + [sh.Point(p[1:3]) for p in district.get("parks", [])]
-    )
+    homes = sh.STRtree([outline(b["rings"]).representative_point() for b in district["buildings"]])
+    parks = sh.STRtree([sh.Point(p[1:3]) for p in district.get("parks", [])])
+    block = lambda g: len(parks.query(g, predicate="contains")) or not g.buffer(-HOUSED / 2).is_empty and len(homes.query(g, predicate="contains"))
     islands = [
         g for g in sh.get_parts(frame.difference(road))
-        if not g.intersects(frame.exterior) and not len(homes.query(g, predicate="contains"))
+        if not g.intersects(frame.exterior) and not block(g)
     ]
     tree = sh.STRtree(islands)
     return [

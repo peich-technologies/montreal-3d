@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Collège Reine-Marie",
+      "x": -788,
+      "z": -33,
+      "scale": 280
+    },
+    {
+      "name": "Parc George-Vernot",
+      "x": 607,
+      "z": 456,
+      "scale": 260
+    },
+    {
+      "name": "Parc Sainte-Lucie",
+      "x": -254,
+      "z": -312,
+      "scale": 210
+    }
+  ],
+  "also": [],
+  "about": []
+}
