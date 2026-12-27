@@ -122,12 +122,32 @@ test("both faces of a name plate can be read, and hang over the same place", () 
     const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     assert.ok(cross * plates.normals[i * 3 + 2] > 0);
     for (const [p, [u, v]] of [a, b, c].map((p, k) => [p, uv(k)]))
-      if (u >= emblem[0] && u <= emblem[0] + emblem[2] && 1 - v >= emblem[1] && 1 - v <= emblem[1] + emblem[3]) {
+      // The edges of its picture are sums, which end in another last digit than the number they stand for.
+      if (u > emblem[0] - 1e-9 && u < emblem[0] + emblem[2] + 1e-9 && 1 - v > emblem[1] - 1e-9 && 1 - v < emblem[1] + emblem[3] + 1e-9) {
         assert.ok(p[0] < 0.4, "the emblem hangs beside the post");
         shown++;
       }
   }
   assert.equal(shown, 12);
+});
+
+test("no two name plates hang over the same place", () => {
+  const plates = signPlan(life, wayside).names.flatMap(({ at, flags }) => flags.map(({ name, out }) => ({ name, out, x: at[0] + Math.cos(out) * 0.55, z: at[1] - Math.sin(out) * 0.55 })));
+  const met = plates.flatMap((p, i) =>
+    plates.slice(i + 1).filter((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.45 && Math.abs(Math.sin(p.out - q.out)) < 0.34).map((q) => `${p.name} and ${q.name} at ${p.x.toFixed()},${p.z.toFixed()}`),
+  );
+  assert.deepEqual(met, []);
+});
+
+test("one corner has one post with its two names, and streets that go the same way lead off on either side of it", () => {
+  const corner = (x, z, turn) => [x, z, 0, 0, 1, turn];
+  const plan = (plates) => signPlan({ ...life, axes: [], signals: [], stops: [], lamps: [], buses: [], names: ["Rue A", "Rue B"], plates }, { ...wayside, lines: [], signs: [], boards: [] }).names;
+  const twice = [[0, 0, 0, 0, 1, 1.57], [0.4, 0.9, 1, 1.57, 0, 0], [6, 0, 0, 0, 1, 1.57]];
+  assert.deepEqual(plan(twice).map(({ at }) => at), [[0, 0], [6, 0]]);
+  const [{ flags }] = plan([corner(0, 0, 0.2)]);
+  assert.ok(Math.cos(flags[0].out - flags[1].out) < -0.9);
+  const [square] = plan([corner(0, 0, 1.2)]);
+  assert.deepEqual(square.flags.map(({ out }) => out), [0, 1.2]);
 });
 
 test("the sheet takes no more of the graphics memory than it is worth", async () => {

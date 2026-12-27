@@ -78,6 +78,50 @@ test("people cross with the light, and cars let them", () => {
   assert.ok(jump < 0.45, `someone jumped ${jump} m`);
 });
 
+test("nobody on a crossing walks into the side of a car that rolls past", () => {
+  const way = { path: { points: [[0, 0], [18, 0]], at: [0, 18], long: 18 }, ends: [-1, -1], across: { group: 0, kerbs: [2, 2] } };
+  let judged = 0;
+  for (const pace of [1, 2.7, 4])
+    for (let late = -3; late <= 3; late += 0.25) {
+      const people = walkers(feet, dice(4));
+      const w = people.add(0, 0, way, 3, false);
+      Object.assign(w, { goes: true, pace: 1.3 });
+      let least = 9,
+        flank;
+      for (let t = 0; t < 14 && w.x < 14; t += 1 / 30) {
+        const z = (t - 4 - late) * pace;
+        const car = [-1.4, -0.46, 0.46, 1.4].map((d) => ({ x: 9, z: z + d, radius: 0.9, vx: 0, vz: pace, of: "car" }));
+        people.advance(1 / 30, t, car, []);
+        // Only a car whose nose has passed when they reach it. The driver of another one has to see to them.
+        if (w.x > 7.2) flank ??= z + 1.4 > w.z + 0.5;
+        if (flank) for (const r of car) least = Math.min(least, Math.hypot(r.x - w.x, r.z - w.z) - r.radius);
+      }
+      if (flank) judged++;
+      assert.ok(least > 0.1, `${least.toFixed(2)} m from a car at ${pace} m/s, ${late} s after them`);
+      assert.ok(w.x >= 14, `gets over, but only to ${w.x}`);
+    }
+  assert.ok(judged > 20, `${judged} cars`);
+});
+
+test("a car that stopped for someone stays until they are past, and does not pull off along them", () => {
+  const lane = town.lanes.find((l) => l.drive.long > 120 && !l.main);
+  const all = traffic(town, dice(3)),
+    m = all.add("car", 0, car, lane, 60, 0);
+  const [c, s] = [Math.cos(m.heading), -Math.sin(m.heading)];
+  // Beside its front wheel, a step away, walking towards it.
+  const [x, z] = [m.x + c * 0.8 - s * 1.7, m.z + s * 0.8 + c * 1.7];
+  const someone = { x, z, radius: 0.35, vx: s * 1.3, vz: -c * 1.3, of: "someone" };
+  for (let t = 0; t < 2; t += 1 / 30) all.advance(1 / 30, [someone]);
+  assert.ok(m.pace < 0.1 && m.s < 60.3, `at ${m.pace} m/s after ${m.s - 60} m`);
+  // Who walks the other way, or stands there, holds nobody up.
+  for (const [vx, vz] of [[-s * 1.3, c * 1.3], [0, 0]]) {
+    const other = traffic(town, dice(3)),
+      n = other.add("car", 0, car, lane, 60, 0);
+    for (let t = 0; t < 2; t += 1 / 30) other.advance(1 / 30, [{ ...someone, vx, vz }]);
+    assert.ok(n.s > 61, `only ${n.s - 60} m`);
+  }
+});
+
 test("drivers let people cross who wait at a painted crossing without a light, and turn only behind those who walk", () => {
   let served = 0,
     touched = 0,

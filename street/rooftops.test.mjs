@@ -21,6 +21,7 @@ const hooks = registerHooks({
 const { area, footprint, heights, layRoof, overhung, shared, Sheets } =
   await import("./app/villeray/roofs.ts");
 const { Dresser } = await import("./app/villeray/walls.ts");
+const { lanesBefore } = await import("./app/villeray/masonry.ts");
 const { Panels, frameOf } = await import("./app/villeray/panels.ts");
 const { sites } = await import("./app/villeray/landmarks/sites.ts");
 const { Color } = await import("three");
@@ -249,4 +250,50 @@ test("the posts of a gallery share no face with its deck", () => {
         }
   }
   assert.ok(met > 20);
+});
+
+/** Every door of a wall that is higher than a step or two, and whether a deck lies before it. */
+const loose = ({ things, doors }) =>
+  doors
+    .filter(({ rise }) => rise > 1.8)
+    .filter(
+      ({ x, y, z, out }) =>
+        !things.some((t) => {
+          const [u, v] = [x + out[0] * 0.4 - t.x, z + out[1] * 0.4 - t.z],
+            [c, s] = [Math.cos(t.turn), Math.sin(t.turn)];
+          return t.kind === "deck" && Math.abs(t.y + t.size[1] - y) < 0.35 && Math.abs(u * c - v * s) < t.size[0] / 2 + 0.05 && Math.abs(u * s + v * c) < t.size[2] / 2 + 0.05;
+        }),
+    );
+
+test("a door over the ground floor opens onto a gallery or a balcony, or it is a window", () => {
+  let upper = 0;
+  for (const kind of ["rear", "street", "tower"])
+    for (const room of [0, 1.2, 2, 3, 10])
+      for (let seed = 1; seed < 160; seed++) {
+        const things = [],
+          doors = [];
+        const wall = { a: [0, 0], b: [3 + (seed % 9), 0], out: [0, seed % 2 ? 1 : -1], foot: 0, top: 6 + (seed % 7), clear: -Infinity, color: new Color("#884433"), surface: 1, seed: seed * 31, room };
+        new Dresser({ add() {} }, things, doors)[kind](wall, seed % 3 > 0);
+        upper += doors.filter(({ rise }) => rise > 1.8).length;
+        assert.deepEqual(loose({ things, doors }), [], `${kind} ${room} ${seed}`);
+        // And nothing that hangs there reaches over the ground that it has.
+        for (const t of things.filter((t) => kind === "rear" && t.kind !== "pipe")) {
+          const deep = Math.abs(t.z) + (t.kind === "post" ? 0.11 : Math.abs(Math.cos(t.turn)) < 0.5 ? t.size[0] : t.kind === "rail" ? 0.05 : t.size[2]) / 2;
+          assert.ok(deep < Math.max(0.1, room), `${t.kind} ${deep} of ${room}`);
+        }
+      }
+  assert.ok(upper > 500, `${upper} doors`);
+});
+
+test("the room behind a home ends where its back lane begins", () => {
+  const lane = [[-50, 3], [90, 3], [90, 7], [-50, 7]];
+  const before = lanesBefore([lane]);
+  assert.ok(Math.abs(before([0, 0], [8, 0], [0, 1]) - 3) < 1e-9);
+  assert.equal(before([0, 0], [8, 0], [0, -1]), 10, "it lies behind this wall");
+  assert.ok(Math.abs(before([0, 9], [8, 9], [0, -1]) - 2) < 1e-9);
+  assert.equal(before([0, 4], [8, 4], [0, 1]), 0, "the wall itself reaches into it");
+  assert.equal(lanesBefore([])([0, 0], [8, 0], [0, 1]), 10);
+  // A lane that runs into the wall at a slant, and one that begins at its corner.
+  assert.ok(lanesBefore([[[6, -20], [6, 0.5], [30, 24], [30, -20]]])([0, 0], [8, 0], [0, 1]) < 0.6);
+  assert.ok(lanesBefore([[[7.9, -9], [7.9, 9], [12, 9], [12, -9]]])([0, 0], [8, 0], [0, 1]) < 0.1);
 });

@@ -3,7 +3,6 @@
 ALIKED points and LightGlue matching, both under licences that allow commercial use.
 """
 
-import gc
 import math
 from functools import lru_cache
 
@@ -27,7 +26,6 @@ def release():
     """Give back the graphics memory of past pictures. It is kept for each size of picture otherwise."""
     import torch
 
-    gc.collect()
     if networks()[2] == "mps":
         torch.mps.empty_cache()
 

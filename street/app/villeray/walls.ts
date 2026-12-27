@@ -150,7 +150,14 @@ export type Wall = {
   seed: number;
   // Metres of open ground before it.
   room: number;
+  // Metres to the back lane before it, where there is one.
+  lane?: number;
 };
+/** A door in a wall: the middle of its sill, the way it opens and how high that is over the ground at the wall. */
+export type Door = { x: number; y: number; z: number; out: Point; rise: number };
+const ways: ReadonlySet<Opening> = new Set(["door", "patio", "steel"]);
+/** The open ground before the wall of a room on a roof. */
+export const onRoof = 3;
 const white = ["#d6d5cf", "#cfc7b6"],
   metalFrames = ["#8b8f90", "#33312f", "#a7a294", "#5a4a40"];
 
@@ -162,9 +169,12 @@ export class Dresser {
   things: Thing[];
   // Whether what is added belongs to a front that is drawn in full close by.
   borrowed = false;
-  constructor(panels: Panels, things: Thing[]) {
+  /** Every way out through a wall, by its sill. The walls of a room on a roof open on that roof and have none here. */
+  doors: Door[];
+  constructor(panels: Panels, things: Thing[], doors: Door[] = []) {
     this.panels = panels;
     this.things = things;
+    this.doors = doors;
   }
   private open(
     w: Wall,
@@ -192,6 +202,10 @@ export class Dresser {
         y + tall > w.top - 0.22)
     )
       return false;
+    if (!this.borrowed && w.room !== onRoof && ways.has(kind)) {
+      const [x, z] = [0, 1].map((k) => w.a[k] + ((w.b[k] - w.a[k]) * u) / run);
+      this.doors.push({ x, y, z, out: w.out, rise: y - w.foot });
+    }
     this.panels.add(
       [
         w.a[0] + ((w.b[0] - w.a[0]) * u) / run,
@@ -400,6 +414,10 @@ export class Dresser {
     );
     const half = Math.max(span / 2, stairs ? pace / 2 + landing : 0) + 0.05;
     const heart = T.MathUtils.clamp((doorAt + 0.5) * step, half, run - half);
+    // The steps from the lowest floor lead away from the wall, and its gallery leaves them room.
+    const steps = raised * 1.4,
+      low = Math.min(deep, w.room - steps - 0.05),
+      porched = low > 0.7;
     // The way down points along the wall or against it.
     const down = random() < 0.5 ? 1 : -1;
     for (let j = 0; j < floors; j++) {
@@ -408,18 +426,14 @@ export class Dresser {
         const u = (i + 0.5) * step + shift[i];
         const behind = Math.floor(random() * 6);
         if (i === doorAt) {
-          if (modern && step > 2.05)
-            this.open(w, u, y, Math.min(1.8, step - 0.3), 2.08, "patio", {
-              frame,
-              behind: random() < 0.5 ? 0 : 3,
-              style,
-            });
-          else
-            this.open(w, u, y, 0.88, 2.06, "door", {
-              frame: random() < 0.6 ? frame : "#6f7f79",
-              behind: random() < 0.4 ? 1 : 0,
-              style,
-            });
+          const wide = modern && step > 2.05;
+          const look = wide
+            ? { frame, behind: random() < 0.5 ? 0 : 3, style }
+            : { frame: random() < 0.6 ? frame : "#6f7f79", behind: random() < 0.4 ? 1 : 0, style };
+          // Up there it takes a gallery to step out on.
+          if (j && !(gallery && Math.abs(u - heart) < span / 2)) this.open(w, u, y + 0.67, Math.min(1.05, step - 0.3), 1.45, "sash", { frame, behind, style });
+          else if (wide) this.open(w, u, y, Math.min(1.8, step - 0.3), 2.08, "patio", look);
+          else this.open(w, u, y, 0.88, 2.06, "door", look);
         } else if (i === bath) {
           if (random() < 0.92)
             this.open(
@@ -452,22 +466,23 @@ export class Dresser {
           : [...(j ? [-down] : []), ...(j && j < floors - 1 ? [down] : [])].map(
               (side) => heart + side * (pace / 2 + landing / 2),
             );
-        this.balcony(w, heart, y - 0.02, span, deep, {
+        if (j || porched) this.balcony(w, heart, y - 0.02, span, j ? deep : low, {
           ...look,
-          posts: j ? floor : raised,
+          // Where the lowest gallery ends before this one, or there is none, its posts go down to the ground.
+          posts: j === 1 && (low < deep || raised <= 0.5) ? floor + raised : j ? floor : raised,
           gaps: j
             ? ends.map((u) => [u - landing / 2, u + landing / 2])
             : [[porch - 0.45, porch + 0.45]],
         });
         for (const u of ends) this.landing(w, u, deep, y - 0.02, landing, look);
-        if (!j)
+        if (!j && w.room > steps + 0.05)
           this.stand(
             w,
             "flight",
-            porch,
-            deep + raised * 0.7,
+            porched ? porch : (doorAt + 0.5) * step + shift[doorAt],
+            (porched ? low : 0) + steps / 2,
             w.foot,
-            [0.9, raised, raised * 1.4],
+            [0.9, raised, steps],
             look.deck,
           );
         if (j && stairs) {
@@ -729,7 +744,8 @@ export class Dresser {
               style: 3,
             },
           );
-          this.stand(
+          // The roof over a loading door is no use where the lane begins right there.
+          if ((w.lane ?? 10) > 1.2) this.stand(
             w,
             "deck",
             u,
@@ -891,12 +907,12 @@ export class Dresser {
       for (let i = 0; i < slots; i++) {
         const u = (i + 0.5) * step;
         if (i === door) {
-          this.open(w, u, y, 0.95, 2.15, "door", {
-            frame: pick(["#5b2a25", "#2f4a45", "#d6d5cf", "#5a4a40"], random),
-            behind: j ? 1 : 0,
-            style: 1,
-          });
-          if (j && w.room > 2.2)
+          const leaf = pick(["#5b2a25", "#2f4a45", "#d6d5cf", "#5a4a40"], random),
+            balcony = w.room > 2.2;
+          // Without room for a balcony it is a window like the others up there.
+          if (j && !balcony) this.open(w, u, y + 0.75, Math.min(1.15, step - 0.35), 1.6, "sash", { frame, behind: 1, style: 1 });
+          else this.open(w, u, y, 0.95, 2.15, "door", { frame: leaf, behind: j ? 1 : 0, style: 1 });
+          if (j && balcony)
             this.balcony(
               w,
               T.MathUtils.clamp(u, 1.4, Math.max(1.4, run - 1.4)),

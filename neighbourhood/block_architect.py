@@ -519,12 +519,15 @@ def construct(plan, width):
         for j in range(-9, 10):
             box(x, t + 46 + j * 2, 2, 38 - 4 * abs(j), 2, 7, stone)
     if plan.get("cornice"):
-        first = len(boxes)
-        for j in [9, 22, 62]:
-            box((l + r) / 2, t + j, 5, r - l, 8, 17, stone)
-        for x in range(l + 8, r - 5, 22):
-            box(x, t + 34, 5, 11, 18, 13, stone)
-        named("cornice", first, (l + r) / 2, t, 0, r - l, 66, stone)
+        color = plan.get("corniceColor", stone)
+        for a, b, top, out, turn in house_blocks.crowned(plan):
+            first = len(boxes)
+            for j in [9, 22, 62]:
+                box((a + b) / 2, top + j, out + 5, b - a, 8, 17, color)
+            for x in range(round(a) + 8, round(b) - 5, 22):
+                box(x, top + 34, out + 5, 11, 18, 13, color)
+            named("cornice", first, (a + b) / 2, top, out, b - a, 66, color)
+        turn = None
     if plan.get("band"):
         box((l + r) / 2, g - 55, 2, r - l, 76, 6, "#736960")
         box((l + r) / 2, g - 94, 4, r - l, 9, 13, "#514c46")
@@ -940,7 +943,7 @@ def construct(plan, width):
     return {
         "slender": plan.get("slender", False),
         "ashlar": plan.get("ashlar", False),
-        "flight": [edge for stair in (plan, plan.get("otherStair", {})) for edge in climbed(stair)] or None,
+        "flight": [edge for stair in (plan, *plan.get("otherStairs", ())) for edge in climbed(stair)] or None,
         **({"stair": plan["stair"]} if "stair" in plan else {}),
         "iron": iron,
         "brick": plan["brick"],
