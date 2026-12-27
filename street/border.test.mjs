@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, net, onStreets, sharedEdge, together, within } from "./border.mjs";
+import { away, borders, halfWay, middle, net, onStreets, sharedEdge, tips, together, within } from "./border.mjs";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
@@ -26,9 +26,8 @@ for (const { between, twice, astray, ends, traffic, heights, pictures } of found
   test(`${where} hold nothing of each other's`, () => assert.deepEqual(counts(astray), {}));
   test(`streets go on from ${where}`, () => {
     assert.deepEqual(ends.beside, []);
-    // Where the edge itself ends, its street leaves both areas in two halves.
-    assert.ok(ends.alone.length <= 4, `${ends.alone.length} ends stand alone`);
-    assert.ok(ends.joined > ends.all / 2);
+    assert.deepEqual(ends.alone, [], "ends that stand alone");
+    assert.ok(ends.joined + ends.facing > ends.all / 2, `${ends.joined} joined and ${ends.facing} across a median, of ${ends.all}`);
     assert.ok(traffic.twice < 0.05 * (traffic.metres[0] + traffic.metres[1]), `${traffic.twice} m of traffic twice`);
   });
   test(`${where} stand on the same ground`, () => {
@@ -42,6 +41,11 @@ test("an edge is found along every part of a quarter that lies in several", () =
   const box = (x, z) => [[x, z], [x + 10, z], [x + 10, z + 10], [x, z + 10]];
   const edge = sharedEdge({ quarter: [box(0, 0)] }, { quarter: [box(50, 0), box(10, 0)] });
   assert.ok(edge.length >= 5 && edge.every(([x]) => Math.abs(x - 10) <= 1));
+});
+
+test("an edge ends where the rest of it lies on one side", () => {
+  const bent = [...Array.from({ length: 11 }, (_, i) => [i * 2, 0]), ...Array.from({ length: 10 }, (_, i) => [20, i * 2 + 2])];
+  assert.deepEqual(tips(bent), [[0, 0], [20, 20]]);
 });
 
 const joined = found.length ? together() : undefined;

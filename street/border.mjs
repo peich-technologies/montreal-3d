@@ -174,6 +174,15 @@ export function sharedEdge(p, q) {
   return near;
 }
 
+/** Where a shared edge begins and ends: the places on it that have the rest of it on one side only. */
+export function tips(edge) {
+  const near = net(edge.map((at) => ({ at })), 12);
+  return edge.filter((p) => {
+    const ways = near(p, 12).map(({ at: [x, z] }) => [x - p[0], z - p[1]]).filter(([u, v]) => Math.hypot(u, v) > 0.5);
+    return !ways.some(([a, b], i) => ways.slice(i + 1).some(([c, d]) => a * c + b * d < 0.5 * Math.hypot(a, b) * Math.hypot(c, d)));
+  });
+}
+
 /** Places every two metres along the edges that an area shares with others on this machine, in its own metres. */
 export function edgesOf(slug) {
   const own = areas.find((area) => area.slug === slug);
@@ -238,11 +247,15 @@ export async function measure(p, q) {
   const ends = [p, q].flatMap((side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side }))));
   const close = ends.filter(({ at }) => near(at, 20));
   const meet = net(ends);
+  const corners = tips(edge);
   report.ends = {
     all: close.length,
-    alone: close.filter(({ at }) => meet(at, 0.021).length < 2).map(({ at }) => at),
+    // Where the edge itself ends, its street leaves both areas.
+    alone: close.filter(({ at }) => meet(at, 0.021).length < 2 && corners.every((tip) => apart(tip, at) > 24)).map(({ at }) => at),
     beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
     joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
+    // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.
+    facing: close.filter(({ at, side }) => !meet(at, 0.021).some((r) => r.side !== side) && meet(at, 24).some((r) => r.side !== side)).length,
   };
   // Metres of traffic along the edge itself, and how much of it one side drives beside the other.
   const steps = (side) => side.lists.axes.flatMap(({ line }) => line.slice(1).flatMap((b, i) => { const n = Math.max(1, Math.round(apart(b, line[i]) / 2)); return Array.from({ length: n }, (_, k) => ({ at: b.map((v, j) => line[i][j] + ((v - line[i][j]) * (k + 0.5)) / n) })); })).filter(({ at }) => near(at, 14));
@@ -298,7 +311,7 @@ if (process.argv[1] === import.meta.filename) {
     console.log("  on the wrong side:", examples(r.astray));
     console.log(`  within ${beside} m of it:`, Object.entries(r.beside).filter(([, n]) => sum(n)).map(([kind, n]) => `${kind} ${n.join("+")}`).join(", "));
     console.log("  traffic along it:", JSON.stringify(r.traffic));
-    console.log(`  ends of streets: ${r.ends.all}, joined over the edge ${r.ends.joined},`, examples({ alone: r.ends.alone, "nearly meeting": r.ends.beside }));
+    console.log(`  ends of streets: ${r.ends.all}, joined over the edge ${r.ends.joined}, across a median ${r.ends.facing},`, examples({ alone: r.ends.alone, "nearly meeting": r.ends.beside }));
     console.log("  heights:", JSON.stringify(r.heights));
     console.log("  pictures:", JSON.stringify(r.pictures));
   }
