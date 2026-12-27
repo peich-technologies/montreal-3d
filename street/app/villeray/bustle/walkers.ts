@@ -8,6 +8,8 @@ export type Move =
   | ("walk" | "idle" | "run" | "ride" | "sit" | "talk" | "phone")
   // Around a car that comes too close, or a fall.
   | ("back" | "bruised" | "dust" | "angry" | "call" | "film" | "crouch");
+/** All ways round a place, as a kerb may run slantwise. */
+const allRound = Array.from({ length: 8 }, (_, k): Point => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)]);
 /** What someone does about a car that comes at them. */
 type Alarm = {
   /** Seconds since they could see it, and since it is no danger any more. */
@@ -176,7 +178,7 @@ export function walkers(
   }
   /** Whether a place is on the road or a hand from it. Nobody stands on their place to the centimetre. */
   const wet = ([x, z]: Point) =>
-    [[0, 0], [arrived, 0], [-arrived, 0], [0, arrived], [0, -arrived]].some(([a, b]) => ways.road(x + a, z + b));
+    [[0, 0], ...allRound.map(([a, b]) => [a * arrived, b * arrived])].some(([a, b]) => ways.road(x + a, z + b));
   /** A free place behind the kerb for someone who has to wait, and for those with them. */
   function standFor(w: Walker, line: number): NonNullable<Walker["stand"]> {
     const { way, back } = w;
