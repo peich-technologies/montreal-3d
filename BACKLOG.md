@@ -50,7 +50,7 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] 60 homes have flat photos only, and 417 only volunteer panoramas.
 - [ ] Not usable: Google Street View (Maps Platform terms 3.2.3 forbid bulk download and creating content from it) and Apple Look Around (terms 1.3 forbid derivative works, extraction and databases). The city's textured 3D models of 2013 and 2016 skip Villeray and their walls come from the air. Jakarto sells street panoramas and laser scans. Its Montréal coverage, price and licence are unknown.
 - [x] Drop views where another building stands in front of the home.
-- [ ] Ground steps: doors at sidewalk level still get a stoop, and wide steps are drawn narrow.
+- [ ] Ground steps: doors at sidewalk level still get a stoop. [Wide steps keep their width](LEARNINGS.md#refused-homes-part-two) when the reader is sure.
 - [ ] Roof edges: put arched parapets in the plane of the wall and draw finials, brackets and shingled overhangs.
 - [x] [Draw shop fronts from dated photos](LEARNINGS.md#shop-portraits). Corner entrances and arched windows are still flat and square.
 - [x] [Draw every cycle route as built](LEARNINGS.md#cycle-lanes).
@@ -70,7 +70,11 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
 - [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
 - [x] [Answer the largest classes of refused homes by rule](LEARNINGS.md#refused-homes-by-class): gables, second stairs, basement doors, cornices, shop walls, canopies.
-- [ ] Draw a stair once when [both neighbours read it as theirs](LEARNINGS.md#refused-homes-by-class). About 1 home in 90.
+- [x] [Draw a stair once when both neighbours read it as theirs](LEARNINGS.md#refused-homes-part-two).
+- [ ] Judge the 61 refused homes of Christophe-Colomb again on the map, after [part two](LEARNINGS.md#refused-homes-part-two).
+- [ ] Ask the reader [what no rule can supply](LEARNINGS.md#refused-homes-part-two): whose stair it is, the lower edge of a hanging bay, railing colours for each balcony, steps down to the only door.
+- [ ] Draw sections that stand before each other, as at 6043-6047 Christophe-Colomb.
+- [ ] Correct heights on walls that stand back by metres, as at 6000 Christophe-Colomb.
 - [ ] Ask the reader for the arches over a loggia, which it only mentions in its notes.
 - [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
 - [ ] Review the 2,176 homes drawn before 23 December the same way.
@@ -158,6 +162,7 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Read a few photos of La Petite-Patrie to see how often a borrowed front has the wrong type, stair or height.
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
 - [ ] Slide a pole further along its lane where a back gallery takes its place (8 poles in La Petite-Patrie, 3 in Villeray).
+- [ ] [Join the short pieces between the two roadways of a boulevard](LEARNINGS.md#rosemont-open-data), so that cross streets go on over the median (45 gaps in Villeray, 31 and 37 in the parts of Rosemont).
 - [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
 - [ ] [Join the halves of a crossroads](LEARNINGS.md#saint-michel) where a short link without kerbs is left out, so that no lane ends there. Build all areas again and count before and after.
 - [ ] Give the lights that the city does not list, on Pie-IX and along Crémazie, their walking signals from another source.

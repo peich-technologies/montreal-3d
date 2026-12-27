@@ -13,7 +13,9 @@ test("district ground covers entrances and follows every terrain triangle", () =
   const yards = JSON.parse(
     gunzipSync(readFileSync(new URL("greenery/yards.bin", files))),
   );
-  assert.ok(yards.length > 2 * d.buildings.length, `${yards.length} yards of ${d.buildings.length} buildings`);
+  // Every front that stands back from the street has its ground, but for a few that a neighbour's covers.
+  const back = d.buildings.flatMap((b) => (b.faces.length ? b.faces.map((f) => f.setback) : b.front)).filter((depth) => depth >= 0.25).length;
+  assert.ok(yards.length > 0.9 * back && back > d.buildings.length, `${yards.length} yards of ${back} fronts`);
   const g = forecourtGeometry(yards, d.heights, 0, 0, Infinity);
   const { position: v, normal: n, finish: f } = g.attributes;
   assert.ok(v.count > 5 * yards.length, `${v.count} corners`);

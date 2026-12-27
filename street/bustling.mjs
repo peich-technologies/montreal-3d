@@ -330,7 +330,9 @@ export function atLights() {
   if (evening) return evening;
   const red = { starts: 0, late: 0, on: 0, against: 0, facing: 0, still: 0 },
     inside = { on: 0, inside: 0, who: new Set() };
-  for (const [x, z] of litPlaces.slice(0, Number(process.env.PLACES ?? 4))) {
+  for (const [i, [x, z]] of litPlaces.entries()) {
+    // Four places, and more where some of them have hardly anyone.
+    if (i >= Number(process.env.PLACES ?? 4) && (red.starts > 40 || i >= 12)) break;
     const before = { ...red },
       dt = 1 / 15;
     const { all } = lively(31);

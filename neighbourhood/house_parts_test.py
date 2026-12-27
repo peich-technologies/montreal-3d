@@ -54,6 +54,24 @@ class Parts(unittest.TestCase):
         hp.line_up(rows, {"wall": [200, 160, 1000, 860], "decks": [[400, 900, 590, 1.2, "deck"]]})
         self.assertEqual([c["x"] for c in rows], [410, 610])
 
+    def test_supports_belong_to_the_balcony_they_stand_under(self):
+        # Found on 5968-5976 Christophe-Colomb, with two porches side by side.
+        plan = {"wall": [200, 160, 1200, 860], "decks": [[200, 600, 590, 1.2, "plain"], [700, 1200, 590, 1.2, "plain"]]}
+        rows = [dict(x=x, width=20, top=600, bottom=860) for x in (300, 500, 760, 1100)]
+        hp.line_up(rows, plan)
+        self.assertEqual([c["x"] for c in rows], [300, 500, 760, 1100])
+
+    def test_wide_supports_in_the_colour_of_the_wall_are_of_its_brick(self):
+        parts = dict(arches=[], pilasters=[], fins=[], porches=[], corner_stones=dict(left=False, right=False, color="#fff"))
+        column = dict(x=400, top=500, bottom=860, out_m=1.5, round=False)
+        looks = ((40, "#8a4634", True), (40, "#eeeeee", False), (12, "#884433", False))
+        for width, color, brick in looks:
+            plan = copy.deepcopy(PLAN)
+            hp.fit(plan, defaultdict(list, parts, columns=[{**column, "width": width, "color": color}]), lambda v: v, lambda v: v, None, {}, lambda v: True)
+            boxes = [b for b in block_architect.construct(plan, 8)["boxes"] if b[6] == color and b[2] > 1]
+            self.assertTrue(boxes)
+            self.assertEqual({len(b) > 9 for b in boxes}, {brick}, color)
+
     def test_porch_stands_before_the_door_on_the_ground(self):
         porch = dict(left=570, right=730, top=600, bottom=860, depth=130, color="#eeeeee", door="#aa2222", roofColor="#333333", rise=50)
         for kind in hp.PORCHES:

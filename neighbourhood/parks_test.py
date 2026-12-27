@@ -48,6 +48,13 @@ class ParkTest(unittest.TestCase):
 
         self.assertTrue(parks.plazas(self.photo(paint), sh.box(1, 1, 98, 78)).is_empty)
 
+    def test_a_ground_under_a_roof_has_nothing_outdoors(self):
+        hall = sh.box(0, 0, 40, 40)
+        self.assertIsNone(park_grounds.outdoors(sh.box(5, 5, 20, 20), hall))
+        self.assertAlmostEqual(park_grounds.outdoors(sh.box(30, 0, 60, 20), hall).area, 400)
+        # A wall through the middle leaves the larger side.
+        self.assertAlmostEqual(park_grounds.outdoors(sh.box(-10, 10, 60, 20), hall).area, 200)
+
     def test_surfaces_never_overlap(self):
         park = parks.Park(None)
         park.surface("asphalt", sh.box(0, 0, 10, 10))

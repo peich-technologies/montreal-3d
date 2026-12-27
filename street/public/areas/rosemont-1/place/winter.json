@@ -1,0 +1,3 @@
+{"date":"2026-12-25","permits":[
+{"id":"OCC-2612MB08485012","start":"2026-12-10","end":"2027-01-29","reason":"Construction/rénovation sans excavation","by":"Tisseur Inc.","x":591.8,"z":-610.7,"impacts":[{"street":"boulevard de l'Assomption","from":"avenue des Sapins","to":"boulevard de l'Assomption","width":6,"lane":"both","walk":"closed","far":"narrowed","bike":false}]}
+]}

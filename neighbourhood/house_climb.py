@@ -24,6 +24,10 @@ WINDING = 620
 BELOW = 0.3
 # The middle of its steps from the pole, and about how far it comes down in one turn.
 POLE, TURN = 45, 290
+# From a long gallery a stair runs before it when it starts at least this far from the end it heads for.
+WELL_INSIDE = 150
+# Two readings show one stair when its head lies this near, in metres across the map and up. Real pairs lie 0.75 m or more apart.
+SAME, LEVEL = 0.45, 1.3
 # What it costs to draw a stair in another shape than the photo shows.
 UNLIKE = 8
 SHAPES = {"along": "along", "out": "front", "curve": "bend", "corner": "corner"}
@@ -84,6 +88,25 @@ def shared(homes):
             if math.dist(a, b) < TOUCHING:
                 found.setdefault(key, set()).add("left")
                 found.setdefault(other, set()).add("right")
+    return found
+
+
+def twice(spots):
+    """The stairs that two neighbours both read as theirs, for the home of each pair that leaves it to the other.
+
+    A spot is one stair of one home: `head` on the map, `level`, the `street` it faces, the `side` of the front it
+    stands on and its `reach`, how far the head lies outside the balcony and doors of that home. The stair stays with
+    the home it reaches. Returns {key: {index of the stair: (name of the other home, side)}}.
+    """
+    found = {}
+    for i, p in enumerate(spots):
+        for q in spots[:i]:
+            if math.dist(p["head"], q["head"]) > SAME or p["name"] == q["name"] or abs(p["level"] - q["level"]) > LEVEL:
+                continue
+            if sum(a * b for a, b in zip(p["street"], q["street"])) < 0.9:
+                continue
+            leaves, keeps = (p, q) if p["reach"] >= q["reach"] else (q, p)
+            found.setdefault(leaves["key"], {})[leaves["index"]] = keeps["name"], leaves["side"]
     return found
 
 
@@ -198,10 +221,11 @@ def climb(landing, start, stair, at, measured, yard, ends, middle=True, lots=(-m
     own = lots[way > 0]
     limit = min(limit, (own - edge) * way - SPAN / 2 - 5)
     ahead_only = stair["course"] == "out" or limit < 60
-    # From an opening well short of the end it heads for, the stair runs before the balcony.
+    # From an opening well short of the end it heads for, the stair runs before the balcony. So does one along the
+    # wall that leaves one end and heads for the other.
     before = (
-        middle and stair.get("leaves") == "front" and stair["course"] != "out"
-        and (edge - start) * way > (b - a) / 4 and out + SPAN + 10 < yard
+        middle and (stair.get("leaves") == "front" and stair["course"] != "out" or leaving != way and stair["course"] == "along")
+        and (edge - start) * way > min((b - a) / 4, WELL_INSIDE) and out + SPAN + 10 < yard
     )
     if before:
         edge, near, limit, ahead_only = start - way * 45, out + SPAN / 2 + 3, math.inf, False

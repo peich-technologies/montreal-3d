@@ -35,8 +35,9 @@ test("crossing streets never have green together", () => {
 
 test("streets that cross never go together, also where signals face along only one of them", () => {
   let both = 0;
+  // Along an edge the other half of the crossroads is in the neighbour's file: `border.test.mjs` asks the same there.
   for (const [n, turn] of town.turns)
-    for (const a of town.arms[n])
+    for (const a of ours(town.nodes[n]) ? town.arms[n] : [])
       for (const b of town.arms[n])
         if (Math.abs(Math.cos(a.heading - b.heading)) < 0.3 && groupFor(turn, a.heading) === groupFor(turn, b.heading)) both++;
   assert.equal(both, 0);
@@ -415,7 +416,8 @@ test("a post with only a walking signal goes with the lights of its corner, and 
   assert.equal(blind({ ...turn, dark: new Set([turn.signals.find((s) => !walkingOnly(s))]) }), true);
   for (const post of own) {
     assert.ok(paved(post[0], post[1]), "stands on the sidewalk");
-    assert.ok([...town.turns.values()].some(({ signals }) => signals.includes(post)));
+    // Along an edge its lights may be in the neighbour's file, and `border.test.mjs` looks for them.
+    if (ours(post)) assert.ok([...town.turns.values()].some(({ signals }) => signals.includes(post)));
   }
 });
 

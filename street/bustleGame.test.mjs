@@ -1,5 +1,5 @@
 // The streets around someone who plays: who comes, who is hit, and how it all goes back.
-import { litPlaces, bearing, castFrom, corner, dents, far, feet, kennel, life, lively, moves, mown, pileup, ram, ride, shapes, staged, unseen, unzipped, walkers } from "./bustling.mjs";
+import { bearing, castFrom, corner, dents, far, feet, kennel, life, lively, moves, mown, pileup, ram, ride, shapes, staged, unseen, unzipped, walkers } from "./bustling.mjs";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
@@ -99,37 +99,39 @@ test("cars that go with their part of the city leave, except those on their way"
 });
 
 test("a child holds the hand of who they walk with, and nobody's feet leave the ground", () => {
+  const { all } = lively(21);
+  const moved = bearing(moves, shapes);
+  all.start(...corner);
   const foot = ["L Foot", "R Foot"].map(moves.bone);
   let led = 0,
     held = 0,
     kinds = new Set();
-  const wanted = ["walk", "idle", "talk", "ride"];
-  // At a quiet corner nobody may stop to talk, so the next lights have a look too.
-  for (const place of [corner, ...litPlaces.slice(0, 5)]) {
-    if (led > 100 && wanted.every((move) => kinds.has(move))) break;
-    const { all } = lively(21);
-    const moved = bearing(moves, shapes);
-    all.start(...place);
-    for (let t = 0; t < 40; t += 1 / 30) {
-      all.advance(1 / 30, ...place, undefined, unseen);
-      const drawn = moved.advance(all.figures(), 1 / 30, { x: place[0], z: place[1] });
-      const of = new Map(drawn.map((d) => [d.of.slot, d]));
-      for (const { of: p, person } of drawn) {
-        kinds.add(p.move);
-        const at = person.own.places(person.pose);
-        const low = Math.min(...foot.map((k) => at[k * 3 + 1])) * person.tall;
-        if (p.move !== "ride" && p.move !== "run") assert.ok(low > 0 && low < 0.2, `${p.move} with a foot at ${low} m`);
-        const mate = of.get(p.led);
-        if (!mate || p.move !== "walk" || mate.of.move !== "walk") continue;
-        led++;
-        const a = moved.hand(person, 1),
-          b = moved.hand(mate.person, 0);
-        if (Math.hypot(...a.map((v, k) => v - b[k])) < 0.12) held++;
-      }
+  for (let t = 0; t < 40; t += 1 / 30) {
+    all.advance(1 / 30, ...corner, undefined, unseen);
+    const drawn = moved.advance(all.figures(), 1 / 30, { x: corner[0], z: corner[1] });
+    const of = new Map(drawn.map((d) => [d.of.slot, d]));
+    for (const { of: p, person } of drawn) {
+      kinds.add(p.move);
+      const at = person.own.places(person.pose);
+      const low = Math.min(...foot.map((k) => at[k * 3 + 1])) * person.tall;
+      if (p.move !== "ride" && p.move !== "run") assert.ok(low > 0 && low < 0.2, `${p.move} with a foot at ${low} m`);
+      const mate = of.get(p.led);
+      if (!mate || p.move !== "walk" || mate.of.move !== "walk") continue;
+      led++;
+      const a = moved.hand(person, 1),
+        b = moved.hand(mate.person, 0);
+      if (Math.hypot(...a.map((v, k) => v - b[k])) < 0.12) held++;
     }
   }
   assert.ok(led > 100 && held / led > 0.8, `${held} of ${led}`);
-  for (const move of wanted) assert.ok(kinds.has(move), move);
+  // Of fifty people a few may stand and talk, or none for once. In a handful of visits some do.
+  for (let seed = 22; seed < 26; seed++) {
+    const { all } = lively(seed);
+    all.start(...corner);
+    all.advance(1 / 30, ...corner, undefined, unseen);
+    for (const { move } of all.figures()) kinds.add(move);
+  }
+  for (const move of ["walk", "idle", "talk", "ride"]) assert.ok(kinds.has(move), move);
 });
 
 test("nobody appears where someone looks", () => {

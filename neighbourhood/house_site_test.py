@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from neighbourhood import house_blocks, house_drawing as hd
+from neighbourhood import house_blocks, house_drawing as hd, house_site
 from neighbourhood.blind_review import compile_mesh
 from neighbourhood.block_architect import construct, landing_flight
 from neighbourhood.house_drawing_test import HOUSE, opening, platform, px, py, reading
@@ -119,6 +119,49 @@ class HouseSiteTest(unittest.TestCase):
         trim = {**EMPTY, "roofline": dict(raised=[step], piers=[], cap="#dddddd")}
         plans, _ = hd.draw(HOUSE, reading(site={**BARE, "angled": [bay]}, trim=trim))
         self.assertNotIn("roofline", plans["f1"])
+
+    def test_a_small_angled_entrance_does_not_replace_the_section_it_stands_on(self):
+        # Found on 6240-6260 Christophe-Colomb, whose taller middle has an angled entrance before it.
+        block = dict(left=px(2), right=px(7), top=py(9), projection_m=1.8, color="#774d45")
+        entrance = dict(left=px(3.5), right=px(5.5), side=20, top=py(3), projection_m=0.7, spire_top=None, color="#774d45", spire_color="#333333")
+        site = {**BARE, "angled": [entrance]}
+        self.assertEqual(house_site.angled(site, {**EMPTY, "projecting": [block]}, py(0))["projecting"], [block])
+        same = {**block, "right": px(5.6), "left": px(3.4), "top": py(3.2)}
+        self.assertEqual(house_site.angled(site, {**EMPTY, "projecting": [same]}, py(0))["projecting"], [entrance])
+
+    def test_a_dormer_read_in_a_wall_gable_is_that_gable(self):
+        # Found on 6665 Christophe-Colomb.
+        roof = {**FLAT, "kind": "hip", "eave_y": py(5), "peak_y": py(8)}
+        gable = dict(kind="wall_gable", apex=[px(3), py(8)], left_foot=[px(1), py(5)], right_foot=[px(5), py(5)],
+                     edge="#eeeeee", face="#e4e4de", sure=True)
+        dormers = [dict(x=px(x), width=60, top=py(7), bottom=py(5.6), color="#eeeeee") for x in (3, 6.5)]
+        parts = dict(arches=[], pilasters=[], columns=[], fins=[], porches=[], signs=[], dormers=dormers, corner_stones=dict(left=False, right=False, color="#fff"))
+        plan, _ = drawn(dict(roof=roof), gables=[gable], parts=parts)
+        self.assertEqual([d["x"] for d in plan["dormers"]], [850])
+
+    def test_a_pitched_roof_stands_over_a_front_with_a_narrow_strip_beside_it(self):
+        # Found on 6664 Christophe-Colomb, with 60 cm of mapped wall beside the front.
+        house = {**HOUSE, "walls": [["f0", 0.0, 0.6, -2.0], ["f1", 0.6, 8.0, 0.0]]}
+        roof = {**FLAT, "kind": "hip", "eave_y": py(4), "peak_y": py(5.5)}
+        plans, _ = hd.draw(house, reading(site={**BARE, "roof": roof}, trim=EMPTY))
+        self.assertIn("roof", plans["f1"])
+        self.assertNotIn("roof", plans["f0"])
+        self.assertEqual(plans["f0"]["wall"][1], plans["f1"]["wall"][1])
+        halves = {**HOUSE, "walls": [["f0", 0.0, 3.0, -2.0], ["f1", 3.0, 8.0, 0.0]]}
+        plans, _ = hd.draw(halves, reading(site={**BARE, "roof": roof}, trim=EMPTY))
+        self.assertNotIn("roof", plans["f1"])
+
+    def test_a_section_stands_on_a_front_with_strips_unless_a_strip_is_the_same_section(self):
+        # Found on 5855 Christophe-Colomb, and on 5874-5878, where the map draws part of the bay as a strip.
+        section = dict(left=px(5), right=px(7.2), top=py(8), projection_m=1.3, color="#774433")
+        trim = {**EMPTY, "projecting": [section]}
+        for left, right, out, count in ((0.0, 0.6, 1.5, 1), (0.0, 0.6, -1.5, 1), (7.0, 8.0, -1.5, 1), (7.0, 8.0, 1.5, 0)):
+            main = ["f1", 0.6, 8.0, 0.0] if left == 0 else ["f1", 0.0, 7.0, 0.0]
+            strip = ["f0", left, right, out]
+            walls = [strip, main] if left == 0 else [main, strip]
+            plans, _ = hd.draw({**HOUSE, "walls": walls}, reading(site=BARE, trim=trim))
+            self.assertEqual(len(plans["f1"].get("bays", [])), count, strip)
+            self.assertNotIn("bays", plans["f0"])
 
     def test_nothing_changes_for_a_plain_house(self):
         plan, d = drawn({})

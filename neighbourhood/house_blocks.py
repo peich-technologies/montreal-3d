@@ -509,7 +509,7 @@ def covers(plan, box, rod, named, drawn):
             for i in range(count):
                 f = (i + 0.5) / count
                 box(x, y - rise * f, start + depth / 2, w * (1 - f), rise / count, depth, color)
-                box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("trim", edge))
+                box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("face") or c.get("trim", edge))
             named("crest", first, x, y - rise / 2, start + depth, w, rise, "peak", color)
         if kind != "flat" and rise >= 8:
             box(x, y + 4, start + depth - 1, w, 12, 3, edge)
@@ -648,7 +648,7 @@ def porch_gable(cover):
     a, b = (cover["left"] - 200) / 100, (cover["right"] - 200) / 100
     low, back = (860 - cover["y"]) / 100, cover.get("start", 0) / 100
     out, middle, high = back + cover["depth"] / 100, (a + b) / 2, low + cover["rise"] / 100
-    faces = [[shade(cover["color"], 0.9), [[a, low, out - 0.04], [b, low, out - 0.04], [middle, high, out - 0.04]]]]
+    faces = [[cover.get("face") or shade(cover["color"], 0.9), [[a, low, out - 0.04], [b, low, out - 0.04], [middle, high, out - 0.04]]]]
     for x in (a, b):
         faces.append([cover["color"], [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
     return faces
@@ -733,6 +733,15 @@ def body(plan, box):
         box((l + r) / 2, (t + g) / 2, -start - deep / 2, r - l - 4, g - t - 4, deep, plan["brick"])
 
 
+def wickets(plan, box):
+    """The small doors cut into garage doors, each a leaf with a window in a thin frame."""
+    for l, t, r, b in plan.get("wickets", []):
+        x, w, h = (l + r) / 2, r - l, b - t
+        box(x, (t + b) / 2, -3, w, h, 5, shade(plan["door"], 0.55))
+        box(x, (t + b) / 2 + 2, -1, w - 10, h - 6, 4, plan["door"])
+        box(x, t + h * 0.32, 1, w * 0.6, h * 0.4, 2, "#4c585f")
+
+
 def add(plan, box, rod, rail, lining, cells, named, drawn):
     """Draw every optional part the plan asks for."""
     body(plan, lining)
@@ -741,6 +750,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     facings(plan, box, cells)
     heads(plan, box, named, drawn)
     surrounds(plan, box)
+    wickets(plan, box)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod, named, drawn)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
