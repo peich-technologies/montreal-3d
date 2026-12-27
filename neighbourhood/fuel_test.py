@@ -57,6 +57,19 @@ class Roofs(unittest.TestCase):
 
 
 class Lots(unittest.TestCase):
+    def test_the_pumps_stand_on_asphalt_where_the_canopy_reaches_over_the_line_of_its_lot(self):
+        # The station uses two lots, and the roll puts it on the smaller one.
+        canopy, shop, lot = sh.box(0, 0, 8, 26), sh.box(-14, 4, -6, 14), sh.box(-20, -8, 20, 18)
+        street = sh.box(-60, 32, 60, 44)
+        walks = sh.box(-60, 30, 60, 32)
+        found = fuel.lay({"brand": "", "address": "1", "prices": []}, canopy, shop, lot, street, walks, sh.LineString([(-60, 38), (60, 38)]), sh.box(20.5, -8, 40, 30), [], lambda shape: 5, [], None)
+        ground = sh.Polygon(found["ground"])
+        self.assertGreater(len(found["islands"]), 0)
+        for x, z, _ in found["islands"]:
+            self.assertGreater(ground.exterior.distance(sh.Point(x, z)) if ground.contains(sh.Point(x, z)) else -1, 2)
+        self.assertTrue(ground.covers(canopy.buffer(-0.5)))
+        self.assertEqual(ground.intersection(sh.union_all([street, sh.box(20.5, -8, 40, 30)])).area, 0)
+
     def test_the_sign_stands_at_the_corner_of_two_streets(self):
         lot = sh.box(0, 0, 40, 30)
         sides = fuel.fronts(lot, sh.union_all([sh.box(-3, -3, 43, 0), sh.box(-3, -3, 0, 33)]), 1)

@@ -401,6 +401,9 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
     if lot is None:
         hull = sh.union_all([canopy, shop]).convex_hull.buffer(APRON, join_style="mitre")
         lot = hull
+    elif not all(lot.contains(sh.Point(p[:2])) for p in pumps):
+        # A station may use a second lot, or reach over the line of its own.
+        lot = lot.union(canopy.convex_hull.buffer(APRON, join_style="mitre"))
     # A long lot is a forecourt only around its pumps.
     lot = lot.intersection(sh.union_all([canopy, shop]).buffer(24))
     ground = largest(lot.difference(street.buffer(0.05)).difference(others.buffer(0.3, join_style="mitre")).buffer(-0.8, join_style="mitre").buffer(0.8, join_style="mitre")).simplify(0.15)
