@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, net, onStreets, sharedEdge, tips, together, within } from "./border.mjs";
+import { away, borders, halfWay, middle, net, onStreets, outside, sharedEdge, together, within } from "./border.mjs";
 import { groupFor, walkingOnly } from "./app/villeray/bustle/lights.ts";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
@@ -44,9 +44,12 @@ test("an edge is found along every part of a quarter that lies in several", () =
   assert.ok(edge.length >= 5 && edge.every(([x]) => Math.abs(x - 10) <= 1));
 });
 
-test("an edge ends where the rest of it lies on one side", () => {
-  const bent = [...Array.from({ length: 11 }, (_, i) => [i * 2, 0]), ...Array.from({ length: 10 }, (_, i) => [20, i * 2 + 2])];
-  assert.deepEqual(tips(bent), [[0, 0], [20, 20]]);
+test("what two quarters do not share begins where their edge ends", () => {
+  const box = (x) => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
+  const [p, q] = [{ quarter: [box(0)] }, { quarter: [box(10)] }];
+  const rest = outside(sharedEdge(p, q), p, q);
+  assert.ok(rest.length > 20 && rest.every(([x]) => Math.abs(x - 10) > 2));
+  assert.ok(rest.some(([x]) => x === 0) && rest.some(([x]) => x === 20));
 });
 
 const joined = found.length ? together() : undefined;

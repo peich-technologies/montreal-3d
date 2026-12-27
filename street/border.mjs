@@ -174,13 +174,18 @@ export function sharedEdge(p, q) {
   return near;
 }
 
-/** Where a shared edge begins and ends: the places on it that have the rest of it on one side only. */
-export function tips(edge) {
-  const near = net(edge.map((at) => ({ at })), 12);
-  return edge.filter((p) => {
-    const ways = near(p, 12).map(({ at: [x, z] }) => [x - p[0], z - p[1]]).filter(([u, v]) => Math.hypot(u, v) > 0.5);
-    return !ways.some(([a, b], i) => ways.slice(i + 1).some(([c, d]) => a * c + b * d < 0.5 * Math.hypot(a, b) * Math.hypot(c, d)));
-  });
+/** Places every two metres on the outlines of two quarters where neither meets the other. */
+export function outside(edge, ...sides) {
+  const shared = net(edge.map((at) => ({ at })));
+  return sides.flatMap(({ quarter }) =>
+    quarter.flatMap((outline) =>
+      outline.flatMap((a, i) => {
+        const b = outline[(i + 1) % outline.length],
+          n = Math.max(1, Math.round(apart(a, b) / 2));
+        return Array.from({ length: n }, (_, k) => a.map((v, j) => v + ((b[j] - v) * k) / n)).filter((at) => !shared(at, 3).length);
+      }),
+    ),
+  );
 }
 
 /** Places every two metres along the edges that an area shares with others on this machine, in its own metres. */
@@ -247,11 +252,11 @@ export async function measure(p, q) {
   const ends = [p, q].flatMap((side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side }))));
   const close = ends.filter(({ at }) => near(at, 20));
   const meet = net(ends);
-  const corners = tips(edge);
+  const apartFrom = net(outside(edge, p, q).map((at) => ({ at })));
   report.ends = {
     all: close.length,
-    // Where the edge itself ends, its street leaves both areas.
-    alone: close.filter(({ at }) => meet(at, 0.021).length < 2 && corners.every((tip) => apart(tip, at) > 24)).map(({ at }) => at),
+    // Where the edge itself ends, its street leaves both areas, for one that may not be here.
+    alone: close.filter(({ at }) => meet(at, 0.021).length < 2 && !apartFrom(at, 24).length).map(({ at }) => at),
     beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
     joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
     // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.
