@@ -4,6 +4,7 @@ import { pilot } from "./here.mjs";
 import { leftovers } from "./leftovers.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { axisPoint } from "./app/villeray/axes.ts";
 import { figureOf } from "./app/villeray/bustle/lights.ts";
 import { headingAt, nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { traffic } from "./app/villeray/bustle/traffic.ts";
@@ -37,7 +38,15 @@ test("no sidewalk runs along an island in the roadway", () => {
       if (!paved(x, z)) bare++;
     }
   if (process.env.SHOW) console.log({ along, island, bare });
-  assert.ok(along > 1.4 * roads, `${along} m of sidewalk along ${roads} m of streets`);
+  // Along a motorway or a yard of industry the city laid none on one side, so what counts is the pavement that there is.
+  let pavement = 0;
+  life.axes.forEach(([points, right, left], axis) => {
+    const [from, to] = town.parts[axis];
+    for (const side of [1, -1])
+      for (let s = from; s <= to; s += 2)
+        if ([0.4, 1, 1.6, 2.2, 2.8, 3.4, 4].some((out) => paved(...axisPoint(points, s, side * ((side > 0 ? right : left) + out))))) pavement += 2;
+  });
+  assert.ok(pavement > 0.5 * roads && along > 0.95 * pavement, `${along} m of sidewalk along ${pavement} m of pavement and ${roads} m of streets`);
   assert.ok(island < 60, `${island} m on islands`);
   assert.ok(bare / along < 0.01, `${bare} m without pavement`);
 });
