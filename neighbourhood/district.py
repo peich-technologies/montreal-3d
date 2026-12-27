@@ -13,6 +13,7 @@ import shapely as sh
 from scipy.ndimage import distance_transform_edt
 from shapely.affinity import affine_transform
 
+from neighbourhood import spans
 from neighbourhood.area import BESIDE, DATA, E, H, MAP, N, ROOT, W, WORK, local
 from neighbourhood.newer import storeys
 
@@ -144,7 +145,9 @@ def ground_at_nodes(step):
     if bad.any():
         nearest = distance_transform_edt(bad, return_distances=False, return_indices=True)
         block[bad] = block[tuple(nearest[:, bad])]
-    return block
+    # The survey shows the ground without bridges, and without the openings below them.
+    streets = WORK / "street/osm.json"
+    return spans.level(streets, block, bad, E - W // 2, N + H // 2, step) if streets.exists() else block
 
 
 def as_heights(ground):
