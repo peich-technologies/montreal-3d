@@ -13,19 +13,13 @@ const walk = new T.Color("#e9efe9").multiplyScalar(1.6),
 
 /** The lamps of the traffic lights near the viewer, as they change. */
 export function signalLamps(
-  turns: Iterable<Turn>,
   ground: (x: number, z: number) => number,
   limit: number,
 ) {
   /** The lamps for drivers, and the walking signals, each with the way it faces and its group. */
   type Lit = { turn: Turn; pole: Signal; heading: number; group: number };
-  const drivers: Lit[] = [],
+  let drivers: Lit[] = [],
     walkers: Lit[] = [];
-  for (const turn of turns)
-    for (const pole of turn.signals) {
-      if (!walkingOnly(pole)) drivers.push({ turn, pole, heading: pole[2], group: pole[4] });
-      for (const [heading, group] of walkingSignals(pole)) walkers.push({ turn, pole, heading, group });
-    }
   const material = new T.MeshBasicMaterial({
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -50,6 +44,17 @@ export function signalLamps(
   const place = new T.Matrix4(),
     spot = new T.Vector3();
   return Object.assign(group, {
+    /** The crossings with signals that there are now. */
+    lay(turns: Iterable<Turn>) {
+      drivers = [];
+      walkers = [];
+      for (const turn of turns)
+        for (const pole of turn.signals) {
+          if (!walkingOnly(pole)) drivers.push({ turn, pole, heading: pole[2], group: pole[4] });
+          for (const [heading, group] of walkingSignals(pole)) walkers.push({ turn, pole, heading, group });
+        }
+      centre.x = Infinity;
+    },
     /** Shows them at this moment, up to `reach` metres from a place. */
     show(x: number, z: number, reach: number, clock: number) {
       if (Math.hypot(x - centre.x, z - centre.z) > 8) {

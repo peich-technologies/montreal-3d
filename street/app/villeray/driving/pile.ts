@@ -5,7 +5,7 @@ import { sag, type Faults } from "./faults.ts";
 import type { Fleet } from "./ride.ts";
 import { ease } from "./springs.ts";
 import { fall, lifted, tilt, toss, type Tilt } from "./tilt.ts";
-import type { DrivenTown } from "./town.ts";
+import type { Roads } from "./town.ts";
 
 /** A car that was hit and slides on its own. */
 export type Wreck = Body & {
@@ -56,7 +56,7 @@ function leaning(f: Faults | undefined, u: number, v: number, by: [number, numbe
 /** The cars that push each other about, around someone at the wheel or without anyone. */
 export function pileup(
   fleet: Fleet,
-  town: DrivenTown,
+  town: Roads,
   /** 1 on a dry road. */
   hold: () => number = () => 1,
   /** The speed of a car that someone else drives. */

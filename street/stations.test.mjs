@@ -68,6 +68,7 @@ test("no hydrant, lamp or tree stands in a station", () => {
 
 test("parked cars leave room", () => {
   const free = life.cars.filter(([x, z, h]) => !crowds(x, z, h));
+  for (const s of summer) for (const [x, z] of layout(s).docks) assert.ok(crowds(x, z, s.heading), `a car could stand on ${x} ${z}`);
   // Among many stations some always stand where the lists have a parked car. A handful may not.
   assert.ok(free.length > life.cars.length - 120 && (free.length < life.cars.length || summer.length < 30));
   for (const [x, z, h] of free)

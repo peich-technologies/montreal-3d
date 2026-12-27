@@ -196,6 +196,24 @@ test("a closed street is closed from the first to the last crossing that is name
   assert.ok(shuts(two, 1) && shuts(two, -1));
 });
 
+test("a closed stretch never turns back along the other roadway of its street", () => {
+  // Two roadways that part at 100 and lead to one crossing at 200, beyond which the street goes on.
+  const halves = [
+    [[[200, 0], [150, -8], [100, -8]], 5, 5, undefined, undefined, 1, 1],
+    [[[100, 8], [150, 8], [200, 0]], 5, 5, undefined, undefined, 1, 1],
+    [[[200, 0], [300, 0]], 5, 5, undefined, undefined, 1, 0],
+    [[[100, -8], [100, -90]], 5, 5, undefined, undefined, 0, 0],
+    [[[100, 8], [100, 90]], 5, 5, undefined, undefined, 0, 0],
+  ];
+  const called = [
+    { name: "Boul. Long", lines: [[[100, -8], [150, -8], [200, 0]], [[100, 8], [150, 8], [200, 0]], [[200, 0], [300, 0]]] },
+    { name: "Rue Nord", lines: [[[100, -8], [100, -90]]] },
+    { name: "Rue Sud", lines: [[[100, 8], [100, 90]]] },
+  ];
+  const works = listed({ x: 150, z: 10, impacts: [{ street: "Boul. Long", from: "Rue Nord", to: "Rue Sud", lane: "closed", width: 9 }] });
+  for (const order of [halves, halves.toReversed()]) assert.equal(sitesOf(works, order, called, () => true).sites[0].blocks.length, 1);
+});
+
 test("other streets of a permit get the middle of their own block", () => {
   const { sites } = put({
     impacts: [{}, { street: "rue D'Iberville", from: "rue Première", to: "rue Nulle Part" }, { street: "rue Inconnue" }],

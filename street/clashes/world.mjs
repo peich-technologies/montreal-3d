@@ -1,7 +1,7 @@
 // The published map as the page builds it: the settled town, every drawn and borrowed front, and
 // what stands on the streets. Nothing here needs a browser.
 import { files } from "../here.mjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { gunzipSync } from "node:zlib";
 
@@ -55,7 +55,7 @@ const bytes = (name) => gunzipSync(readFileSync(new URL(`${name}.bin`, files)));
 export const shared = (name) => gunzipSync(readFileSync(new URL(`public/${name}.bin`, here)));
 export const read = (name) => JSON.parse(bytes(name));
 
-/** What stands across the edge, as the neighbours have it: `share.py` leaves it in the file that ACROSS names. */
+/** What stands across the edge, as the neighbours have it, from the file that ACROSS names. The rules count what is the area's own, so they leave it out. */
 export const across = process.env.ACROSS && JSON.parse(readFileSync(process.env.ACROSS));
 /** The lists of the streets with those from across the edge behind them. */
 export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Object.entries(across).map(([name, rows]) => [name, [...life[name], ...rows]])) } : life);
@@ -64,7 +64,8 @@ export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Objec
 function published() {
   const { homes, plans, version } = read("district/homes");
   const patterns = new Map();
-  const folder = (name) => readdirSync(new URL(`district/${name}/`, files)).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
+  // An area whose homes have no drawing of their own has no `homes` folder once it came through an archive.
+  const folder = (name) => (existsSync(new URL(`district/${name}/`, files)) ? readdirSync(new URL(`district/${name}/`, files)) : []).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
   for (const { homes: shells } of folder("shells")) for (const [i, shell] of shells) Object.assign(homes[i], shell);
   for (const [i, more] of read("district/patterns")) patterns.set(homes[i], { ...homes[i], ...more });
   const full = new Map(folder("homes").flatMap((square) => square.homes.map(([i, more]) => [homes[i], code.homes.complete(homes[i], more)])));

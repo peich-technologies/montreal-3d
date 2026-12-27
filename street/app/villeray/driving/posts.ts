@@ -15,9 +15,9 @@ export const trunkOf = (tall: number) => Math.min(0.36, 0.05 + tall * 0.018);
 /**
  * The trees as posts, by their height. Those whose thickness in centimetres is known can break.
  */
-export function* trunks(trees: Rows, girths?: readonly number[]): Generator<Post> {
+export function* trunks(trees: Rows, girths?: readonly number[], of?: string): Generator<Post> {
   for (const [index, [x, z, tall]] of trees.entries())
-    if (tall > 1.5) yield girths ? [x, z, trunkOf(tall), { index, girth: girths[index] }] : [x, z, trunkOf(tall)];
+    if (tall > 1.5) yield girths ? [x, z, trunkOf(tall), { index, girth: girths[index], of }] : [x, z, trunkOf(tall)];
 }
 
 /** How thick each thing on the sidewalk is, what breaks and how tall it stands. */

@@ -459,6 +459,8 @@ const together = 3;
  * The fronts in outline, and those near the viewer in full as `focus` asks for them. Outlines that
  * are not here yet come by `regions`, as `horizon` asks for them.
  */
+/** The walls of all parts of the city are of one material, which takes the snow once. */
+const dusted = new WeakSet<T.Material>();
 export function frontages(
   outlines: T.Object3D,
   join: Joiner & Partial<Drafter>,
@@ -478,7 +480,7 @@ export function frontages(
   const paved = walkways(walks);
   // Metres of homes drawn in one call.
   const size = 80;
-  if (masonry) takeSnow(masonry, snow);
+  if (masonry && !dusted.has(masonry)) dusted.add(takeSnow(masonry, snow));
   const painted = (side: T.Side) =>
     takeSnow(new T.MeshLambertMaterial({ vertexColors: true, side }), snow);
   const bent = bends();

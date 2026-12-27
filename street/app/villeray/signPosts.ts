@@ -7,6 +7,7 @@ import { plate, plateStrips } from "./nameplates";
 import type { Placards } from "./placards";
 import type { Outfit } from "./streetOutfit";
 import type { Surface } from "./roadworks";
+import type { Beyond } from "./beyond";
 
 /** Signs that street photos show, and what calls at each bus stop. */
 export type Wayside = {
@@ -38,12 +39,16 @@ function nearest<R extends readonly (number | string)[]>(rows: readonly R[], x: 
   return best;
 }
 
-/** Works out what hangs where, from what stands on the streets. */
-export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "lamps" | "stops" | "buses"> & Pick<Surface, "axes">, wayside: Wayside): SignPlan {
-  const crossings = crossingsOf(life.axes);
+/**
+ * Works out what hangs where, from what stands on the streets. A crossing on the edge of the map has
+ * streets and stops of the next one.
+ */
+export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "lamps" | "stops" | "buses"> & Pick<Surface, "axes">, wayside: Wayside, beyond: Pick<Beyond, "axes" | "stops"> = { axes: [], stops: [] }): SignPlan {
+  const crossings = crossingsOf([...life.axes, ...beyond.axes]);
   const tabs: SignPlan["tabs"] = new Map(),
     calls: SignPlan["calls"] = new Map();
-  allWayStops(life.stops, crossings).forEach((tab, i) => tab && tabs.set(life.stops[i], tab));
+  const tabsOf = allWayStops([...life.stops, ...beyond.stops], crossings);
+  life.stops.forEach((stop, i) => tabsOf[i] && tabs.set(stop, tabsOf[i]));
   for (const stop of life.buses) {
     const found = nearest(wayside.lines, stop[0], stop[1], 3);
     if (found) calls.set(stop, found.slice(2) as string[]);

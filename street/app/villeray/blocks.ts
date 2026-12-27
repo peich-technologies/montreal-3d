@@ -39,6 +39,8 @@ export function buildings(
   /** Hears which buildings hide what stands behind them. */
   skyline: Skyline,
   signal: AbortSignal,
+  /** The part of the city that these belong to. */
+  of = "",
 ) {
   const noise = grain();
   const materials = {
@@ -132,7 +134,7 @@ export function buildings(
       place.full = full;
       group.add(place.full);
       dressing.keep(place.key, chunks);
-      skyline.keep(place.x, place.z, cover);
+      skyline.keep(place.x, place.z, cover, of);
     }
     made = [];
     for (const place of blocks.values())
@@ -141,7 +143,7 @@ export function buildings(
         group.remove(place.full);
         place.full = undefined;
         dressing.keep(place.key, []);
-        skyline.keep(place.x, place.z);
+        skyline.keep(place.x, place.z, undefined, of);
       }
     show();
     changed();

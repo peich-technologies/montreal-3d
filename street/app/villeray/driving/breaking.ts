@@ -216,6 +216,10 @@ export function breaker(rubble: Rubble, luck: () => number = Math.random) {
       });
       return lies;
     },
+    /** Takes away what is left standing beside holes, and what leans, as the place that it stood in goes. */
+    leave() {
+      for (const { lots } of [...torn.values(), ...leaning.values()]) for (const lot of lots) rubble.drop(lot);
+    },
     /** All stands again. */
     mend() {
       rubble.clear();

@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
-from neighbourhood.lanes import KINDS, SHARES, SPAN, THINGS, Spots, along, backs, cut, drawn, service
+from neighbourhood.lanes import KINDS, SHARES, SPAN, THINGS, Spots, along, backs, beside_lane, cut, drawn, onto, pavement, service
 
 
 class Lanes(unittest.TestCase):
@@ -16,6 +16,32 @@ class Lanes(unittest.TestCase):
         [(a, b)] = along(sh.LineString([(0, 0), (10, 0)]), [sh.box(3, 0.2, 6, 4)], 0.35)
         self.assertAlmostEqual(a, 2.7, 1)
         self.assertAlmostEqual(b, 6.3, 1)
+
+    def test_a_fence_ends_where_a_lot_reaches_over_a_street(self):
+        lot = sh.box(0, 0, 10, 60)
+        ground = [sh.box(-50, 20, 50, 23), sh.box(-50, 23, 50, 37), sh.box(-50, 37, 50, 40)]
+        street = pavement(lot, ground, sh.STRtree(ground))
+        across = sh.LineString([(4, 0), (4, 60)])
+        self.assertEqual([[round(v, 2) for v in run] for run in cut(60, onto(across, street))], [[0, 20], [40, 60]])
+        self.assertEqual(cut(10, onto(sh.LineString([(0, 30), (10, 30)]), street)), [])
+
+    def test_the_rim_of_a_lane_that_two_surveys_draw_apart_keeps_its_fence(self):
+        lane = [sh.box(-5, 0, 40, 5)]
+        street = pavement(sh.box(0, 4.8, 10, 30), lane, sh.STRtree(lane))
+        self.assertEqual(onto(sh.LineString([(0, 4.8), (10, 4.8)]), street), [])
+        nothing = pavement(sh.box(0, 100, 10, 130), lane, sh.STRtree(lane))
+        self.assertEqual(onto(sh.LineString([(0, 100), (10, 100)]), nothing), [])
+
+    def test_a_crack_between_two_roadways_is_no_ground_of_a_lot(self):
+        ground = [sh.box(0, 0, 10, 5), sh.box(0, 5.05, 10, 10)]
+        street = pavement(sh.box(2, -5, 4, 15), ground, sh.STRtree(ground))
+        self.assertEqual(cut(10, onto(sh.LineString([(0, 5.02), (10, 5.02)]), street)), [])
+
+    def test_beyond_a_street_a_lot_line_needs_a_lane_of_its_own(self):
+        line, near = sh.LineString([(0, 0), (60, 0)]), sh.box(0, -2, 32, 2)
+        self.assertEqual(beside_lane(line, [(20, 40)], near), [(0.0, 20)])
+        self.assertEqual(beside_lane(line, [(20, 40)], sh.box(0, -2, 60, 2)), [(0.0, 20), (40, 60)])
+        self.assertEqual(beside_lane(line, [], near), [(0.0, 60)])
 
     def test_every_draw_gives_a_known_kind(self):
         for shares in (SHARES, THINGS):

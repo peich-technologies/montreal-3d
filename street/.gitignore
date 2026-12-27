@@ -7,3 +7,6 @@ next-env.d.ts
 .vercel/
 public/district/
 public/areas/*/district/
+public/plots/
+# The light layer of the whole island, made by neighbourhood/island
+public/island/

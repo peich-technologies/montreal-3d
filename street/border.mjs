@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
 import areas from "./app/villeray/areas.json" with { type: "json" };
+import { covers } from "./app/villeray/driving/town.ts";
 
 const here = new URL("public", import.meta.url).pathname;
 /** Metres on either side of the shared edge that count as its surroundings. */
@@ -129,6 +130,32 @@ export function together(folders = {}) {
     plan.slugs.push(area.slug);
   }
   return { life, plan };
+}
+
+/**
+ * What lines the back lanes but stands on a roadway or a sidewalk of any of the areas, with its place
+ * in the metres of the first one. `slack` is the rim that `lanes.py` leaves out, and the 14 cm by which
+ * the published outlines are simplified.
+ */
+export function onStreets(plan, folders = {}, slack = 0.45) {
+  const paved = covers([...plan.road, ...plan.junction, ...plan.walk]);
+  const ring = Array.from({ length: 24 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)].map((v) => (v * slack * (1 + (k >> 3))) / 3));
+  const deep = ([x, z]) => paved(x, z) && ring.every(([u, v]) => paved(x + u, z + v));
+  const found = { fences: [], edges: [], things: [] };
+  for (const area of areas) {
+    const file = `${folders[area.slug] ?? here + area.base}/district/lanes.bin`;
+    if (!existsSync(file)) continue;
+    const lanes = JSON.parse(gunzipSync(readFileSync(file)));
+    const [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]];
+    for (const kind of ["fences", "edges"])
+      for (const [a, b, c, d] of lanes[kind]) {
+        const n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 0.25));
+        const at = Array.from({ length: n + 1 }, (_, k) => [a + ((c - a) * k) / n + dx, b + ((d - b) * k) / n + dz]).find(deep);
+        if (at) found[kind].push(at);
+      }
+    for (const [x, z] of lanes.things) if (deep([x + dx, z + dz])) found.things.push([x + dx, z + dz]);
+  }
+  return found;
 }
 
 /** The stretches of the outline of one quarter that the other one shares, in steps of two metres. */

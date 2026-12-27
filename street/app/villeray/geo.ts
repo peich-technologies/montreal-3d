@@ -1,6 +1,7 @@
 import type { Shop } from "./shops";
 import type { Pole, Route } from "./curb";
 import type { Drawing } from "./facades";
+import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
 export type Point = [number, number];
 // Metres along each side of one block of buildings.
 export const block = 300;
@@ -67,7 +68,9 @@ export type District = {
     >>;
   };
   parks: [string, number, number, number][];
-  heights: number[];
+  heights: Heights;
+  /** The middle of the grid of heights. */
+  middle?: Point;
   stats: Record<string, number>;
   boundary: Point[][];
 };
@@ -85,15 +88,18 @@ export type Place = {
   face?: Face;
   scale?: number;
 };
-export function height(a: number[], x: number, z: number) {
-  const u = Math.min(511.999999, Math.max(0, (x + 2048) / 8)),
-    v = Math.min(447.999999, Math.max(0, (z + 1792) / 8));
-  const i = Math.floor(u) + 513 * Math.floor(v),
+export function height(a: Heights, x: number, z: number) {
+  const [columns, rows] = cellsOf(a),
+    [east, south] = middleOf(a),
+    wide = columns + 1;
+  const u = Math.min(columns - 1e-6, Math.max(0, (x - east) / step + columns / 2)),
+    v = Math.min(rows - 1e-6, Math.max(0, (z - south) / step + rows / 2));
+  const i = Math.floor(u) + wide * Math.floor(v),
     s = u % 1,
     t = v % 1;
   return (
     ((a[i] * (1 - s) + a[i + 1] * s) * (1 - t) +
-      (a[i + 513] * (1 - s) + a[i + 514] * s) * t) /
+      (a[i + wide] * (1 - s) + a[i + wide + 1] * s) * t) /
     100
   );
 }

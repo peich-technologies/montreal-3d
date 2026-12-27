@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { laneWear } from "./app/villeray/laneWear.ts";
 
 // Node's TypeScript loader needs the extensions omitted by the web bundler.
 const root = new URL("./app/villeray/", import.meta.url).href;
@@ -15,7 +16,7 @@ const hooks = registerHooks({
     return next(path, context);
   },
 });
-const { clumps, fenceGeometry, fenceKinds, laneWear, litter } =
+const { clumps, fenceGeometry, fenceKinds, litter } =
   await import("./app/villeray/lanes.ts");
 hooks.deregister();
 

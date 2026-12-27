@@ -1,4 +1,4 @@
-import type { Hung } from "../arrival.ts";
+import type { Hung } from "../driving/follower.ts";
 import { follows, type Bulk, type Shot } from "../driving/follower.ts";
 import { ease, turnBetween } from "../driving/springs.ts";
 import type { Point } from "../geo.ts";

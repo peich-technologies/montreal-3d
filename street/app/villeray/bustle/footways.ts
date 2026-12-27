@@ -210,26 +210,26 @@ export function footways(
     return sum;
   };
 
+  /** The corners that may lie around a place. Most are too far off, whatever stands on their sidewalk. */
+  const cornersAbout = (at: Point) =>
+    nodes.flatMap((p, node) =>
+      apart(p, at) > 40
+        ? []
+        : arms[node].flatMap(({ axis, end }) =>
+            ([1, -1] as const).flatMap((side) => {
+              const [points, right, left] = axes[axis];
+              const out = (side > 0 ? right : left) + usual;
+              return apart(axisPoint(points, crossing(axis, end), side * out), at) > beside + short ? [] : [corner(axis, end, side)];
+            }),
+          ),
+    );
   /** The corners with a sidewalk around a place, the nearest first. */
-  function cornersBy([x, z]: Point) {
-    const found: { id: number; off: number }[] = [];
-    nodes.forEach((p, node) => {
-      if (apart(p, [x, z]) > 40) return;
-      for (const { axis, end } of arms[node])
-        for (const side of [1, -1] as const) {
-          // Most corners are too far off, whatever stands on their sidewalk.
-          const [points, right, left] = axes[axis];
-          const out = (side > 0 ? right : left) + usual;
-          const about = axisPoint(points, crossing(axis, end), side * out);
-          if (apart(about, [x, z]) > beside + short) continue;
-          const id = corner(axis, end, side);
-          const off = apart(endOf(id), [x, z]);
-          if (off < beside && startingAt(id) && bare(path([endOf(id), [x, z]])) <= 1)
-            found.push({ id, off });
-        }
-    });
-    return found.sort((a, b) => a.off - b.off).map(({ id }) => id);
-  }
+  const cornersBy = (at: Point) =>
+    cornersAbout(at)
+      .map((id) => ({ id, off: apart(endOf(id), at) }))
+      .filter(({ id, off }) => off < beside && startingAt(id) && bare(path([endOf(id), at])) <= 1)
+      .sort((a, b) => a.off - b.off)
+      .map(({ id }) => id);
   /** Where a line goes over the middle of a street near a crossing, that arm of the crossing. */
   function armUnder(a: Point, b: Point) {
     const cuts = (p: Point, q: Point) => {
@@ -284,13 +284,10 @@ export function footways(
     painted.set(n, found);
     return found;
   }
-  /** The painted crosswalks that start beside a place. */
-  const paintedBy = (p: Point) =>
-    crosswalks.flatMap((line, n) =>
-      [line[0], line[line.length - 1]].some((q) => apart(p, q) < beside)
-        ? (over(n) ?? [])
-        : [],
-    );
+  /** The numbers of the painted crosswalks that start beside a place. */
+  const paintedAt = (p: Point) =>
+    crosswalks.flatMap((line, n) => ([line[0], line[line.length - 1]].some((q) => apart(p, q) < beside) ? [n] : []));
+  const paintedBy = (p: Point) => paintedAt(p).flatMap((n) => over(n) ?? []);
 
   const beyonds = new Map<number, number | undefined>();
   /** The corner straight across a street with two carriageways. */
@@ -421,6 +418,21 @@ export function footways(
     }
     return list;
   }
+  /** Works out where someone can go from a corner, one sidewalk around it at a time. */
+  function* opened(id: number): Chore {
+    if (id < 0 || onward.has(id)) return;
+    besides(id);
+    yield;
+    for (const n of paintedAt(endOf(id)))
+      if (!painted.has(n))
+        for (const at of [crosswalks[n][0], crosswalks[n][crosswalks[n].length - 1]])
+          for (const other of cornersAbout(at)) {
+            if (walked.has((other >> 2) * 2 + (other & 1))) continue;
+            besides(other);
+            yield;
+          }
+    from(id);
+  }
   /** Lays out the sidewalks along streets that come within reach of a place, one by one. */
   function* laid(x: number, z: number, reach: number): Chore<Footway[]> {
     const found: Footway[] = [];
@@ -441,6 +453,7 @@ export function footways(
   }
   return {
     from,
+    opened,
     laid,
     /** Whether someone can stand there. */
     stands: (x: number, z: number) => paved(x, z) && clear(x, z),

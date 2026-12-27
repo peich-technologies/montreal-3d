@@ -45,3 +45,16 @@ test("work of different names is all done", () => {
   assert.equal(work.advance(1000), true);
   assert.deepEqual(log, ["a0", "a done", "b0", "b done"]);
 });
+
+test("what a part of the city still had to do goes with it, the rest is done", () => {
+  const work = chores(),
+    did = [];
+  const chore = function* (name) {
+    yield;
+    did.push(name);
+  };
+  for (const name of ["here snow", "there snow", "there marks", "ground"]) work.give(name, chore(name));
+  work.drop("there ");
+  while (work.waiting()) work.advance(5);
+  assert.deepEqual(did, ["here snow", "ground"]);
+});

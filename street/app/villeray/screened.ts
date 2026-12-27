@@ -47,7 +47,9 @@ function settle(o: T.Object3D) {
 /** The meshes that stay in place, so that they are looked for only when the view changes. */
 export function fixtures(parts: T.Object3D[]) {
   const found: T.Mesh[] = [];
-  for (const part of parts)
+  for (const part of parts) {
+    // What it hangs under stays too. If not, every walk would work out all that hangs there again.
+    part.traverseAncestors(settle);
     part.traverse((o) => {
       if (!(o instanceof T.Mesh)) settle(o);
       if (o instanceof T.Mesh && o.frustumCulled && !(o.geometry instanceof T.InstancedBufferGeometry)) {
@@ -55,6 +57,7 @@ export function fixtures(parts: T.Object3D[]) {
         found.push(o);
       }
     });
+  }
   return found;
 }
 /** Leaves out what lies outside the view, or behind buildings. */

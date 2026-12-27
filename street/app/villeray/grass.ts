@@ -1,14 +1,16 @@
 import * as T from "three";
+import { cellsOf, type Heights } from "./grid.ts";
 import { edgeMetres, type Land } from "./land.ts";
 import { lawnSeen } from "./lawnView.ts";
 import { lawnMark, lawnTop } from "./yardLawns.ts";
 
 /** Heights of the terrain as a picture, so that the graphics card can stand things on it. */
-export function reliefMap(heights: number[]) {
+export function reliefMap(heights: Heights) {
+  const [columns, rows] = cellsOf(heights);
   const map = new T.DataTexture(
     Float32Array.from(heights, (h) => h / 100),
-    513,
-    449,
+    columns + 1,
+    rows + 1,
     T.RedFormat,
     T.FloatType,
   );
@@ -19,8 +21,10 @@ export function reliefMap(heights: number[]) {
 // The same triangles as pavementHeight.
 export const reliefGlsl = `
 uniform sampler2D relief;
+uniform vec4 mapBox;
 float level( vec2 p ) {
-  vec2 q = clamp( p / 8. + vec2( 256., 224. ), vec2( 0. ), vec2( 511.999, 447.999 ) );
+  vec2 cells = mapBox.zw / 8.;
+  vec2 q = clamp( ( p - mapBox.xy ) / 8. + cells * .5, vec2( 0. ), cells - .001 );
   ivec2 i = ivec2( q );
   vec2 f = fract( q );
   float a = texelFetch( relief, i, 0 ).r, b = texelFetch( relief, i + ivec2( 1, 0 ), 0 ).r;
@@ -95,7 +99,7 @@ export function tuft(
  * number on a fixed grid, so that the lawn stays put while the grid follows the camera.
  */
 export function blades(
-  heights: number[],
+  heights: Heights,
   land: Land,
   pavement: T.Texture,
   origin: T.Vector2,
@@ -122,6 +126,7 @@ export function blades(
       Object.assign(shader.uniforms, {
         cover: land.cover,
         turf: land.turf,
+        mapBox: land.mapBox,
         grassTint: land.grassTint,
         relief: { value: relief },
         pavement: { value: pavement },
@@ -162,7 +167,7 @@ export function blades(
           vec2 p=(cell+dice.xy)*grid.x;
           vec3 transformed=vec3(0.,-100.,0.);
           blade=vec3(0.);
-          vec2 spot=p/vec2(4096.,-3584.)+.5;
+          vec2 spot=(p-mapBox.xy)/vec2(mapBox.z,-mapBox.w)+.5;
           vec3 texel=textureLod(cover,spot,0.).rgb;
           vec2 edge=(${edgeMetres}).rg;
           vec4 paved=textureLod(pavement,(p-origin)/vec2(160.,-160.)+.5,0.);

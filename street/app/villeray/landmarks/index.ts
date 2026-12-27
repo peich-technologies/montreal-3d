@@ -86,8 +86,8 @@ function clipped(ring: Point[], inside: (p: Point) => number) {
 }
 
 /** The spruces of the modelled buildings on the map. */
-export const siteSpruces = () =>
-  models.sites.flatMap(({ origin: [ox, oz], degrees, spruces = [] }) => {
+export const siteSpruces = ({ sites }: Pick<Models, "sites"> = models) =>
+  sites.flatMap(({ origin: [ox, oz], degrees, spruces = [] }) => {
     const t = (degrees * Math.PI) / 180,
       [c, s] = [Math.cos(t), Math.sin(t)];
     return spruces.map(([u, v, tall, radius, colour]) => ({
@@ -100,8 +100,8 @@ export const siteSpruces = () =>
   });
 
 /** Leaves the mapped blocks of these buildings to their own model. */
-export function clearSites(data: District) {
-  const owners = new Map(models.sites.flatMap((s) => s.roofs.map((id) => [id, s] as const)));
+export function clearSites(data: District, { sites }: Pick<Models, "sites"> = models) {
+  const owners = new Map(sites.flatMap((s) => s.roofs.map((id) => [id, s] as const)));
   for (const b of data.buildings) {
     const site = owners.get(b.id);
     if (!site) continue;
@@ -177,6 +177,7 @@ export const spent = (level: number, away: number, reach: readonly number[]) =>
 /** Churches, public buildings and métro entrances, each modelled after its own photographs. */
 export function landmarks(
   data: District,
+  sites: readonly Site[],
   render: T.WebGLRenderer,
   phone: boolean,
   snow: { value: number },
@@ -188,7 +189,7 @@ export function landmarks(
   const material = finishes(render, phone, snow);
   // Metres from the eye to the nearest wall where a finer model takes over.
   const [close, middle] = phone ? [75, 320] : [130, 520];
-  const places = models.sites.map((site) => {
+  const places = sites.map((site) => {
     const [x, z] = site.origin;
     const spot = new T.Group();
     spot.position.set(x, height(data.heights, x, z), z);

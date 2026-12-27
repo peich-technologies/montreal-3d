@@ -145,6 +145,12 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 ## Next · Other neighbourhoods
 
+- [x] [Have two neighbourhoods stand in one scene, without a veil](LEARNINGS.md#one-continuous-city).
+- [ ] Draw a radius around the viewer in detail instead of whole areas, so that memory does not depend on how many are near.
+- [ ] Bring the longest phone frame while an area comes up or goes from 142 to 192 ms to under 100 ms.
+- [ ] Find the 2 to 5 MB of heap that each return of an area leaves behind.
+- [ ] List only areas whose files are built as ready to show. The viewer takes every entry of `areas.json` for one.
+
 - [ ] Build one that shares no borough with [the first two](LEARNINGS.md#another-neighbourhood), and fix the rules that break. It may need another sheet of the orthophoto.
 - [ ] Read a few photos of La Petite-Patrie to see how often a borrowed front has the wrong type, stair or height.
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.

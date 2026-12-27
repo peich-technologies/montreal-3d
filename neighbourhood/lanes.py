@@ -19,8 +19,10 @@ from shapely.affinity import affine_transform
 
 from neighbourhood import area
 from neighbourhood.area import E, N, WORK
+from neighbourhood.district import in_view
 from neighbourhood.elevation import layer as records
 from neighbourhood.street_life import noise
+from neighbourhood.widen import GROUND
 
 PUBLIC = area.PUBLIC / "district"
 OUT = PUBLIC / "lanes.bin"
@@ -31,6 +33,8 @@ HEIGHTS = {"boards": (1.5, 1.95), "mesh": (1.2, 1.8), "planks": (1.5, 1.9), "lat
 THINGS = {"chair": 0.23, "bicycle": 0.2, "planter": 0.23, "barbecue": 0.12, "table": 0.11, "timber": 0.06, "tyres": 0.03, "hoop": 0.02}
 # Metres from a lot line to the lane it belongs to.
 REACH = 1.7
+# The roll and the survey of the streets draw the same rim up to this many metres apart.
+SLACK = 0.3
 # A yard needs this much depth for a gallery, its stairs and a fence behind them.
 DEPTH = 2.6
 # Metres from a lane to the last wall that counts as behind the houses.
@@ -69,6 +73,24 @@ def along(line, shapes, gap):
                 s = [line.project(sh.Point(c)) for c in piece.coords]
                 found.append((min(s), max(s)))
     return found
+
+
+def pavement(lot, ground, tree):
+    """The roadways and sidewalks around a lot, without their rim. Some lots reach over a street."""
+    around = sh.box(*lot.bounds).buffer(20)
+    whole = sh.union_all([ground[i].intersection(around) for i in tree.query(around)])
+    # The survey leaves cracks of a few centimetres between two roadways.
+    return whole.buffer(0.1).buffer(-0.1 - SLACK)
+
+
+def onto(line, street):
+    """The stretches of a segment that cross a roadway or a sidewalk, from rim to rim."""
+    return [(a - SLACK, b + SLACK) for a, b in along(line, [street], 0)]
+
+
+def beside_lane(line, crossed, near):
+    """What a street leaves of a lot line, where it still runs along a lane."""
+    return [(s, t) for s, t in cut(line.length, crossed) if not crossed or near.contains(line.interpolate((s + t) / 2))]
 
 
 def backs(buildings, houses, tree, lanes):
@@ -148,11 +170,14 @@ def build(out):
     sh.prepare(near_lane)
     houses = [sh.Polygon(b["rings"][0]).buffer(0) for b in data["buildings"]]
     house_tree = sh.STRtree(houses)
+    flip = [1, 0, 0, -1, -E, N]
+    # Also the streets of the neighbours: a lot along the edge may reach over them.
+    ground = [affine_transform(g, flip).buffer(0) for table in GROUND.values() for g, _ in in_view(table)]
+    ground_tree = sh.STRtree(ground)
     cars = np.array([c[:2] for c in life["cars"]])
     car_tree = sh.STRtree(sh.points(cars))
     poles = sh.STRtree(sh.points(np.array([p[:2] for p in life["poles"]])))
     with sqlite3.connect(f"file:{WORK}/lots/assessments.gpkg?mode=ro", uri=True) as db:
-        flip = [1, 0, 0, -1, -E, N]
         lots = {}
         for g, _ in records(db, "assessments", "fid"):
             g = affine_transform(g, flip)
@@ -182,7 +207,9 @@ def build(out):
                 n = -n
             if near_lane.contains(mid) and lane.distance(sh.Point((a + b) / 2 + n)) <= lane.distance(mid) + 0.05 and lane.distance(sh.Point((a + b) / 2 + n * 1.9)) < 0.05:
                 behind.append((a, b, d, n, l))
+        street = pavement(lot, ground, ground_tree) if behind else None
         for a, b, d, n, l in behind:
+            lot_line = sh.LineString([a, b])
             # On the lot line, but never on the surface of the lane itself.
             shift = 0.0
             while shift < 1 and lane.distance(sh.Point((a + b) / 2 - n * shift)) < 0.12:
@@ -200,7 +227,11 @@ def build(out):
                 hits = [ray.intersection(g) for g in homes]
                 depth.append(min([sh.Point(p).distance(h) for h in hits if not h.is_empty], default=14.0))
             open_ground = sorted(depth)[1]
-            holes = list(walls)
+            crossed = onto(line, street)
+            runs = beside_lane(lot_line, crossed, near_lane)
+            # Whether the lane still runs along the line this far on.
+            lined = lambda u: not crossed or near_lane.intersects(lot_line.interpolate(u))
+            holes = walls + cut(l, runs, 0)
             for i in car_tree.query(line, predicate="dwithin", distance=6):
                 p = cars[i]
                 back = (p - a) @ -n
@@ -226,10 +257,11 @@ def build(out):
                     fences.append([*r2(*(a + d * (gate - 0.47)), *(a + d * (gate + 0.47))), KINDS.index(kind), round(tall - 0.12, 2), round(tone, 2), 1])
                     tally["gate"] += 1
             # Weeds follow every edge, whether a fence or a wall stands there.
-            lines.append([*r2(*a, *b, *n), int(fenced)])
+            for s, t in runs:
+                lines.append([*r2(*(a + d * s), *(a + d * t), *n), int(fenced)])
             if fenced and open_ground > 4.2:
                 # The fences between neighbours run from the lane towards the house.
-                for corner in (a, b):
+                for corner in [c for c, u in ((a, 0), (b, l)) if lined(u)]:
                     spot = tuple(np.rint(corner / 0.8).astype(int))
                     if any((spot[0] + i, spot[1] + j) in done for i in (-1, 0, 1) for j in (-1, 0, 1)):
                         continue
@@ -248,7 +280,7 @@ def build(out):
                     done.add(spot)
                     p, q, m = best
                     side = sh.LineString([p, q])
-                    for s, t in cut(m, along(side, close, 0.5), 1.0)[:1]:
+                    for s, t in cut(m, along(side, close, 0.5) + onto(side, street), 1.0)[:1]:
                         if s > 1:
                             continue
                         u = (q - p) / m
@@ -256,13 +288,14 @@ def build(out):
                             s += 0.1
                         fences.append([*r2(*(p + u * s), *(p + u * min(t, 14))), KINDS.index(kind), round(max(1.1, tall - 0.2), 2), round(tone, 2), 0])
                         tally["between"] += 1
-            free = lambda p, room: lot.contains(p) and not len(house_tree.query(p, predicate="dwithin", distance=room)) and not len(car_tree.query(p, predicate="dwithin", distance=2.4))
+            free = lambda p, room: lot.contains(p) and not len(house_tree.query(p, predicate="dwithin", distance=room)) and not len(car_tree.query(p, predicate="dwithin", distance=2.4)) and not sh.dwithin(p, street, SLACK)
             for k in range(1 + int(l > 7)):
                 if noise(key, "any", k) > 0.42 or open_ground < 2:
                     continue
                 name = drawn(THINGS, noise(key, "thing", k))
-                p = a + d * (0.8 + (l - 1.6) * noise(key, "u", k)) - n * (0.8 + min(3, open_ground - 1.6) * noise(key, "v", k))
-                if free(sh.Point(p), 0.7):
+                u = 0.8 + (l - 1.6) * noise(key, "u", k)
+                p = a + d * u - n * (0.8 + min(3, open_ground - 1.6) * noise(key, "v", k))
+                if lined(u) and free(sh.Point(p), 0.7):
                     things.append([*r2(*p), round(math.atan2(-n[1], n[0]), 2), list(THINGS).index(name), round(noise(key, "look", k), 2)])
                     tally[name] += 1
             if open_ground > 5 and noise(key, "line") < 0.22:
@@ -274,7 +307,7 @@ def build(out):
                 hits = [h for h in hits if data["buildings"][h[1]]["h"] > 5.5]
                 if hits:
                     away, i = min(hits)
-                    if 5 < away < 15 and free(sh.Point(mast), 0.6) and not len(poles.query(sh.Point(mast), predicate="dwithin", distance=1.2)):
+                    if 5 < away < 15 and lined(u) and free(sh.Point(mast), 0.6) and not len(poles.query(sh.Point(mast), predicate="dwithin", distance=1.2)):
                         things.append([*r2(*mast), round(math.atan2(n[1], -n[0]), 2), len(THINGS), round(away - 0.9, 1)])
                         tally["clothesline"] += 1
     # Homes in a row are cut at their lot lines, so that every one gets its own wire.

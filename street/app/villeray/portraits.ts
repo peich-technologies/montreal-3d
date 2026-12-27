@@ -32,8 +32,7 @@ export function portraits(render: T.WebGLRenderer, phone: boolean) {
   const views = { slopes: { value: null as T.Texture | null }, tones: { value: null as T.Texture | null } };
   function clearAway() {
     for (const page of album) page.dispose();
-    if (views.slopes.value instanceof T.ExternalTexture)
-      render.getContext().deleteTexture(views.slopes.value.sourceTexture as WebGLTexture);
+    if (views.slopes.value instanceof T.ExternalTexture) views.slopes.value.dispose();
   }
   const place = {
     right: { value: new T.Vector3() },

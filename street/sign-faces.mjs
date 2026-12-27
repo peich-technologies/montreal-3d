@@ -10,7 +10,6 @@ import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
 import { files } from "./here.mjs";
 import { longestName, nameLines, plate, plateParts } from "./app/villeray/nameplates.ts";
-import { allWayStops, crossingsOf } from "./app/villeray/crossroads.ts";
 import { busParts } from "./app/villeray/busSign.ts";
 
 const folder = process.argv[2];
@@ -279,8 +278,9 @@ await face(
 
 // The tab that shows which roads of a crossing stop, as the driver sees them.
 const octagon = await sharp(await official("P-010-fr")).resize(104, 104).png().toBuffer();
-const tabs = new Set(allWayStops(life.stops, crossingsOf(life.axes)).filter(Boolean));
-for (const tab of [...tabs].sort()) {
+// All that a crossing of three or four roads can need, since one on the edge has streets of the next area.
+const tabs = ["s", "o", "-"].flatMap((a, _, ways) => ways.flatMap((b) => ways.map((c) => a + b + c))).filter((tab) => tab.includes("s") && !/-.*-/.test(tab));
+for (const tab of tabs.sort()) {
   const arms = [...tab, "s"];
   // Left, ahead, right and the driver's own road below.
   const spots = [[20, 148, 90], [148, 20, 180], [276, 148, 270], [148, 276, 0]];

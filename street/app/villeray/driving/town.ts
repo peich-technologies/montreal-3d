@@ -1,13 +1,14 @@
 import { inside, ringBounds, type Point } from "../geo.ts";
 import { pavementHeight, sidewalkRise } from "../slabs.ts";
-import { obstacles, type Post, type Wall } from "./obstacles.ts";
+import { covers as onGrid, owns, type Heights } from "../grid.ts";
+import { obstacles, type Obstacles, type Post, type Wall } from "./obstacles.ts";
 
 type Rings = Point[][];
 export type TownPlan = {
   walk: Rings[];
   road: Rings[];
   junction: Rings[];
-  heights: number[];
+  heights: Heights;
   /** Numbers of the `walk` outlines that nobody walks along: on islands, and mere kerbs. */
   unwalked?: number[];
 };
@@ -52,15 +53,14 @@ export type Beyond = {
   /** Whether a place lies out there. */
   holds(x: number, z: number): boolean;
   ground(x: number, z: number): number;
-  /** How far one can go from the middle of the map, east and south. */
-  reach: Point;
+  /** Whether nobody can go there: open water, or the end of the city. */
+  closed(x: number, z: number): boolean;
 };
-// Metres from its middle within which the map knows the height of the ground, and where it ends.
-const mapped: Point = [2048, 1792],
-  edge: Point = [2040, 1784];
+// Metres before its end where a car stops if there is nothing beyond the map.
+const edge = 8;
 
 /** Metres along a side of the squares by which the town learns what stands in them. */
-const yard = 80;
+export const yard = 80;
 /** The things of a list by the square that their middle lies in. */
 export function bySquare<K>(things: K[], middle: (thing: K) => Point) {
   const squares = new Map<string, number[]>();
@@ -88,9 +88,12 @@ export function drivenTown(
   closed: (x: number, z: number) => boolean = () => false,
   /** The city around the map, once it is there. */
   beyond: () => Beyond | undefined = () => undefined,
+  /** What stands in the way, which several maps of one city share. Each takes its own along when it leaves. */
+  solid: Obstacles = obstacles(),
 ) {
-  const solid = obstacles();
-  for (const p of posts) solid.post(p);
+  const owner = {};
+  let left = false;
+  for (const p of posts) solid.post(p, owner);
   const onWalk = covers(plan.walk),
     onRoad = covers([...plan.road, ...plan.junction]),
     onIsland = covers((plan.unwalked ?? []).map((n) => plan.walk[n]));
@@ -108,14 +111,24 @@ export function drivenTown(
   const built = new Set<unknown>(),
     asked = new Set<string>(),
     sources: Source[] = [async (i, j) => ({ walls: await fronts(i, j) })];
-  const over = (x: number, z: number, [u, v]: Point) => Math.abs(x) > u || Math.abs(z) > v;
+  /** Whether nothing is known of a place. */
+  const off = (x: number, z: number) => {
+    const land = beyond();
+    return land ? !onGrid(plan.heights, x, z) && land.closed(x, z) : !onGrid(plan.heights, x, z, edge);
+  };
   return {
     solid,
     /** Has the car ask here too for what stands in the squares around it. */
     ask: (source: Source) => void sources.push(source),
-    closed: (x: number, z: number) => over(x, z, beyond()?.reach ?? edge) || closed(x, z),
+    closed: (x: number, z: number) => off(x, z) || closed(x, z),
     fence(walls: Iterable<Wall>) {
-      for (const w of walls) solid.wall(w);
+      for (const w of walls) solid.wall(w, owner);
+    },
+    post: (p: Post) => solid.post(p, owner),
+    /** The map is taken down with all that stands on it. */
+    leave() {
+      left = true;
+      solid.leave(owner);
     },
     /** Readies what stands within reach of a car. */
     approach(x: number, z: number) {
@@ -124,7 +137,7 @@ export function drivenTown(
           for (const b of buildings(x + dx, z + dz))
             if (!built.has(b)) {
               built.add(b);
-              b.rings.forEach((ring) => solid.outline(ring));
+              b.rings.forEach((ring) => solid.outline(ring, owner));
             }
       for (const dx of [-30, 30])
         for (const dz of [-30, 30]) {
@@ -138,8 +151,9 @@ export function drivenTown(
             asked.add(key);
             answer.then(
               ({ walls, posts }) => {
-                walls?.forEach((w) => solid.wall(w));
-                posts?.forEach((p) => solid.post(p));
+                if (left) return;
+                walls?.forEach((w) => solid.wall(w, owner));
+                posts?.forEach((p) => solid.post(p, owner));
               },
               () => asked.delete(key),
             );
@@ -157,7 +171,7 @@ export function drivenTown(
     paved: (x: number, z: number) => onWalk(x, z) && !onIsland(x, z) && !roofed(x, z),
     /** How high a wheel stands. */
     level(x: number, z: number) {
-      const land = over(x, z, mapped) ? beyond() : undefined;
+      const land = onGrid(plan.heights, x, z) ? undefined : beyond();
       return land
         ? land.ground(x, z)
         : pavementHeight(plan.heights, x, z) + (onWalk(x, z) ? sidewalkRise : 0);
@@ -165,3 +179,67 @@ export function drivenTown(
   };
 }
 export type DrivenTown = ReturnType<typeof drivenTown>;
+
+/** What a driver meets on one map or on several. */
+export type Drivable = Pick<DrivenTown, "solid" | "closed" | "under" | "roofed" | "paved" | "level">;
+/** The same for whoever moves on it and has it readied ahead. */
+export type Roads = Drivable & Pick<DrivenTown, "approach">;
+/**
+ * The maps of a city that are up, side by side. Where two of them know the ground they know the
+ * same, and each thing is on one of them.
+ */
+export function wholeTown(
+  solid: Obstacles,
+  /** The city where no map is up. */
+  beyond: () => Beyond | undefined = () => undefined,
+) {
+  type Sheet = { town: DrivenTown; heights: Heights; closed: (x: number, z: number) => boolean };
+  const maps = new Set<Sheet>();
+  /** The heights of the map whose ground a place is on, or that at least knows them. */
+  const mapAt = (x: number, z: number, has = owns) => {
+    for (const { heights } of maps) if (has(heights, x, z)) return heights;
+  };
+  const some = (ask: (map: Sheet) => boolean) => {
+    for (const map of maps) if (ask(map)) return true;
+    return false;
+  };
+  const walk = (x: number, z: number) => some(({ town }) => town.under(x, z) === "walk");
+  return {
+    solid,
+    maps: maps as ReadonlySet<Sheet>,
+    /** A map comes up. Gives a way to take it down again. */
+    join(map: Sheet) {
+      maps.add(map);
+      return () => {
+        maps.delete(map);
+        map.town.leave();
+      };
+    },
+    closed(x: number, z: number) {
+      const land = beyond();
+      const off = land ? !mapAt(x, z) && land.closed(x, z) : !some(({ heights }) => onGrid(heights, x, z, edge));
+      return off || some(({ closed }) => closed(x, z));
+    },
+    approach(x: number, z: number) {
+      for (const { town } of maps) town.approach(x, z);
+    },
+    under(x: number, z: number): Ground {
+      if (walk(x, z)) return "walk";
+      return some(({ town }) => town.under(x, z) === "road") || beyond()?.holds(x, z) ? "road" : "grass";
+    },
+    roofed: (x: number, z: number) => some(({ town }) => town.roofed(x, z)),
+    paved(x: number, z: number) {
+      for (const one of maps) if (one.town.paved(x, z)) return !some((other) => other !== one && other.town.roofed(x, z));
+      return false;
+    },
+    level(x: number, z: number) {
+      const rise = walk(x, z) ? sidewalkRise : 0,
+        own = mapAt(x, z),
+        land = own ? undefined : beyond();
+      if (land) return land.ground(x, z) + rise;
+      const map = own ?? mapAt(x, z, onGrid);
+      return (map ? pavementHeight(map, x, z) : 0) + rise;
+    },
+  };
+}
+export type WholeTown = ReturnType<typeof wholeTown>;

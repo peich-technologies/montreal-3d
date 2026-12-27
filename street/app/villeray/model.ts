@@ -4,7 +4,7 @@ import type { Drawings } from "./facades";
 import { furnish } from "./elevation";
 import { type Elevation, type Elevations } from "./observations";
 import { type Approach, pavementHeight, sidewalkRise } from "./slabs";
-import { terrainTiles } from "./terrain";
+import { laidTerrain } from "./terrain";
 import { frontKey } from "./shops";
 import * as T from "three";
 import {
@@ -67,10 +67,10 @@ class Batch {
     return mesh;
   }
 }
-export function terrain(data: District, texture: T.Texture) {
+export function* terrain(data: District, texture: T.Texture): Chore<{ group: T.Group; material: T.MeshLambertMaterial }> {
   const material = new T.MeshLambertMaterial({ map: texture });
   const group = new T.Group();
-  for (const tile of terrainTiles(data.heights))
+  for (const tile of yield* laidTerrain(data.heights))
     group.add(new T.Mesh(tile, material));
   return { group, material };
 }

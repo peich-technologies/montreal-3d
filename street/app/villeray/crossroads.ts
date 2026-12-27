@@ -6,17 +6,36 @@ type Axis = readonly [Point[], number, number, number | null, number | null, num
 type Arm = { away: number; enters: boolean; leaves: boolean };
 type Crossing = { at: Point; arms: Arm[] };
 
-const turnTo = (from: number, to: number) =>
+export const turnTo = (from: number, to: number) =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/**
+ * Numbers the places where streets end. Those of two maps meet to a few centimetres, which may lie
+ * on both sides of a rounded number.
+ */
+export function meetings() {
+  const known = new Map<string, number>();
+  return ([x, z]: Point) => {
+    for (const u of [x, x - 0.04, x + 0.04])
+      for (const v of [z, z - 0.04, z + 0.04]) {
+        const found = known.get(u.toFixed(1) + "," + v.toFixed(1));
+        if (found !== undefined) return found;
+      }
+    const number = known.size;
+    known.set(x.toFixed(1) + "," + z.toFixed(1), number);
+    return number;
+  };
+}
 
 /** The places where axes meet, with what each of their arms allows. */
 export function crossingsOf(axes: readonly Axis[]): Crossing[] {
-  const found = new Map<string, Crossing>();
+  const found = new Map<number, Crossing>(),
+    numberOf = meetings();
   for (const [points, , , , , , oneway] of axes)
     for (const last of [false, true]) {
       const at = points[last ? points.length - 1 : 0],
         next = points[last ? points.length - 2 : 1];
-      const key = at.join();
+      const key = numberOf(at);
       if (!found.has(key)) found.set(key, { at, arms: [] });
       found.get(key)!.arms.push({
         away: Math.atan2(at[1] - next[1], next[0] - at[0]),

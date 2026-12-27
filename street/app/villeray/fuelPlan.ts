@@ -43,16 +43,20 @@ export type FuelList = {
   day: string;
   stations: FuelStation[];
 };
-/** The stations of the area. */
+/** The stations of every area that is up. */
 export let fuelStations: readonly FuelStation[] = [];
 const bounds = new Map<FuelStation, ReturnType<typeof ringBounds>>();
 const made = new Map<FuelStation, { things: FuelThing[]; columns: Point[] }>();
-/** Puts the stations of an area in the place of those of another. */
-export function openFuel(list?: FuelList) {
-  fuelStations = list?.stations ?? [];
-  bounds.clear();
-  made.clear();
-  for (const s of fuelStations) bounds.set(s, ringBounds([s.ground]));
+const open = new Map<string, readonly FuelStation[]>();
+/** Notes the stations of an area beside those of the others. Without a list it has none any more. */
+export function openFuel(area: string, list?: FuelList) {
+  for (const s of open.get(area) ?? []) {
+    bounds.delete(s);
+    made.delete(s);
+  }
+  open.set(area, list?.stations ?? []);
+  fuelStations = [...open.values()].flat();
+  for (const s of open.get(area)!) bounds.set(s, ringBounds([s.ground]));
 }
 
 /** Half the length and half the width of a pump island. */
@@ -237,8 +241,8 @@ export function standsAsStation(ring: Point[]) {
  * Takes the stations out of the surveyed roofs, which have a canopy as a house like any other, and
  * gives their lots the ground of a street. Returns the stores that still have a wall.
  */
-export function clearStations(data: Pick<District, "buildings" | "road">, stores: Store[]) {
-  const remains = new Map(fuelStations.flatMap((s) => s.roofs.map((r) => [r.id, { r, s }] as const)));
+export function clearStations(data: Pick<District, "buildings" | "road">, stores: Store[], own: readonly FuelStation[] = fuelStations) {
+  const remains = new Map(own.flatMap((s) => s.roofs.map((r) => [r.id, { r, s }] as const)));
   /** Whether a wall is one of those that stay. */
   const stays = (rings: Point[][], a: Point, b: Point) => {
     const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -256,7 +260,7 @@ export function clearStations(data: Pick<District, "buildings" | "road">, stores
     b.faces = b.faces.filter((f) => stays(r.rings, f.a, f.b));
     return true;
   });
-  data.road.push(...fuelStations.map((s) => [s.ground]));
+  data.road.push(...own.map((s) => [s.ground]));
   return stores.filter((s) => {
     const found = remains.get(s.roof);
     return !found || stays(found.r.rings, s.faceA, s.faceB);
@@ -275,9 +279,9 @@ export function clearRoofParts(drawings: { roof: number; remaining?: Point[][][]
 }
 
 /** Cars that are being filled: place, heading, kind, paint, and that they stand. */
-export function carsAtPumps() {
+export function carsAtPumps(among: readonly FuelStation[] = fuelStations) {
   const cars: [number, number, number, number, number, number][] = [];
-  for (const s of fuelStations)
+  for (const s of among)
     for (const island of s.islands)
       for (const side of [-1, 1]) {
         const [x, z] = placeAt(island, 0.3, side * beside);
@@ -305,10 +309,10 @@ const gives: Record<FuelThing["kind"], { stuff: Stuff; tall: number; radius: num
   sign: { stuff: "mast", tall: 6.5, radius: 0.16, apart: -0.95 },
 };
 /** What stops a car at the stations. `fell` hears of what gives way. */
-export function fuelSolids(fell: (s: FuelStation, thing: FuelThing) => Frail["fell"] | undefined) {
+export function fuelSolids(fell: (s: FuelStation, thing: FuelThing) => Frail["fell"] | undefined, among: readonly FuelStation[] = fuelStations) {
   const posts: Post[] = [],
     walls: Wall[] = [];
-  for (const s of fuelStations) {
+  for (const s of among) {
     for (const thing of thingsOf(s)) {
       const { stuff, tall, radius, apart } = gives[thing.kind],
         own = fell(s, thing);

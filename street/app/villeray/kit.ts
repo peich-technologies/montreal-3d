@@ -1,4 +1,5 @@
 import * as T from "three";
+import { pieceOf } from "./gathered.ts";
 
 export type Vec = [x: number, y: number, z: number];
 /** How a part looks: colour, roughness, metal and its own light. */
@@ -286,6 +287,12 @@ export class Kit {
     return this;
   }
 
+  /** How many numbers of each kind a point has. */
+  static readonly kinds = { position: 3, normal: 3, color: 3, finish: 3 };
+  /** What was drawn, to be laid beside other pieces. */
+  piece() {
+    return pieceOf({ position: [this.positions, 3], normal: [this.normals, 3], color: [this.colours, 3], finish: [this.finish, 3] }, this.indices);
+  }
   geometry() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));

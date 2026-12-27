@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Chores } from "./chores";
 import type { District } from "./geo";
-import { landmarks, models } from "./landmarks/index";
+import { landmarks, type Models } from "./landmarks/index";
 import type { Daylight } from "./light";
 import type { SkyUniforms } from "./sky";
 import { parkScene, type Park } from "./park";
@@ -12,6 +12,8 @@ import { openWater } from "./shoreline";
 export async function outskirts(
   stage: {
     data: District;
+    /** What is modelled by hand there. */
+    models: Models;
     fields?: Park;
     render: T.WebGLRenderer;
     paths: ReturnType<typeof pavement>;
@@ -25,8 +27,8 @@ export async function outskirts(
   /** Lets the page draw between two of them. */
   pause: () => Promise<unknown>,
 ) {
-  const { data, fields, render, paths, sky, light, phone, work } = stage;
-  const monuments = landmarks(data, render, phone, paths.snow, carve, changed);
+  const { data, models, fields, render, paths, sky, light, phone, work } = stage;
+  const monuments = landmarks(data, models.sites, render, phone, paths.snow, carve, changed);
   await pause();
   const park =
     fields &&

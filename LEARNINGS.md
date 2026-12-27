@@ -45,6 +45,7 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 **Inputs.** The archives of 26 December with the city's files, the 2018 orthophoto and the built neighbours. OpenStreetMap of the same evening. No Mapillary key, no photo, no reading. The dated BIXI lists came in an archive, as the web archive refuses the machine. Code: branch `parc-extension`, from 35695a7.
 
 **Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it waiting for OpenStreetMap. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
+**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it in `gather`, which downloads. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
 
 **What changed for every area.**
 
@@ -60,6 +61,67 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 **Limits.** No picture was compared with a photo. Without a key the area has no traffic signs from photos. Pictures were drawn by the processor at half size.
 
 **Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
+
+<a id="one-continuous-city"></a>
+## 2026-12-26 | Can two neighbourhoods stand in one scene without a veil, on the memory of a phone?
+
+**Question.** Crossing from Villeray into La Petite-Patrie [showed a veil for 3.5 to 12 s](#next-area). Can the next area come up while someone drives towards it, without long frames and without a heap that grows at every crossing?
+
+**Inputs.** The published files of both areas and the light tiles of the island. Headless Chrome on the mini: a desktop of 1280 by 800, and a phone profile of 390 by 844 at three pixels per point with the processor four times slower. The old version is 0d4c4e6, the new one 5ff6566. A script moves a car at 38 m/s along a fixed line.
+
+**Method.** One renderer and one traffic simulation for all areas. Each comes up and goes as a whole. Its work beside the drawing is cut in steps, and all jobs together share a third of each frame.
+
+**Outcome.** One page, one scene and no veil at the wheel, on foot or in flight.
+
+| | old, inside Villeray | new, same stretch, neighbour comes and goes |
+|---|---|---|
+| phone, median frame | 26 to 34 ms | 27 to 34 ms |
+| phone, longest frame of a leg | 64 to 130 ms | 142 to 192 ms |
+| desktop, median frame | 12 to 13 ms | 13 to 14 ms |
+| desktop, longest frame of a leg | 34 to 281 ms | 33 to 43 ms |
+| phone, heap once settled | about 265 MB | 260 to 283 MB with one area up, 341 to 360 MB with both |
+
+On the phone these are 12 old legs and 4 new ones, driven at different times and the new ones with a profiler on. On the desktop they are 4 legs each, in one alternated round. In that desktop round both areas stayed up. The longest phone frame was 590 to 924 ms before the work was cut up. The page opened sooner than the old one in three rounds out of three on both profiles.
+
+**What failed first.** The first baseline was void: its line began at the border, so the old version had crossed into the other area and was measured with a different city around it. Each background job kept to 7 ms, but several ran between the same two frames. An area that was disposed of while still in the scene was drawn a few more times, which sent its pictures back to the chip for good. three.js does not delete a picture that it did not make itself, so each return left the compressed materials of the monuments behind.
+
+**Limitations.** The target of no phone frame over 100 ms is not met: 2 to 5 frames a leg are longer while an area comes up or goes, and 1 to 3 on a drive over the border. The first seconds at the wheel after opening are slower too, because the neighbour comes up just then. With both areas up a phone holds more than the 300 MB aimed for. The heap still grows by 2 to 5 MB for every return, cause unknown. Nothing was measured on an iPhone, and only two areas were tried.
+
+**Next test.** Draw only a radius of each area in detail, repeat the ten legs with a third area, and drive over the border on a real iPhone.
+
+<a id="fences-on-streets"></a>
+## 2026-12-26 | Why did the fences of a back lane stand across Jean-Talon?
+
+**Question.** Just east of Saint-Laurent the fences of a yard ran over both roadways of Jean-Talon. Is that one odd lot, or a kind of mistake?
+
+**Method.** `onStreets` in [`border.mjs`](street/border.mjs) walks every fence, line of weeds and thing of the lanes of both areas in steps of 25 cm, and counts those that stand on a roadway or sidewalk of either area, more than 45 cm from its rim.
+
+**Cause.** [`lanes.py`](neighbourhood/lanes.py) set fences on the lot lines of the assessment roll and looked only at houses, parked cars and the surveyed surface of the lane. Some lots of the roll reach over a street or over a part of a lane that the condition survey leaves out. It never read the outlines of the streets.
+
+**Result.** 52 fences, 61 lines of weeds and 4 things before, none after. A fence now ends at the rim of any roadway or sidewalk in view, also one of the neighbours. What is left of a lot line beyond a street only keeps its fence where a lane runs along it: at Jean-Talon the rest would have crossed a front lawn. In La Petite-Patrie 152 fences were cut or left out and nothing else moved. In Villeray the published lanes were older than its poles, cars and bins, so building them again also moved some 1,200 of 18,000 fences and 35 bins, and tied 270 house wires to a pole that had hung from none.
+
+**Counterexample.** Cutting at the exact outline would have opened hundreds of good fences: the roll and the survey draw the rim of the same lane up to 30 cm apart. Two roadways of the survey also lie a few centimetres apart in places, and a line in that crack passed for private ground. Measuring the crossing on the lot line instead of where the fence stands, a hand further off the lane, took 200 good fences away.
+
+**Limits.** Poles come from the lines of the lanes in `street_life.py`, sheds from the outlines of the city and yard trees from the height survey. Those were counted and left: 4 poles, 6 yard trees and 16 sheds reach onto a sidewalk.
+
+**Next test.** Ask the same of the next area before it is published.
+
+<a id="over-the-edge"></a>
+## 2026-12-26 | What does one area have to know of the next to draw a shared street right?
+
+**Question.** Every street axis is in one file, yet areas come and go while someone drives. Which drawings come out differently alone than on a map of the whole city, and can each area get them right by itself?
+
+**Method.** The sign plan and the street works ran for Villeray and La Petite-Patrie alone, and again with the axes, stops and permits of both. [`beyond.mjs`](street/beyond.mjs) then wrote for each area what lies over its edge (streets within 150 m, things within 40 m), and both ran a third time.
+
+**Result.** For Villeray and La Petite-Patrie: name posts with a wrong or missing arrow 13 and 22, then 0. Plates that hang the wrong way 8 and 20, then 0. Missing tabs below stop signs 3 and 3, then 0. Of the summer's permits one more is shown, and two moved to a nearer block of the street that they name. Each stands in one area. In winter nothing moved. The files take 13 kB each. Wheel tracks, slush and paint were right already.
+
+**Counterexample.** With more streets in view, a closure of one block of Jean-Talon ran on for six: it turned around at Saint-Hubert and came back along the other roadway. The order of the streets in the file decided it. A stretch now goes straight on and never turns back.
+
+**Snow on the asphalt.** Pictures of Saint-Denis showed heaps of snow in the middle of the road. Where two roadways run side by side with only paint between them, each drew a bank along its own edge: 2.7 km in both areas, 136 m of it with the other street in the other file. A kerb now has no bank where the ground 1.2 m past it lies 1.5 m or more inside another roadway. Against the sidewalk outlines, that takes away 2.9 km on asphalt and 0.4 km beside a kerb, mostly narrow medians, of 306 km.
+
+**Limits.** Rented bicycles and fuel stations over the edge count only while their area is up. None stands on a street of the other area today.
+
+**Next test.** Three areas that meet at one crossing.
 
 <a id="spirals-towers-rows"></a>
 ## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?

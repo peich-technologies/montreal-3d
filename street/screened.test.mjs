@@ -104,3 +104,23 @@ test("the places of fixed things are worked out once, and of what comes later wh
   world.updateMatrixWorld();
   assert.equal(worked, 0);
 });
+
+test("the walls of a part of the city have their places worked out once, not at every walk through the world", () => {
+  const world = new T.Scene(),
+    quarter = new T.Group(),
+    wall = new T.Mesh(new T.BoxGeometry(2, 1, 1), new T.MeshBasicMaterial());
+  world.matrixAutoUpdate = false;
+  quarter.add(wall);
+  world.add(quarter);
+  fixtures([wall]);
+  world.updateMatrixWorld();
+  let times = 0;
+  const worked = wall.matrixWorld.multiplyMatrices;
+  wall.matrixWorld.multiplyMatrices = function (...both) {
+    times++;
+    return worked.apply(this, both);
+  };
+  world.updateMatrixWorld();
+  world.updateMatrixWorld();
+  assert.equal(times, 0);
+});

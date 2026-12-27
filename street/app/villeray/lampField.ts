@@ -101,6 +101,7 @@ export function lampField(
       for (let j = Math.floor((z - room) / tile); j * tile <= z + room; j++)
         (cell(i, j)[to] as (Lamp | Spill)[]).push(row);
   };
+  const all = new Set(lamps);
   for (const lamp of lamps) share(lamp, reach + 3, "lamps");
   for (const row of fixed) share(row, spillReach, "fixed");
   // Which tile of the world lies in each place of the picture.
@@ -175,6 +176,13 @@ export function lampField(
     for (let i = i0; i < i0 + across; i++)
       for (let j = j0; j < j0 + across; j++) if (stale.has(`${i},${j}`)) return { tile: [i, j] as [number, number], away: Infinity };
   }
+  /** The tiles that show some of these are worked out anew. */
+  function renew(some: ReadonlySet<Lamp | Spill>) {
+    for (const key of held.values()) {
+      const c = cells.get(key);
+      if (c && [...c.lamps, ...c.fixed].some((row) => some.has(row))) stale.add(key);
+    }
+  }
   return {
     /** The near map above the wide one: light flowing east, falling on the ground, flowing south, and the ground's height. */
     picture,
@@ -182,6 +190,30 @@ export function lampField(
     missing,
     /** Works out one tile, and says at last where in the picture it went. */
     fill,
+    /** More lamps, and other light that always burns, of a part of the city that comes up. */
+    join(lamps: readonly Lamp[], fixed: readonly Spill[] = []) {
+      for (const lamp of lamps) {
+        all.add(lamp);
+        share(lamp, reach + 3, "lamps");
+      }
+      for (const row of fixed) share(row, spillReach, "fixed");
+      const own = new Set<Lamp | Spill>([...lamps, ...fixed]);
+      renew(own);
+    },
+    /** They go with their part of the city. */
+    leave(lamps: readonly Lamp[], fixed: readonly Spill[] = []) {
+      const own = new Set<Lamp | Spill>([...lamps, ...fixed]);
+      renew(own);
+      for (const lamp of lamps) {
+        all.delete(lamp);
+        out.delete(lamp);
+      }
+      for (const [key, c] of cells) {
+        c.lamps = c.lamps.filter((row) => !own.has(row));
+        c.fixed = c.fixed.filter((row) => !own.has(row));
+        if (!c.lamps.length && !c.fixed.length && !c.spills.length) cells.delete(key);
+      }
+    },
     /** Other light than that of the lamps. The tiles it falls on are worked out anew, and show what they had until then. */
     spill(rows: readonly Spill[]) {
       const old = [...cells].filter(([, { spills }]) => spills.length);
@@ -191,11 +223,10 @@ export function lampField(
       for (const key of held.values()) if (touched.has(key)) stale.add(key);
     },
     /**
-     * Puts out the lamps with these places in the list, and lights all others. Their tiles are worked
-     * out anew. The map of the whole district keeps them all: from that far nobody misses one.
+     * Puts out these lamps, and lights all others. Their tiles are worked out anew. The map of the
+     * whole district keeps them all: from that far nobody misses one.
      */
-    darken(numbers: ReadonlySet<number>) {
-      const now = new Set([...numbers].map((n) => lamps[n]));
+    darken(now: ReadonlySet<Lamp>) {
       const changed = [...new Set([...now, ...out])].filter((lamp) => now.has(lamp) !== out.has(lamp));
       for (const lamp of changed) {
         if (now.has(lamp)) out.add(lamp);
@@ -204,19 +235,19 @@ export function lampField(
       }
       return changed.length > 0;
     },
-    /** The map of the whole district, a few lamps at a time. */
-    *survey(): Chore {
+    /** The map of the whole district around a place, a few lamps at a time. */
+    *survey([mx, mz]: readonly [number, number] = [0, 0]): Chore {
       const { size, steps } = wide,
         [dx, dz] = steps,
         total = new Float32Array(size * size * 3);
-      for (const [n, lamp] of lamps.entries()) {
+      for (const [n, lamp] of [...all].entries()) {
         const { x, z } = headOf(lamp);
-        const c = x / dx + size / 2,
-          r = z / dz + size / 2;
+        const c = (x - mx) / dx + size / 2,
+          r = (z - mz) / dz + size / 2;
         for (let j = Math.max(0, Math.floor(r - reach / dz)); j <= Math.min(size - 1, r + reach / dz); j++)
           for (let i = Math.max(0, Math.floor(c - reach / dx)); i <= Math.min(size - 1, c + reach / dx); i++) {
             sum.fill(0);
-            shed(lamp, (i + 0.5 - size / 2) * dx, (j + 0.5 - size / 2) * dz, sum);
+            shed(lamp, mx + (i + 0.5 - size / 2) * dx, mz + (j + 0.5 - size / 2) * dz, sum);
             for (let k = 0; k < 3; k++) total[(j * size + i) * 3 + k] += sum[k];
           }
         if (n % 60 === 59) yield;
@@ -226,7 +257,7 @@ export function lampField(
           const from = (j * size + i) * 3,
             to = ((fieldSize + j) * fieldSize + i) * 4;
           for (let k = 0; k < 3; k++) picture[to + k] = half(total[from + k]);
-          picture[to + 3] = half(ground((i + 0.5 - size / 2) * dx, (j + 0.5 - size / 2) * dz));
+          picture[to + 3] = half(ground(mx + (i + 0.5 - size / 2) * dx, mz + (j + 0.5 - size / 2) * dz));
         }
         if (j % 16 === 15) yield;
       }

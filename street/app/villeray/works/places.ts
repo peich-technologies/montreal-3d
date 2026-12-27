@@ -1,5 +1,6 @@
 import { axisPoint, lengthOf } from "../axes.ts";
 import type { Point } from "../geo.ts";
+import { meetings, turnTo } from "../crossroads.ts";
 import type { Surface } from "../roadworks.ts";
 import { activeOn, tradeOf, type Impact, type Listed, type Permit, type Trade, type Walk } from "./records.ts";
 
@@ -125,8 +126,8 @@ export function streetNames(axes: readonly Axis[], names: readonly Named[]) {
     }
     return best;
   });
-  const key = ([x, z]: Point) => x.toFixed(1) + "," + z.toFixed(1);
-  const meeting = new Map<string, number[]>();
+  const key = meetings();
+  const meeting = new Map<number, number[]>();
   axes.forEach(([points], i) => {
     for (const p of [points[0], points[points.length - 1]]) meeting.set(key(p), [...(meeting.get(key(p)) ?? []), i]);
   });
@@ -138,10 +139,13 @@ export function streetNames(axes: readonly Axis[], names: readonly Named[]) {
   return { called, plain: called.map(plainName), beyond };
 }
 
-/** Puts every permit of a list on the stretch and the side of the street that it names. */
+/**
+ * Puts every permit of a list on the stretch and the side of the street that it names. Works stand on
+ * the map that has their street, so those on the streets next to it are left to their own map.
+ */
 export function sitesOf(
   { date, permits }: Listed,
-  axes: readonly Axis[],
+  own: readonly Axis[],
   names: readonly Named[],
   /** Whether the works of the map reach this far. */
   inZone: (x: number, z: number) => boolean,
@@ -149,11 +153,20 @@ export function sitesOf(
   held: (x: number, z: number, room: number) => boolean = () => false,
   /** Whether a kerbed island is there. */
   raised: (x: number, z: number) => boolean = () => false,
+  /** The streets next to the map that belong to others. */
+  others: readonly Axis[] = [],
 ) {
+  const axes = [...own, ...others];
   const { plain, beyond } = streetNames(axes, names);
   const sites: Site[] = [];
   const left: { permit: Permit; why: "alley" | "no block" }[] = [];
 
+  /** The heading in which a block runs out over its first or its last point. */
+  const away = (axis: number, end: 0 | 1) => {
+    const { 0: points } = axes[axis];
+    const [[x, z], [u, v]] = end ? [points[points.length - 2], points[points.length - 1]] : [points[1], points[0]];
+    return Math.atan2(z - v, u - x);
+  };
   /** Goes on along a street up to the crossing with another one. */
   function reach(axis: number, end: 0 | 1, last: string) {
     const blocks: number[] = [];
@@ -162,10 +175,18 @@ export function sitesOf(
     for (let k = 0; k < 8; k++) {
       const next = beyond(at, way);
       if (next.some((i) => plain[i] === last)) return blocks;
-      const on = next.find((i) => plain[i] === plain[axis]);
+      const here = axes[at][0][way ? axes[at][0].length - 1 : 0],
+        onward = away(at, way);
+      // Straight on, and never back along the other roadway of the same street.
+      let least = Math.PI / 2,
+        on: number | undefined;
+      for (const i of next) {
+        if (plain[i] !== plain[axis]) continue;
+        const end = Math.hypot(axes[i][0][0][0] - here[0], axes[i][0][0][1] - here[1]) < 0.2 ? 0 : 1;
+        const turn = Math.abs(turnTo(onward, away(i, end) + Math.PI));
+        if (turn < least) [least, on, way] = [turn, i, end ? 0 : 1];
+      }
       if (on === undefined) return;
-      const here = axes[at][0][way ? axes[at][0].length - 1 : 0];
-      way = Math.hypot(axes[on][0][0][0] - here[0], axes[on][0][0][1] - here[1]) < 0.2 ? 1 : 0;
       at = on;
       blocks.push(on);
     }
@@ -186,14 +207,14 @@ export function sitesOf(
 
   function blockOf(permit: Permit, impact: Impact) {
     const name = plainName(impact.street);
-    const own = plain.flatMap((n, i) => (n && n === name ? [i] : []));
-    const spots = own
+    const spots = plain
+      .flatMap((n, i) => (n && n === name ? [i] : []))
       .map((axis) => ({ axis, ...along(axes[axis][0], [permit.x, permit.z]) }))
       .sort((p, q) => p.away - q.away);
     if (spots[0]?.away < 13) return spots[0];
     // Another street of the same permit: the middle of the stretch that is named.
-    const axis = own.find((i) => stretch(i, impact)?.length === 1);
-    return axis === undefined ? undefined : { axis, s: lengthOf(axes[axis][0]) / 2, off: 0 };
+    const named = spots.find(({ axis }) => stretch(axis, impact)?.length === 1);
+    return named && { axis: named.axis, s: lengthOf(axes[named.axis][0]) / 2, off: 0 };
   }
 
   const working = permits
@@ -283,7 +304,12 @@ export function sitesOf(
       });
     }
   }
-  return { sites, left };
+  return {
+    sites: sites.filter(({ axis }) => axis < own.length),
+    left,
+    /** Streets of this map that works on another one close. */
+    closed: sites.filter(({ axis }) => axis >= own.length).flatMap(({ blocks }) => blocks.filter((i) => i < own.length)),
+  };
 }
 
 /** Metres to the right of the axis for a distance from the kerb on the side of a site. */

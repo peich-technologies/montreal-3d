@@ -1,5 +1,6 @@
 import * as T from "three";
 import { facing } from "./depths.ts";
+import { standsIn } from "./discard.ts";
 import type { Showing } from "./pieces.ts";
 
 // What a frame spends on a map that is drawn in parts: each drawing counts as one, and so do this
@@ -125,7 +126,7 @@ export function shadowSheets(size: number, down = false) {
         job.parts = castParts(world, (mesh) => frustum.intersectsObject(mesh), camera.layers);
         if (!job.parts.length) job.parts.push([]);
       }
-      const now = job.parts[job.done].filter((mesh) => mesh.parent),
+      const now = job.parts[job.done].filter((mesh) => standsIn(world, mesh)),
         unseen = now.filter((mesh) => !mesh.visible),
         clear = render.clear;
       for (const mesh of unseen) mesh.visible = true;

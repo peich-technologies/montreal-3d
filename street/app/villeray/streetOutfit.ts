@@ -4,6 +4,7 @@ import { walkingOnly } from "./bustle/lights.ts";
 import { Kit, type Vec } from "./kit";
 import * as make from "./furniture";
 import type { Chore, Chores } from "./chores";
+import { joinPieces, kept, pieceOf, type Piece } from "./gathered";
 import { Placards, type signFaces } from "./placards";
 import { busPlate, faceAt, hangNames, hangSigns, parkBoard, type SignPlan } from "./signPosts";
 import { sidewalkRise } from "./slabs";
@@ -98,6 +99,12 @@ export class Strands {
         index.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
       }
     }
+  }
+  /** How many numbers of each kind a point has. */
+  static readonly kinds = { position: 3, along: 4 };
+  /** What was hung, to be laid beside other pieces. */
+  piece() {
+    return pieceOf({ position: [this.positions, 3], along: [this.along, 4] }, this.index);
   }
   geometry() {
     const g = new T.BufferGeometry();
@@ -209,6 +216,10 @@ export function outfit(
   let wiring: Wiring | undefined;
   const sparked: Vec[] = [],
     snapped = new Set<unknown>();
+  /** One thing of the street: its body, its plates and its panes. */
+  type Drawing = { solid: Piece; flat: Piece; clear: Piece };
+  const around = kept<Drawing>(),
+    cables = kept<Piece>();
   /** What is in one drawing: whose points start where. */
   type Seat = [key: unknown, from: number, plates: number];
   let seats: Seat[] = [],
@@ -254,9 +265,8 @@ export function outfit(
     kit.stand(...kit.world([0.1, 0, luck < 0.25 ? 0.1 : -0.2]), r[2] + ((luck * 40) % 0.25));
     make.bicycle(kit, { colour, rough: 0.35, metal: 0.2 }, false, 0.12);
   }
-  const paned = (glass: number[]) => {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(glass, 3));
+  const paned = (glass: Piece[]) => {
+    const g = joinPieces(glass, { position: 3 });
     g.computeVertexNormals();
     return g;
   };
@@ -286,19 +296,52 @@ export function outfit(
     hidden?: (x: number, z: number) => boolean,
   ): Chore {
     const winter = snow.value > 0.5;
-    const kit = new Kit(),
-      plates = new Placards(faces.list);
+    let kit = new Kit(),
+      plates = new Placards(faces.list),
+      glass: number[] = [];
+    const solids: Piece[] = [],
+      flats: Piece[] = [],
+      clear: Piece[] = [];
     const away = (x: number, z: number) => Math.hypot(x - cx, z - cz);
     const near = <R extends number[]>(rows: R[], limit = reach) =>
       rows
         .filter(([x, z]) => away(x, z) < limit && !hidden?.(x, z))
         .filter((row) => !felled.has(row));
     const drawn: Seat[] = [];
+    let points = 0,
+      corners = 0,
+      open: { key: unknown; how: unknown } | undefined;
+    const lay = (key: unknown, thing: Drawing) => {
+      drawn.push([key, points, corners]);
+      points += thing.solid.points;
+      corners += thing.flat.points;
+      solids.push(thing.solid);
+      flats.push(thing.flat);
+      if (thing.clear.points) clear.push(thing.clear);
+    };
+    /** What was drawn since `begin` is one thing. */
+    const close = () => {
+      if (!open) return;
+      const thing = { solid: kit.piece(), flat: plates.piece(), clear: pieceOf({ position: [glass, 3] }) };
+      lay(open.key, open.key ? around.keep(open.key, open.how, thing) : thing);
+      open = undefined;
+      [kit, plates, glass] = [new Kit(), new Placards(faces.list), []];
+    };
     /** What follows belongs to this one. */
-    const begin = (key: unknown) => drawn.push([key, kit.positions.length / 3, plates.positions.length / 3]);
-    const stand = (row: number[], rise = sidewalkRise) => {
+    const begin = (key: unknown, how: unknown = 0) => {
+      close();
+      open = { key, how };
+    };
+    /** Lays down what is known of something from the last place. Says whether there was anything. */
+    const known = (key: unknown, how: unknown = 0) => {
+      close();
+      const thing = around.find(key, how);
+      if (thing) lay(key, thing);
+      return Boolean(thing);
+    };
+    const stand = (row: number[], how: unknown = 0, rise = sidewalkRise, key: unknown = row) => {
       const [x, z, h = 0] = row;
-      begin(row);
+      begin(key, how);
       return kit.stand(x, ground(x, z) + rise, z, h);
     };
     for (const [rows, kind] of [[data.lamps, "metal"], [data.signals, "metal"], [data.poles, "wood"]] as const)
@@ -310,98 +353,113 @@ export function outfit(
         }
 
     for (const l of near(data.lamps, far)) {
+      const fine = away(l[0], l[1]) < 100;
+      if (known(l, fine)) continue;
       yield;
-      stand(l);
-      make.lamp(kit, l[3] > 0, l[4] > 0, away(l[0], l[1]) < 100);
+      stand(l, fine);
+      make.lamp(kit, l[3] > 0, l[4] > 0, fine);
     }
     for (const p of near(data.poles, far)) {
+      const fine = away(p[0], p[1]) < 110;
+      if (known(p, fine)) continue;
       yield;
-      stand(p, 0);
-      make.hydroPole(kit, p[3] > 0, luckOf(p[0], p[1]), away(p[0], p[1]) < 110);
+      stand(p, fine, 0);
+      make.hydroPole(kit, p[3] > 0, luckOf(p[0], p[1]), fine);
     }
     for (const s of near(data.signals)) {
+      const fine = away(s[0], s[1]) < 90;
+      if (known(s, fine)) continue;
       yield;
-      stand(s);
-      make.signalPole((heading) => kit.stand(s[0], ground(s[0], s[1]) + sidewalkRise, s[1], heading), s, away(s[0], s[1]) < 90);
+      stand(s, fine);
+      make.signalPole((heading) => kit.stand(s[0], ground(s[0], s[1]) + sidewalkRise, s[1], heading), s, fine);
     }
     for (const s of near(data.stops)) {
+      if (known(s)) continue;
       yield;
       stand(s);
       lightly.stops(kit, plates, s, s[2], true);
     }
-    const close = ([x, z]: number[]) => away(x, z) < reach && !hidden?.(x, z);
-    for (const post of plan.names.filter((n) => close(n.at) && !felled.has(n))) {
+    const beside = ([x, z]: number[]) => away(x, z) < reach && !hidden?.(x, z);
+    for (const post of plan.names.filter((n) => beside(n.at) && !felled.has(n))) {
+      const fine = away(...post.at) < 70;
+      if (known(post, fine)) continue;
       yield;
-      stand([...post.at, 0]);
-      drawn[drawn.length - 1][0] = post;
-      hangNames(kit, plates, post, away(...post.at) < 70);
+      stand([...post.at, 0], fine, sidewalkRise, post);
+      hangNames(kit, plates, post, fine);
     }
-    for (const sign of plan.signs.filter((s) => close([s[0], s[1]]) && !felled.has(s))) {
+    for (const sign of plan.signs.filter((s) => beside([s[0], s[1]]) && !felled.has(s))) {
+      if (known(sign)) continue;
       yield;
       const [x, z, on] = sign;
-      stand([x, z, 0]);
-      drawn[drawn.length - 1][0] = sign;
+      stand([x, z, 0], 0, sidewalkRise, sign);
       hangSigns(kit, plates, sign, housingOf(on, x, z));
     }
-    for (const board of plan.boards.filter((b) => close([b[0], b[1]]) && !felled.has(b))) {
+    for (const board of plan.boards.filter((b) => beside([b[0], b[1]]) && !felled.has(b))) {
+      if (known(board)) continue;
       yield;
       const [x, z, facing, face] = board;
-      stand([x, z, facing]);
-      drawn[drawn.length - 1][0] = board;
+      stand([x, z, facing], 0, sidewalkRise, board);
       parkBoard(kit, plates, facing, face);
     }
     // Ploughs need the room of the posts that bend, so those spend the winter indoors.
     for (const b of near(data.bollards)) {
+      if (winter && b[2] !== 2) continue;
+      const fine = away(b[0], b[1]) < 60;
+      if (known(b, fine)) continue;
       yield;
-      if (b[2] === 2 || !winter) {
-        stand([b[0], b[1]], b[2] === 2 ? sidewalkRise : 0);
-        drawn[drawn.length - 1][0] = b;
-        lightly.bollards(kit, plates, b, 0, away(b[0], b[1]) < 60);
-      }
+      stand([b[0], b[1]], fine, b[2] === 2 ? sidewalkRise : 0, b);
+      lightly.bollards(kit, plates, b, 0, fine);
     }
     for (const s of near(data.bikeSigns)) {
+      if (known(s)) continue;
       yield;
       stand(s);
       lightly.bikeSigns(kit, plates, s, s[2], true);
     }
     for (const h of near(data.hydrants)) {
+      if (known(h)) continue;
       yield;
       stand(h);
       make.hydrant(kit);
     }
-    const glass: number[] = [];
     for (const s of near(data.buses)) {
+      if (known(s)) continue;
       yield;
       stand(s);
       busPlate(kit, plates, plan.calls.get(s) ?? [], s[2]);
     }
-    for (const s of data.buses.filter((s) => s[3] && close(s) && !roofless.has(s))) {
+    for (const s of data.buses.filter((s) => s[3] && beside(s) && !roofless.has(s))) {
+      if (known(roofOf(s))) continue;
       yield;
-      stand(s);
-      drawn[drawn.length - 1][0] = roofOf(s);
+      stand(s, 0, sidewalkRise, roofOf(s));
       busShelter(kit, plates, s, glass);
     }
     for (const r of near(data.racks, reach * 0.8)) {
+      if (known(r, winter)) continue;
       yield;
-      stand(r);
+      stand(r, winter);
       make.rack(kit);
       parked(kit, r, winter);
     }
     for (const p of near(data.post)) {
+      if (known(p)) continue;
       yield;
       stand(p);
       make.mailbox(kit);
     }
     for (const b of near(data.bins, reach * 0.7)) {
+      if (known(b)) continue;
       yield;
-      stand(b, 0.02);
+      stand(b, 0, 0.02);
       lightly.bins(kit, plates, b, b[2], true);
     }
+    close();
     const { shape: strands, hung } = yield* strung(cx, cz);
     yield;
-    const [furniture, lettered] = [kit.geometry(), plates.geometry()];
+    const [furniture, lettered] = [joinPieces(solids, Kit.kinds), joinPieces(flats, Placards.kinds)];
     yield;
-    renew([[objects, furniture], [placards, lettered], [panes, glass.length ? paned(glass) : emptySurface()], [wires, strands]]);
+    renew([[objects, furniture], [placards, lettered], [panes, clear.length ? paned(clear) : emptySurface()], [wires, strands]]);
+    around.turn();
     seats = drawn;
     lines = hung;
     // What fell while this was in the making.
@@ -433,17 +491,24 @@ export function outfit(
       yield { key: `${w} ${y}`, from: tied(p, out, y), to: tied(q, out, y), sag, thick, steps: 10 };
   }
   function* strung(cx: number, cz: number): Chore<{ shape: T.BufferGeometry; hung: typeof lines }> {
-    const strands = new Strands(),
+    const pieces: Piece[] = [],
       hung: typeof lines = [];
+    let from = 0;
     for (const w of spans) {
       const p = data.poles[w[0]];
       if (Math.hypot(p[0] - cx, p[1] - cz) > far || loosened(w)) continue;
-      yield;
-      const from = strands.many;
-      for (const { from: a, to: b, sag, thick, steps } of cablesOf(w)) strands.hang(a, b, sag, thick, steps);
-      hung.push([w, from, strands.many]);
+      let piece = cables.find(w, 0);
+      if (!piece) {
+        yield;
+        const strands = new Strands();
+        for (const { from: a, to: b, sag, thick, steps } of cablesOf(w)) strands.hang(a, b, sag, thick, steps);
+        piece = cables.keep(w, 0, strands.piece());
+      }
+      pieces.push(piece);
+      hung.push([w, from, (from += piece.points)]);
     }
-    return { shape: strands.geometry(), hung };
+    cables.turn();
+    return { shape: joinPieces(pieces, Strands.kinds), hung };
   }
   // How long each loose cable was before its pole moved.
   const lengths = new Map<string, number>();

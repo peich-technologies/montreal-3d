@@ -629,7 +629,12 @@ async function inflated(address: string, signal: AbortSignal) {
   ).arrayBuffer();
 }
 
-/** Every car of the district, each drawn with as much detail as its distance deserves. */
+/** How many cars there can be at once, on all the maps that are up. */
+const capacity = 64000;
+/**
+ * Every car of the city, each drawn with as much detail as its distance deserves. The first are
+ * there from the start, and others come and go with the maps they stand on.
+ */
 export async function carFleet(
   street: Car[],
   ground: (x: number, z: number) => number,
@@ -695,7 +700,8 @@ export async function carFleet(
   let sent = -1;
   // Metres in the window of a laptop. In a small window the same car looks smaller.
   const limits = [phone ? 7 : 9, 30, 90, 240, phone ? 1800 : 3400];
-  const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l)));
+  // Other maps may stand a little closer. From afar all of them show.
+  const crowds = crowded(cars, limits.map((l, level) => (level < sized ? l * 1.6 : l))).map((many, level) => (level < sized ? Math.ceil(many * 1.5) : capacity));
   const levels = models[0].rooms.map((_, level) => {
     const store = shapeStore(models, level);
     const { points, corners, first, clear: glass, count, spans } = store;
@@ -894,10 +900,14 @@ export async function carFleet(
       ajar.meshes.push(shown);
       group.add(shown);
     }
-  let rows: Float32Array;
+  const rows = new Float32Array(capacity * 8).fill(nowhere);
+  // How many numbers were ever given out, and those that are free again.
+  let given = 0;
+  const free: number[] = [];
+  /** Gives cars a number each and writes down where they stand. */
   function place(list: Car[]) {
-    rows = new Float32Array(list.length * 8);
-    list.forEach(([x, z, heading, model, paint, moving], i) => {
+    return list.map(([x, z, heading, model, paint, moving]) => {
+      const i = free.pop() ?? given++;
       const c = Math.cos(heading),
         s = -Math.sin(heading);
       const rise = (dx: number, dz: number) =>
@@ -921,10 +931,11 @@ export async function carFleet(
         ],
         i * 8,
       );
+      return i;
     });
   }
   place(cars);
-  const lists = carLists(rows!, limits);
+  const lists = carLists(rows, limits, Array(given).keys());
   const eye = new T.Vector3(Infinity, 0, 0);
   // The one that is driven, those that moved, and where each of them is drawn.
   let driven = -1;
@@ -982,7 +993,7 @@ export async function carFleet(
     if (marks.any()) look.array[n * 4] += 32 * marks.row(i / 8);
   };
   function nearby(x: number, z: number, limit: number, found: number[] = []) {
-    for (let i = 0; i < rows.length; i += 8)
+    for (let i = 0; i < given * 8; i += 8)
       if (Math.abs(rows[i] - x) < limit && Math.abs(rows[i + 2] - z) < limit)
         found.push(i / 8);
     return found;
@@ -1012,7 +1023,8 @@ export async function carFleet(
   };
   // Cars that make way for the works in the streets, with where they stand otherwise, and the
   // vehicles of the crews, which are nowhere unless there is work.
-  const moved = new Map<number, number[]>();
+  type Changed = { taken: Map<number, number[]>; crews: [CrewCar["model"], number][] };
+  const moved = new Map<string, Changed>();
   /** Fetches the models that the street can begin without. */
   async function complete() {
     if (!lacking) return;
@@ -1036,19 +1048,44 @@ export async function carFleet(
   let stirs = 0;
   return Object.assign(group, {
     stirs: () => stirs,
-    /** Takes some cars out of the streets, and sets up others, until this is asked again. */
-    makeWay(taken: Iterable<number>, crews: Pick<CrewCar, "model" | "x" | "z" | "heading">[]) {
-      for (const [n, row] of moved) fleet.row(n).set(row);
-      moved.clear();
+    /** Cars that come with a map: gives their numbers, in the same order. */
+    add(list: Car[]) {
+      if (given - free.length + list.length > capacity) throw Error("Too many cars");
+      const numbers = place(list);
+      lists.park(numbers);
+      looked = -1;
+      return numbers;
+    },
+    /** They go with their map. */
+    remove(numbers: Iterable<number>) {
+      const gone = new Set(numbers);
+      for (const n of gone) {
+        marks.mend(n);
+        rows[n * 8] = rows[n * 8 + 2] = nowhere;
+        free.push(n);
+      }
+      lists.remove(gone);
+      looked = -1;
+    },
+    /** For the works of one map, takes some cars out of the streets and sets up others, until this is asked again. */
+    makeWay(where: string, taken: Iterable<number>, crews: Pick<CrewCar, "model" | "x" | "z" | "heading">[]) {
+      const before = moved.get(where);
+      for (const [n, row] of before?.taken ?? []) fleet.row(n).set(row);
+      for (const [model, n] of before?.crews ?? []) {
+        rows[n * 8] = rows[n * 8 + 2] = nowhere;
+        spares[model].push(n);
+      }
+      const now: Changed = { taken: new Map(), crews: [] };
+      moved.set(where, now);
       for (const n of taken) {
-        moved.set(n, [...fleet.row(n)]);
+        now.taken.set(n, [...fleet.row(n)]);
         rows[n * 8] = rows[n * 8 + 2] = nowhere;
       }
-      const spare = { pickup: spares.pickup.slice(), van: spares.van.slice() };
       for (const { model, x, z, heading } of crews) {
-        const n = spare[model].pop();
+        const n = spares[model].pop();
         if (n === undefined) continue;
-        moved.set(n, [...fleet.row(n)]);
+        now.crews.push([model, n]);
+        lists.stray(n);
         const c = Math.cos(heading) * 1.4,
           s = -Math.sin(heading) * 1.4;
         fleet.row(n).set([x, ground(x, z) + 0.004, z, heading]);
@@ -1088,8 +1125,6 @@ export async function carFleet(
       spot.needsUpdate = look.needsUpdate = true;
     },
     complete,
-    /** Those that are on the road, not parked. */
-    restless: cars.flatMap(([, , , , , moving], n) => (moving ? [n] : [])),
     /** The resting cars within a distance: x, y, z, heading, model, seed and the slope both ways. */
     around: (x: number, z: number, limit: number) =>
       nearby(x, z, limit)

@@ -34,6 +34,10 @@ export function chores() {
       }
       return finished;
     },
+    /** Leaves undone what was asked for a part of the city that goes: all whose name begins with `of`. */
+    drop(of: string) {
+      for (const name of owed.keys()) if (name.startsWith(of)) owed.delete(name);
+    },
     waiting: () => owed.size > 0,
   };
 }

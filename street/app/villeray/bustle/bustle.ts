@@ -1,8 +1,8 @@
 import type { Fleet, Ride } from "../driving/ride.ts";
 import type { Pile } from "../driving/pile.ts";
 import { body, rounds, type Body } from "../driving/car.ts";
-import { covers, type DrivenTown } from "../driving/town.ts";
-import { atOnce } from "../chores.ts";
+import { covers, type Drivable } from "../driving/town.ts";
+import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
 import type { Passing } from "./bearing.ts";
 import type { Shape } from "./folk.ts";
@@ -14,7 +14,7 @@ import { pointAt, turnBetween } from "./path.ts";
 import { cast, outdoors, persona, type Persona } from "./persona.ts";
 import type { Seat } from "./seats.ts";
 import { heavy, mishaps } from "./mishaps.ts";
-import { laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
+import { keptLines, laidStreets, type Lane, type StreetPlan, type Works } from "./streets.ts";
 import { steer } from "./cyclist.ts";
 import { traffic, type Mover, type Round } from "./traffic.ts";
 import type { Block, Blow, Lying } from "./tumble.ts";
@@ -44,22 +44,28 @@ export type Dog = {
 };
 /** A car that is hurt this much, from 0 to 1, does not drive on. */
 const broken = 0.3;
-const nowhere = 1e6;
+const nowhere = 1e6,
+  /** Further than any car stands, but not as far as those that are nowhere. */
+  anywhere = 1e5;
+/** The streets of the parts of the city that are up. */
+export type StreetsHere = StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][] };
 /** A number from 0 to 1 that always belongs to the same place. */
 const chance = (u: number, v: number) => Math.abs(Math.sin(u * 7.1 + v * 3.3) * 43758.5453) % 1;
 const drivers = 260,
   strollers = 95;
+/** Work that is done already. */
+function* nothing(): Chore {}
 
 /**
  * The life in the streets around someone who drives: traffic, bicycles and people on foot. The
  * streets of a whole district take a while, so this stops along the way.
  */
 export function* gathered(
-  plan: StreetPlan & { buses: readonly (readonly number[])[]; islands: Point[][][] },
+  plan: StreetsHere,
   fleet: Fleet,
   /** The cars that are on their way, not parked. */
   restless: number[],
-  town: DrivenTown,
+  town: Drivable,
   many: Bustling,
   winter: () => boolean,
   luck: () => number = Math.random,
@@ -71,69 +77,76 @@ export function* gathered(
 ) {
   const cell = 16;
   const key = (i: number, j: number) => i * 4096 + j;
-  const parked = new Map<number, Float32Array[]>();
   const roving = new Set(restless);
-  for (const n of fleet.nearby(0, 0, 5000)) {
-    if (roving.has(n)) continue;
-    const row = fleet.row(n);
-    const k = key(Math.floor(row[0] / cell), Math.floor(row[2] / cell));
-    const here = parked.get(k);
-    if (here) here.push(row);
-    else parked.set(k, [row]);
+  /** Cars that were pushed off their way, or left standing, and for how long. */
+  const dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>();
+  const lines = keptLines();
+  /** What the streets are like with what is parked in them now. */
+  function* laidOut(plan: StreetsHere, works?: Works) {
+    const parked = new Map<number, Float32Array[]>();
+    for (const n of fleet.nearby(0, 0, anywhere)) {
+      if (roving.has(n) || dazed.has(n)) continue;
+      const row = fleet.row(n);
+      const k = key(Math.floor(row[0] / cell), Math.floor(row[2] / cell));
+      const here = parked.get(k);
+      if (here) here.push(row);
+      else parked.set(k, [row]);
+    }
+    /** Whether a parked car, a rented bicycle or the works of a street stand within so many metres. */
+    function taken(x: number, z: number, room: number) {
+      if (docked(x, z, room) || works?.takes(x, z, room)) return true;
+      const reach = 2.8 + room;
+      for (let u = Math.floor((x - reach) / cell); u <= Math.floor((x + reach) / cell); u++)
+        for (let v = Math.floor((z - reach) / cell); v <= Math.floor((z + reach) / cell); v++)
+          for (const [p, , q, heading, model] of parked.get(key(u, v)) ?? []) {
+            const dx = x - p,
+              dz = z - q;
+            if (dx * dx + dz * dz > reach * reach) continue;
+            const [long, wide] = fleet.halves[Math.floor(model)];
+            const c = Math.cos(heading),
+              s = -Math.sin(heading);
+            const a = Math.max(0, Math.abs(dx * c + dz * s) - long),
+              b = Math.max(0, Math.abs(dz * c - dx * s) - wide);
+            if (a * a + b * b < room * room) return true;
+          }
+      return false;
+    }
+    const raised = covers(plan.islands.map(([kerb]) => [kerb]));
+    /** Whether a kerbed island is within so many metres. */
+    const kerbed = (x: number, z: number, room: number) =>
+      raised(x, z) ||
+      raised(x + room, z) ||
+      raised(x - room, z) ||
+      raised(x, z + room) ||
+      raised(x, z - room);
+    const network = yield* laidStreets(
+      plan,
+      (x, z, room) => taken(x, z, room) || kerbed(x, z, room) || town.solid.posted(x, z, room),
+      works,
+      lines,
+    );
+    const ways = footways(
+      plan,
+      network,
+      town.paved,
+      (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
+      works?.barred,
+      (x, z) => town.under(x, z) === "road",
+    );
+    const served = yield* busLanes(network.lanes, plan.buses);
+    return { plan, taken, network, ways, served };
   }
-  /** Whether a parked car, a rented bicycle or the works of a street stand within so many metres. */
-  function taken(x: number, z: number, room: number) {
-    if (docked(x, z, room) || works?.takes(x, z, room)) return true;
-    const reach = 2.8 + room;
-    for (let u = Math.floor((x - reach) / cell); u <= Math.floor((x + reach) / cell); u++)
-      for (let v = Math.floor((z - reach) / cell); v <= Math.floor((z + reach) / cell); v++)
-        for (const [p, , q, heading, model] of parked.get(key(u, v)) ?? []) {
-          const dx = x - p,
-            dz = z - q;
-          if (dx * dx + dz * dz > reach * reach) continue;
-          const [long, wide] = fleet.halves[Math.floor(model)];
-          const c = Math.cos(heading),
-            s = -Math.sin(heading);
-          const a = Math.max(0, Math.abs(dx * c + dz * s) - long),
-            b = Math.max(0, Math.abs(dz * c - dx * s) - wide);
-          if (a * a + b * b < room * room) return true;
-        }
-    return false;
-  }
-  const raised = covers(plan.islands.map(([kerb]) => [kerb]));
-  /** Whether a kerbed island is within so many metres. */
-  const kerbed = (x: number, z: number, room: number) =>
-    raised(x, z) ||
-    raised(x + room, z) ||
-    raised(x - room, z) ||
-    raised(x, z + room) ||
-    raised(x, z - room);
-  const network = yield* laidStreets(
-    plan,
-    (x, z, room) => taken(x, z, room) || kerbed(x, z, room) || town.solid.posted(x, z, room),
-    works,
-  );
-  const ways = footways(
-    plan,
-    network,
-    town.paved,
-    (x, z) => !town.solid.posted(x, z, 0.35) && !docked(x, z, 0.3) && !works?.takes(x, z, 0.3),
-    works?.barred,
-    (x, z) => town.under(x, z) === "road",
-  );
+  let streets = yield* laidOut(plan, works);
   const cars = traffic(
-    network,
+    streets.network,
     luck,
-    (x, z) => town.under(x, z) === "road" && !taken(x, z, 1.02),
+    (x, z) => town.under(x, z) === "road" && !streets.taken(x, z, 1.02),
   );
-  const served = yield* busLanes(network.lanes, plan.buses);
-  const people = walkers(ways, luck, (a, b) => town.solid.sight(a, b) === 1);
+  const people = walkers(streets.ways, luck, (a, b) => town.solid.sight(a, b) === 1);
 
   // Where the cars stood before anyone drove.
   const home = new Map(restless.map((n) => [n, [...fleet.row(n)]]));
-  const going = new Map<number, Mover>(),
-    /** Cars that were pushed off their way, or left standing, and for how long. */
-    dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>();
+  const going = new Map<number, Mover>();
   // How many of the traffic stand around like that.
   let standing = 0;
   let spare: number[] = [],
@@ -141,6 +154,7 @@ export function* gathered(
     walks: Footway[] = [],
     /** Corners nearby whose ways on are still to be worked out. */
     corners: number[] = [],
+    opening: Chore = nothing(),
     whole = 0,
     started = false;
   const centre = { x: Infinity, z: Infinity };
@@ -187,7 +201,7 @@ export function* gathered(
     Object.assign(centre, { x, z });
     lanes = [];
     whole = 0;
-    for (const lane of network.lanes) {
+    for (const lane of streets.network.lanes) {
       if (lane.drive.long < 16) continue;
       const near = [0, 0.5, 1].some((t) => {
         const [u, v] = pointAt(lane.drive, lane.drive.long * t);
@@ -198,7 +212,7 @@ export function* gathered(
       whole += weight;
       lanes.push({ lane, weight });
     }
-    walks = ways.near(x, z, strollers).filter(({ path }) => path.long > 6);
+    walks = streets.ways.near(x, z, strollers).filter(({ path }) => path.long > 6);
     corners = walks.flatMap(({ ends }) => ends);
   }
   /** Finds a place on the road that nobody looks at, or any place when life begins. */
@@ -316,7 +330,7 @@ export function* gathered(
       if (!place) continue;
       const sizeOf = (n: number) => fleet.halves[Math.floor(fleet.row(n)[4])];
       const next = Math.floor(luck() * spare.length);
-      if (!suits(sizeOf(spare[next]), place.lane, served)) continue;
+      if (!suits(sizeOf(spare[next]), place.lane, streets.served)) continue;
       const [n] = spare.splice(next, 1);
       const row = fleet.row(n);
       const m = cars.add("car", n, sizeOf(n), place.lane, place.s);
@@ -366,7 +380,7 @@ export function* gathered(
       }
       now.set(name, w);
     };
-    for (const [u, v, heading, shelter] of plan.buses) {
+    for (const [u, v, heading, shelter] of streets.plan.buses) {
       if (Math.hypot(u - x, v - z) > strollers + 10) continue;
       const count = Math.floor(chance(u, v) * 4);
       for (let k = 0; k < count; k++) {
@@ -421,7 +435,7 @@ export function* gathered(
   function wayBeside(x: number, z: number) {
     let least = Infinity,
       best: { way: Footway; s: number; back: boolean } | undefined;
-    for (const way of ways.near(x, z, 40))
+    for (const way of streets.ways.near(x, z, 40))
       for (const back of [false, true])
         for (let s = 0; s < way.path.long; s += 1.5) {
           const [u, v] = onWay(way, s, back);
@@ -457,7 +471,7 @@ export function* gathered(
   }
   const womanly = (slot: number) => lookOf(slot).sex === "f";
   /** Whether a bicycle can go somewhere. */
-  const rideable = (x: number, z: number) => town.under(x, z) === "road" && !taken(x, z, 0.4) && !town.solid.posted(x, z, 0.4);
+  const rideable = (x: number, z: number) => town.under(x, z) === "road" && !streets.taken(x, z, 0.4) && !town.solid.posted(x, z, 0.4);
   /** Whoever is touched by a fast car is knocked over, and the car feels it. */
   function collide(strikers: readonly Body[], pile?: Pile) {
     for (const b of strikers) {
@@ -529,6 +543,19 @@ export function* gathered(
     }
   }
 
+  /** Someone in the traffic is not there any more. */
+  function sendOff(m: Mover) {
+    cars.leave(m);
+    honked.delete(m);
+    if (m.kind === "bicycle") {
+      cyclists.delete(m.slot);
+      looks.delete(m.slot);
+    } else {
+      going.delete(m.slot);
+      hide(m.slot);
+      spare.unshift(m.slot);
+    }
+  }
   function passing(w: Walker): Passing {
     const { with: along, high } = looks.get(w.slot)!,
       who = lookOf(w.slot);
@@ -546,10 +573,13 @@ export function* gathered(
 
   return {
     clock: () => cars.clock,
-    turns: network.turns,
+    /** The crossings with signals. */
+    get turns() {
+      return streets.network.turns;
+    },
     /** The signals that lie on the ground. Whoever comes to their crossings stops and takes turns. */
     darken(out: ReadonlySet<Signal>) {
-      for (const turn of network.turns.values()) turn.dark = new Set(turn.signals.filter((s) => out.has(s)));
+      for (const turn of streets.network.turns.values()) turn.dark = new Set(turn.signals.filter((s) => out.has(s)));
     },
     /** People come out once their shapes are there. */
     populateWith(all: readonly Known[], how?: Record<"front" | "back", Lying>) {
@@ -557,13 +587,64 @@ export function* gathered(
       if (how) falls.learn(how);
     },
     /** Lays out the sidewalks that life needs to begin around a place, and those across the streets where they end. */
-    settle: (x: number, z: number) => ways.laid(x, z, strollers + 80),
+    settle: (x: number, z: number) => streets.ways.laid(x, z, strollers + 80),
+    /**
+     * Lays the streets out anew, as when more of the city comes up or some of it goes, and hands
+     * back a step that brings everyone onto them where they are.
+     */
+    *relay(plan: StreetsHere, works: Works | undefined, x: number, z: number): Chore<() => void> {
+      const next = yield* laidOut(plan, works);
+      yield* next.ways.laid(x, z, strollers + 80);
+      return () => {
+        streets = next;
+        opening = nothing();
+        Object.assign(centre, { x: Infinity, z: Infinity });
+        for (const m of cars.relay(next.network)) sendOff(m);
+        for (const w of people.relay(next.ways, 60)) {
+          const best = !w.mate && wayBeside(w.x, w.z);
+          if (!best) {
+            leave(w);
+            continue;
+          }
+          const [hx, hz] = onWay(best.way, best.s, best.back);
+          Object.assign(w, { way: best.way, s: best.s, back: best.back, dx: w.x - hx, dz: w.z - hz, hx, hz, goes: undefined, stand: undefined });
+        }
+      };
+    },
+    /** Cars that come to drive about, or that go with the part of the city they belong to. */
+    enlist(more: Iterable<number>) {
+      for (const n of more) {
+        roving.add(n);
+        home.set(n, [...fleet.row(n)]);
+        if (!started) continue;
+        hide(n);
+        spare.push(n);
+      }
+    },
+    /** Lets go of cars. Hands back those that stay for now, since they are on their way. */
+    release(some: Iterable<number>): number[] {
+      const busy: number[] = [],
+        parted = new Set<number>();
+      for (const n of some) {
+        if (going.has(n) || dazed.has(n)) {
+          busy.push(n);
+          // Home is gone, so it waits out of sight when everyone goes home.
+          if (roving.has(n)) home.set(n, [nowhere, 0, nowhere, 0, ...fleet.row(n).slice(4)]);
+          continue;
+        }
+        roving.delete(n);
+        home.delete(n);
+        parted.add(n);
+      }
+      spare = spare.filter((n) => !parted.has(n));
+      return busy;
+    },
     /** Life begins around a place. */
     start(x: number, z: number, driven?: number) {
       if (started) return;
       started = true;
       spare = [];
-      for (const n of restless) {
+      for (const n of roving) {
         if (n === driven) dazed.set(n, { rested: -Infinity });
         else {
           hide(n);
@@ -630,8 +711,8 @@ export function* gathered(
         populate(x, z, sees);
         if (shapes) atRest(x, z, sees);
       }
-      // One corner at a time, so that no frame waits for all of them.
-      if (corners.length) ways.from(corners.pop()!);
+      // One sidewalk at a time, so that no frame waits for all of them.
+      if (opening.next().done && corners.length) opening = streets.ways.opened(corners.pop()!);
       const others: Round[] = [],
         threats: Round[] = [];
       const stands = (
@@ -737,16 +818,7 @@ export function* gathered(
           away > drivers + 40 ||
           (m.stuck > 40 && away > 70 && !sees(m.x, town.level(m.x, m.z), m.z, 6));
         if (left || lost) {
-          cars.leave(m);
-          honked.delete(m);
-          if (m.kind === "bicycle") {
-            cyclists.delete(m.slot);
-            looks.delete(m.slot);
-          } else {
-            going.delete(m.slot);
-            hide(m.slot);
-            spare.unshift(m.slot);
-          }
+          sendOff(m);
           continue;
         }
         if (m.kind === "car") {

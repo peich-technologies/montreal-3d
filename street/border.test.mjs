@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, net, sharedEdge, together, within } from "./border.mjs";
+import { away, borders, halfWay, middle, net, onStreets, sharedEdge, together, within } from "./border.mjs";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
@@ -76,3 +76,9 @@ for (const { between } of found)
     const dead = town.lanes.filter((l) => !l.turns.length && near(l.drive.points?.at(-1) ?? [1e9, 0], 12));
     assert.ok(dead.length <= 4, `${dead.length} lanes end`);
   });
+
+test("no fence, weeds or things of a back lane stand on a roadway or a sidewalk of any area", { skip: found.length === 0 }, () => {
+  const standing = onStreets(together().plan);
+  const where = Object.entries(standing).map(([kind, at]) => `${at.length} ${kind} (${at.slice(0, 40).map((p) => p.map(Math.round).join()).join(" ")})`);
+  assert.deepEqual(counts(standing), { fences: 0, edges: 0, things: 0 }, where.join("; "));
+});

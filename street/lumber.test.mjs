@@ -16,7 +16,7 @@ const hooks = registerHooks({
 const { gardens } = await import("./app/villeray/gardens.ts");
 const { Sight } = await import("./app/villeray/sight.ts");
 const { fallout } = await import("./app/villeray/driving/fallout.ts");
-const { lumber } = await import("./app/villeray/driving/lumber.ts");
+const { lumber, wholeWoods } = await import("./app/villeray/driving/lumber.ts");
 const { body } = await import("./app/villeray/driving/car.ts");
 hooks.deregister();
 
@@ -48,6 +48,11 @@ function drawn() {
     }
   }
 }
+/** The plants of the one part that is up, with the air that all parts share. */
+const woodsOf = (air) => {
+  const parts = [{ slug: undefined, woods: lumber(garden, air, () => 0) }];
+  return wholeWoods(() => parts, air);
+};
 const run = (timber) => {
   let lay = 0,
     more;
@@ -57,7 +62,7 @@ const run = (timber) => {
 
 test("a felled tree lies where it fell in what is drawn, and stands again after the game", () => {
   const air = fallout(false),
-    timber = lumber(garden, air, () => 0);
+    timber = woodsOf(air);
   assert.deepEqual(drawn().lean, [0, 0]);
   const felt = timber.hit([hit()], car);
   assert.equal(felt.broke, 5);
@@ -75,7 +80,7 @@ test("a felled tree lies where it fell in what is drawn, and stands again after 
   garden.setSeason("summer");
 });
 test("an old tree only shakes, and leaves its shadow alone", () => {
-  const timber = lumber(garden, fallout(false), () => 0);
+  const timber = woodsOf(fallout(false));
   const felt = timber.hit([hit({ girth: 50, broken: false })], car);
   assert.equal(felt.broke, 0);
   assert.ok(felt.rustle > 0.5);
@@ -84,7 +89,7 @@ test("an old tree only shakes, and leaves its shadow alone", () => {
   timber.stand();
 });
 test("shrubs lie flat behind a car", () => {
-  const timber = lumber(garden, fallout(false), () => 0);
+  const timber = woodsOf(fallout(false));
   const [u, v, , index] = garden.low[0];
   const over = Object.assign(body(u, v, 0, 2.3, 0.9), { vx: 9 });
   const before = over.vx;

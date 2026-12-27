@@ -5,6 +5,7 @@ import { axisPoint, lanesOf, lengthOf, passes } from "./axes.ts";
 import type { Chore, Chores } from "./chores.ts";
 import type { Point } from "./geo";
 import type { Surface } from "./roadworks";
+import { along } from "./works/places.ts";
 import type { pavingScans } from "../paving";
 
 type Ground = (x: number, z: number) => number;
@@ -98,9 +99,22 @@ export function bankDepth(
   return Math.max(ridge, left) * lumps * full;
 }
 
+type Axis = Surface["axes"][number];
+/**
+ * Whether the ground just past a kerb is the roadway of another street, as where two halves of a
+ * boulevard run side by side with nothing but paint between them. The widths of streets are
+ * measured to their kerbs, so a median of two metres lies clear of both.
+ */
+const onRoadway = (axes: readonly Axis[], [x, z]: Point) =>
+  axes.some(([points, right, left]) => {
+    const { s, off } = along(points, [x, z]);
+    return off < right - 1.5 && off > 1.5 - left && s > 0.5 && s < lengthOf(points) - 0.5;
+  });
+
 /** Ploughed banks along the kerbs, and the slush that tyres leave in the lanes. */
 export function winterStreets(
-  data: Pick<Surface, "axes"> & { hydrants: number[][]; buses: number[][] },
+  /** The streets to draw, those of `others` that may run beside them, and what is dug free. */
+  data: Pick<Surface, "axes"> & { others?: Surface["axes"]; hydrants: number[][]; buses: number[][] },
   ground: Ground,
   parked: Parked,
   driveway: (x: number, z: number) => boolean,
@@ -109,6 +123,25 @@ export function winterStreets(
   phone: boolean,
   work: Chores,
 ) {
+  // The streets that come near enough to each to take the place of its bank.
+  const besides = new Map<Axis, Axis[]>();
+  const besideOf = (axis: Axis) => {
+    let found = besides.get(axis);
+    if (!found) {
+      const boxOf = ([points, right, left]: Axis) => {
+        const room = Math.max(right, left) + 1.2;
+        return [0, 1].flatMap((k) => [Math.min(...points.map((p) => p[k])) - room, Math.max(...points.map((p) => p[k])) + room]);
+      };
+      const [west, east, north, south] = boxOf(axis);
+      found = [...data.axes, ...(data.others ?? [])].filter((other) => {
+        if (other === axis) return false;
+        const [a, b, c, d] = boxOf(other);
+        return a < east && b > west && c < south && d > north;
+      });
+      besides.set(axis, found);
+    }
+    return found;
+  };
   const group = new T.Group();
   const reach = phone ? 60 : 100,
     pace = phone ? 0.5 : 0.3;
@@ -309,6 +342,7 @@ export function winterStreets(
           return i === 0 ||
             i === steps ||
             driveway(...edge) ||
+            onRoadway(besideOf(data.axes[n]), axisPoint(points, s, side * (half + 1.2))) ||
             (lot(seed, stretch) < 0.45 && Math.abs(s - cut) < 0.3) ||
             cleared.some(
               ([x, z, r]) => Math.hypot(edge[0] - x, edge[1] - z) < r * 0.75,

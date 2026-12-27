@@ -81,6 +81,10 @@ const lineOf = (lane: Lane, kind: Kind) =>
 const wayOf = (turning: Turning, kind: Kind) =>
   kind === "car" ? turning.drive : turning.ride;
 
+/** Tells a lane by where it lies, whichever other streets there are. */
+const placeOf = ({ drive }: Lane) =>
+  [pointAt(drive, 0), pointAt(drive, drive.long)].flat().map((v) => Math.round(v * 4)).join();
+
 const halt = { kind: "stop" } as const;
 /** What holds at the end of a lane now: a dark crossing is a stop for all. */
 const ruleOf = ({ rule }: Lane) => (rule.kind === "light" && blind(rule.turn) ? halt : rule);
@@ -92,6 +96,7 @@ export function traffic(
   /** Whether a car can drive there: on the road, and clear of what is parked. */
   open: (x: number, z: number) => boolean = () => true,
 ) {
+  let { lanes } = town;
   const movers = new Set<Mover>();
   /** Who is on each way across a crossing, or about to be. */
   const holders = new Map<Turning, Set<Mover>>();
@@ -512,7 +517,7 @@ export function traffic(
     rejoin(m: Mover, x: number, z: number, heading: number) {
       let best: { lane: Lane; s: number } | undefined,
         least = 6;
-      for (const lane of town.lanes) {
+      for (const lane of lanes) {
         const line = lineOf(lane, m.kind);
         const { s, off } = nearestOn(line, x, z);
         const on = s + 7 + off * 1.5;
@@ -534,6 +539,51 @@ export function traffic(
       pose(m);
       movers.add(m);
       return true;
+    },
+    /**
+     * The streets are laid out anew, as when more of the city comes up. Everyone goes on in the lane
+     * that is where theirs was. Hands back those who have none any more.
+     */
+    relay(next: Pick<Streets, "lanes">) {
+      const old = new Map<Lane, Lane>(),
+        byPlace = new Map(next.lanes.map((lane) => [placeOf(lane), lane]));
+      for (const lane of lanes) {
+        const same = byPlace.get(placeOf(lane));
+        if (same) old.set(lane, same);
+      }
+      lanes = next.lanes;
+      holders.clear();
+      waiting.clear();
+      const turned = (t: Turning | undefined) => {
+        const from = t && old.get(t.from),
+          into = t && old.get(t.into);
+        return from?.turns.find((other) => other.into === into);
+      };
+      const lost: Mover[] = [];
+      for (const m of movers) {
+        const { lane, turning, back } = m.leg;
+        const here = lane && old.get(lane),
+          across = turned(turning),
+          to = back && old.get(back[0]);
+        if (here) m.leg = { path: lineOf(here, m.kind), lane: here };
+        else if (across) m.leg = { path: wayOf(across, m.kind), turning: across };
+        else if (to) m.leg = { path: m.leg.path, back: [to, back![1]] };
+        else {
+          lost.push(m);
+          continue;
+        }
+        if (across) hold(across, m);
+        m.s = Math.min(m.s, m.leg.path.long);
+        m.next = here && (turned(m.next) ?? choose(here, m));
+        if (m.next && m.committed) hold(m.next, m);
+        m.blocker = undefined;
+      }
+      return lost.filter((m) => {
+        const { pace } = m;
+        if (!this.rejoin(m, m.x, m.z, m.heading)) return movers.delete(m);
+        m.pace = pace;
+        return false;
+      });
     },
     /**
      * Everyone goes on for a moment, past what else is on the street. Hands back those who left

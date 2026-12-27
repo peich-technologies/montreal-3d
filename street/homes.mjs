@@ -34,7 +34,8 @@ const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
 const drawings = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn))));
 // The same walls with plain shop fronts, which decide who lends to whom.
 const common = JSON.parse(gunzipSync(packed)).map((d) => roofWithinLot(withShops(d, stores)));
-const { buildings } = read("district");
+const place = read("district"),
+  { buildings } = place;
 const records = read("roofs");
 const { outlines: grounds, replaced, shore } = read("parks");
 clearDrawings(drawings);
@@ -45,8 +46,12 @@ function neighbours() {
   const read = readIn(fileURLToPath(new URL(`public${areas[0].base}/district/`, import.meta.url)));
   const stores = read("shops"),
     { buildings } = read("district");
+  // The files of a plot count their metres from the origin of the first area already.
+  const [x, z] = shiftOf(areas[0], area),
+    [east, south] = place.middle ?? [0, 0],
+    shifted = [x + east, z + south];
   const drawn = read("facades").map((d) => roofWithinLot(clearStairs(withShops(d, stores)))).filter((d) => !tangled(d));
-  return abroad(models(buildings, bindDrawings(buildings, drawn)), shiftOf(areas[0], area));
+  return abroad(models(buildings, bindDrawings(buildings, drawn)), shifted);
 }
 let guests = neighbours();
 
@@ -81,7 +86,7 @@ function lay(drawings) {
   return { squares, own, homes, lending, patterns, bound, plans };
 }
 /** A borrowed home is known by where it stands. */
-const place = ({ a }) => a.map((v) => v.toFixed(3)).join();
+const standsAt = ({ a }) => a.map((v) => v.toFixed(3)).join();
 const lentBy = (plans) => all(borrowed(data, plans, step, ground));
 /** Which homes stand in the stairs, balconies and porches of the next one. */
 const meeting = (drawings, { homes, bound, plans }) => {
@@ -89,13 +94,13 @@ const meeting = (drawings, { homes, bound, plans }) => {
   return crowded([...drawings.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)], { data, step, ground });
 };
 const sections = (plans) =>
-  [...plans].flatMap(([face, plan]) => typicalDrawings(face, plan, 8).map((d, i) => ({ plan, i, key: place(d) })));
-const count = (met) => new Map([...met].map(([d, { many }]) => [place(d), many]));
+  [...plans].flatMap(([face, plan]) => typicalDrawings(face, plan, 8).map((d, i) => ({ plan, i, key: standsAt(d) })));
+const count = (met) => new Map([...met].map(([d, { many }]) => [standsAt(d), many]));
 
 // Where two homes meet, both draw back to their own lots. A borrowed one that still stands in the
 // next is turned around, if that leaves it freer.
 const met = meeting(drawings, lay(drawings)),
-  asked = new Map([...met].map(([d, { sides }]) => [place(d), sides]));
+  asked = new Map([...met].map(([d, { sides }]) => [standsAt(d), sides]));
 const drawn = drawings.map((d) => withinLot(d, met.get(d)?.sides ?? 0));
 const laid = lay(drawn);
 for (const { plan, i, key } of sections(laid.plans))

@@ -1,8 +1,10 @@
 import { inside, type District } from "./geo.ts";
 import type { Town } from "./homes.ts";
 import { clearStations } from "./fuelPlan.ts";
-import { clearSites } from "./landmarks/index.ts";
-import { settleIn, type Facts } from "./place.ts";
+import { clearSites, modelsOf } from "./landmarks/index.ts";
+import { comeIn, settleIn, type Facts } from "./place.ts";
+import type { FuelStation } from "./fuelPlan.ts";
+import type { Models } from "./landmarks/index.ts";
 import { unpacked } from "./unpacked.ts";
 import {
   attachFronts,
@@ -56,10 +58,17 @@ const played = [
 ];
 
 /** Fits the parts of the map together: the same on the page, in its workers and in a build. */
-export function settle(data: District, stores: Store[], fields?: Grounds): Settled {
+export function settle(
+  data: District,
+  stores: Store[],
+  fields?: Grounds,
+  /** What stands here instead of a mapped roof. Without it, whatever does in the area one is in. */
+  own: { models?: Pick<Models, "sites">; fuelStations?: readonly FuelStation[] } = {},
+): Settled {
+  data.heights.middle = data.middle;
   data.jarry ??= { pond: [], paths: [], items: {} };
-  clearSites(data);
-  const kept = clearStations(data, stores);
+  clearSites(data, own.models);
+  const kept = clearStations(data, stores, own.fuelStations);
   if (fields) {
     // Stadiums and park shelters have their own drawing instead of a block.
     const drawn = new Set(fields.replaced);
@@ -90,7 +99,7 @@ const nobody = (): Town => ({
   hedges: [],
   walks: [],
 });
-/** Reads the map. Without their file the homes are not drawn. */
+/** Reads the map of the one area that this thread is about. Without their file the homes are not drawn. */
 export async function settleTown(files: TownFiles) {
   const [data, stores, fields, town] = await Promise.all([
     needed<District>(files.district),
@@ -100,4 +109,18 @@ export async function settleTown(files: TownFiles) {
     files.facts?.then((facts) => facts && settleIn(facts)),
   ]);
   return { ...settle(data, stores ?? [], fields), town: town ?? nobody() };
+}
+/** Reads the map of an area that comes up beside others. */
+export async function joinTown(files: TownFiles & { facts: Promise<Facts> }) {
+  const [data, stores, fields, town, facts] = await Promise.all([
+    needed<District>(files.district),
+    read<Store[]>(files.shops),
+    read<Grounds>(files.grounds),
+    read<Town>(files.homes),
+    files.facts,
+  ]);
+  const models = await modelsOf(facts.area.slug);
+  comeIn(facts);
+  const own = { models, fuelStations: facts.fuelStations?.stations ?? [], stations: facts.bixiStations ?? [] };
+  return { ...settle(data, stores ?? [], fields, own), town: town ?? nobody(), facts, ...own };
 }

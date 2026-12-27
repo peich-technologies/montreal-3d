@@ -138,3 +138,24 @@ test("cars look as large from further away in a taller picture", () => {
   lists.sort({ x: 0, y: 0, z: 0 }, { sees: () => true }, new Map(), -1, undefined, 700, 120, -1, 1.5);
   assert.equal(lists.levels[1].seen.count, 1);
 });
+
+test("cars that come later are found like the first, and those that are gone never again", () => {
+  const rows = town(3000),
+    some = (from, to) => Array.from({ length: to - from }, (_, i) => from + i);
+  const lists = carLists(rows, limits, some(0, 1000)),
+    eye = { x: 0, y: 5, z: 0 };
+  const sorted = () => {
+    lists.sort(eye, ahead(eye), new Map(), -1, undefined, Infinity, 120);
+    return lists.levels.flatMap(({ going, seen, beside, rest }) => [going, seen, beside, rest].flatMap((l) => [...l.cars.subarray(0, l.count)])).sort((a, b) => a - b);
+  };
+  assert.deepEqual(sorted(), some(0, 1000));
+  lists.park(some(1000, 3000));
+  assert.deepEqual(sorted(), some(0, 3000));
+  lists.stray(500);
+  lists.stray(1500);
+  lists.remove(new Set(some(0, 1200)));
+  assert.deepEqual(sorted(), some(1200, 3000));
+  // Another car gets the number of one that had driven off.
+  lists.park([500]);
+  assert.deepEqual(sorted(), [500, ...some(1200, 3000)]);
+});

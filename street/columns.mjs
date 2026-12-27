@@ -12,7 +12,7 @@ const method = readFileSync("app/villeray/columns.ts");
 let before = 0,
   after = 0;
 // The car models are stored as numbers already, and no visit asks for the complete drawings.
-for (const file of globSync(process.argv[2] + "/{,areas/*/}{district,greenery,around}/**/*.bin")) {
+for (const file of globSync(process.argv[2] + "/{,plots/*/}{district,greenery,around}/**/*.bin")) {
   if (file.endsWith("facades.bin")) continue;
   const packed = readFileSync(file);
   const known = kept + createHash("sha256").update(method).update(packed).digest("hex");

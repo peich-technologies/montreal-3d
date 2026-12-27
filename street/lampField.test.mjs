@@ -92,7 +92,7 @@ test("a lamp that is knocked over goes out, and its light stays until the new pi
   settle(field, 0, 0);
   const lit = read(field, x, z)[1],
     away = field.missing(500, 0).away;
-  const out = new Set([0]);
+  const out = new Set([lamps[0]]);
   assert.equal(field.darken(out), true);
   assert.equal(field.darken(out), false, "nothing new");
   assert.equal(field.missing(0, 0).away, Infinity, "the picture still reaches as far");
@@ -107,7 +107,7 @@ test("a lamp that is knocked over goes out, and its light stays until the new pi
   field.darken(out);
   const half_ = field.fill(...field.missing(0, 0).tile);
   half_.next();
-  out.add(0);
+  out.add(lamps[0]);
   field.darken(out);
   while (!half_.next().done);
   settle(field, 0, 0);
@@ -135,4 +135,28 @@ test("light of shops that changes keeps showing until the new one is worked out"
   assert.equal(next.away, Infinity, "and what is there stays good meanwhile");
   for (let more; (more = field.missing(0, 0)); ) for (const _ of field.fill(...more.tile));
   assert.equal(field.missing(0, 0), undefined);
+});
+
+test("lamps of another part of the city come and go while the light of the others stays", () => {
+  const mine = [[10, 20, 0, 0, 1]],
+    more = [[40, 20, 0, 0, 1], [2000, 20, 0, 0, 1]];
+  const field = lampField(mine, () => 0),
+    own = headOf(mine[0]),
+    other = headOf(more[0]);
+  settle(field, 0, 0);
+  const before = read(field, own.x, own.z)[1];
+  field.join(more);
+  assert.equal(field.missing(0, 0).away, Infinity, "what is there stays good meanwhile");
+  settle(field, 0, 0);
+  assert.ok(read(field, other.x, other.z)[1] > 0.95);
+  for (const _ of field.survey([1500, 0]));
+  const { size, steps } = wide,
+    far = headOf(more[1]),
+    i = Math.floor((far.x - 1500) / steps[0] + size / 2),
+    j = Math.floor(far.z / steps[1] + size / 2);
+  assert.ok(field.picture[((fieldSize + j) * fieldSize + i) * 4 + 1] > 0);
+  field.leave(more);
+  settle(field, 0, 0);
+  assert.equal(read(field, own.x, own.z)[1], before);
+  assert.ok(read(field, 60, 20)[1] < 0.05);
 });

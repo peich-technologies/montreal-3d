@@ -363,7 +363,8 @@ export const crossings = () =>
 
 /** The walking signals as they are drawn around a place: where, which way they face, and their colour. */
 export function drawnFigures(x, z, clock) {
-  const lamps = signalLamps(town.turns.values(), () => 0, 60);
+  const lamps = signalLamps(() => 0, 60);
+  lamps.lay(town.turns.values());
   lamps.show(x, z, 85, clock);
   const mesh = lamps.children.find(({ name }) => name === "walking signals");
   const matrix = new T.Matrix4(),

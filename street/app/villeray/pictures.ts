@@ -1,5 +1,4 @@
 import * as T from "three";
-import { bring } from "./files.ts";
 import { squeezer, type Size, type Squeezer } from "./squeeze.ts";
 
 // Smaller pictures gain too little to be worth a turn.
@@ -39,10 +38,14 @@ export function hangPictures(render: T.WebGLRenderer) {
   };
 }
 
-/** A smaller copy of a drawing that this renderer made, for the caller to throw away. */
+/** A smaller copy of a drawing that this renderer made, for the caller to dispose of. */
 export function smallCopy(render: T.WebGLRenderer, drawing: T.Texture, width: number, height: number, layers = 0) {
   const made = chip?.render === render && chip.press?.copy(drawing, width, height, layers);
-  return made ? new T.ExternalTexture(made) : undefined;
+  if (!made) return;
+  const small = new T.ExternalTexture(made);
+  // three leaves pictures that it did not make itself on the chip.
+  small.addEventListener("dispose", () => render.getContext().deleteTexture(made));
+  return small;
 }
 
 function forget(texture: T.Texture) {
@@ -149,7 +152,7 @@ export async function sharpen(texture: T.Texture, url: string, signal: AbortSign
 
 /** Reads a picture away from the page's own thread. */
 async function unpackedPicture(url: string, flipped: boolean) {
-  const file = await bring(url);
+  const file = await fetch(url);
   if (!file.ok) throw new Error(`${url} answered ${file.status}`);
   return createImageBitmap(await file.blob(), {
     imageOrientation: flipped ? "flipY" : "from-image",

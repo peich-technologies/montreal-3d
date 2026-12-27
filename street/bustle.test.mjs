@@ -209,6 +209,25 @@ test("the sidewalks around a place are laid out one at a time", () => {
   assert.deepEqual(step.value, feet.near(...block, 95));
 });
 
+test("the ways on from a corner are worked out a sidewalk at a time", () => {
+  let asked = 0;
+  const own = footways(life, town, (x, z) => (asked++, paved(x, z)), (x, z) => !post(x, z, 0.35), undefined, roadway);
+  const ids = feet.near(...block, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
+  let most = 0,
+    whole = 0;
+  for (const id of ids) {
+    const work = own.opened(id);
+    for (let step = {}; !step.done; ) {
+      const before = asked;
+      step = work.next();
+      most = Math.max(most, asked - before);
+      whole += asked - before;
+    }
+    assert.deepEqual(own.from(id), feet.from(id));
+  }
+  assert.ok(most * 5 < whole, `${most} of ${whole} places at once`);
+});
+
 test("people cross over a painted crosswalk, and halt only on the islands it passes", () => {
   const ends = new Set(life.crosswalks.filter((c) => ours(c[0], c.at(-1))).flatMap((c) => [c[0], c.at(-1)]).map(String));
   const legs = new Set();
@@ -502,8 +521,8 @@ test("buses begin where they have a stop, and what is large keeps to the main st
     served = atOnce(busLanes(town.lanes, life.buses));
   assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
   const main = [...served].filter((l) => l.main).length;
-  // Elsewhere whole lines run along side streets, as in Parc-Extension, but still more along main ones than chance would have it.
-  const usual = pilot ? 0.6 : Math.min(0.6, town.lanes.filter((l) => l.main).length / town.lanes.length);
+  // Where whole lines run along side streets, as in Parc-Extension, still a fifth more along main ones than chance would have it.
+  const usual = Math.min(0.6, (1.2 * town.lanes.filter((l) => l.main).length) / town.lanes.length);
   assert.ok(main > served.size * usual, `${main} of ${served.size} along main streets`);
   for (const lane of town.lanes) {
     assert.equal(suits(bus, lane, served), served.has(lane));

@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Chores } from "./chores.ts";
 import type { Breakables, Breaker } from "./driving/breaking.ts";
 import type { Broken } from "./driving/strength.ts";
-import { fuelSolids, fuelStations, type FuelStation, type FuelThing } from "./fuelPlan.ts";
+import { fuelSolids, type FuelStation, type FuelThing } from "./fuelPlan.ts";
 import { cutOut, fromAfar, fuelSheet, station, type Built } from "./fuelShapes.ts";
 import type { Reflections } from "./reflections";
 import { keepShape } from "./uploads.ts";
@@ -12,6 +12,7 @@ type Near = Built & { mesh: T.Mesh<T.BufferGeometry>; order: ArrayLike<number> }
 
 /** The fuel stations: each with its canopy, pumps, shop and price sign, built as someone comes near. */
 export function forecourts(
+  fuelStations: readonly FuelStation[],
   ground: (x: number, z: number) => number,
   /** Whether the ground there is painted with the streets. */
   paved: (x: number, z: number) => boolean,
@@ -100,7 +101,7 @@ export function forecourts(
     /** Pumps, bollards, bins and signs give way. The canopy's columns and the shop do not. */
     breakables(breaker: Breaker): Breakables {
       return {
-        ...fuelSolids((s, thing) => (one) => fell(breaker, s, thing, one)),
+        ...fuelSolids((s, thing) => (one) => fell(breaker, s, thing, one), fuelStations),
         samples: [{ material, shape: cutOut(afar!.mesh.geometry, [0, 3], afar!.order, group.position) }],
       };
     },

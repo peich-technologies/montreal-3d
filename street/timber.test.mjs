@@ -79,8 +79,8 @@ test("traffic pushed into a young tree breaks it too", () => {
   assert.ok(town.struck()[0].broken);
 });
 test("trees bring their girth along to the solid posts", () => {
-  const posts = [...trunks([[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40])];
-  assert.deepEqual(posts.map((p) => p[3]), [{ index: 0, girth: 5 }, { index: 2, girth: 40 }]);
+  const posts = [...trunks([[1, 2, 4], [3, 4, 0.01], [5, 6, 12]], [5, 5, 40], "here")];
+  assert.deepEqual(posts.map((p) => p[3]), [{ index: 0, girth: 5, of: "here" }, { index: 2, girth: 40, of: "here" }]);
 });
 
 const tree = { x: 10, z: 0.2, height: 4.2, radius: 1.4 };

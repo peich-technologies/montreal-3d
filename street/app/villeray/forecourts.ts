@@ -8,6 +8,7 @@ export function yardMaterials(
   scans: ReturnType<typeof pavingScans>,
   lawn: T.Texture,
   cover: T.Texture,
+  mapBox: T.IUniform<T.Vector4>,
   snow: T.IUniform<number>,
   grassTint: T.IUniform<T.Color>,
   refresh: () => void,
@@ -26,6 +27,7 @@ export function yardMaterials(
       shader.uniforms.grassTint = grassTint;
       shader.uniforms.lawn = { value: lawn };
       shader.uniforms.cover = { value: cover };
+      shader.uniforms.mapBox = mapBox;
       tiles.forEach((value, i) => (shader.uniforms["yard" + i] = { value }));
       shader.vertexShader =
         "attribute float finish;varying float surfaceId;\n" +
@@ -34,7 +36,7 @@ export function yardMaterials(
           "#include <begin_vertex>\nsurfaceId=finish;",
         );
       shader.fragmentShader =
-        "varying float surfaceId;uniform float snow;uniform vec3 grassTint;uniform sampler2D lawn;uniform sampler2D cover;\n" +
+        "varying float surfaceId;uniform float snow;uniform vec3 grassTint;uniform sampler2D lawn;uniform sampler2D cover;uniform vec4 mapBox;\n" +
         tiles.map((_, i) => "uniform sampler2D yard" + i + ";").join("") +
         "\n" +
         shader.fragmentShader;
@@ -66,7 +68,7 @@ export function yardMaterials(
          rgb*=clamp(1.+chip*2.2+grain*1.45,.38,1.76);
          relief+=chip*.013;
        }
-       float vegetation=texture2D(cover,groundPoint/vec2(4096.,-3584.)+.5).r;
+       float vegetation=texture2D(cover,(groundPoint-mapBox.xy)/vec2(mapBox.z,-mapBox.w)+.5).r;
        float fine=textureTone(lawn,groundPoint*.48,.268);
        float green=surfaceId>8.5?0.:surfaceId>7.5?1.:smoothstep(.44,.56,vegetation+fine*.12);
        // Bark lies in a bed; grass and weeds creep in from its rim.

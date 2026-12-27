@@ -1,5 +1,5 @@
 import * as T from "three";
-import { bring, fileOf } from "./files.ts";
+import { pieceOf } from "./gathered.ts";
 import type { Vec } from "./kit";
 import { Pictures } from "./pictures.ts";
 
@@ -37,10 +37,10 @@ function plateOutline([w, h]: [number, number]) {
 }
 
 /** Fetches the sheet with the faces of all signs. */
-export async function signFaces(phone: boolean, signal: AbortSignal) {
+export async function signFaces(base: string, phone: boolean, signal: AbortSignal) {
   const [list, map] = await Promise.all([
-    bring(fileOf("/signs/faces.json"), { signal }).then((file): Faces | Promise<Faces> => (file.ok ? file.json() : {})),
-    new Pictures().loadAsync(fileOf(`/signs/faces${phone ? "-phone" : ""}.webp`)).catch(() => new T.Texture()),
+    fetch(base + "/signs/faces.json", { signal }).then((file): Faces | Promise<Faces> => (file.ok ? file.json() : {})),
+    new Pictures().loadAsync(`${base}/signs/faces${phone ? "-phone" : ""}.webp`).catch(() => new T.Texture()),
   ]);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
@@ -89,6 +89,12 @@ export class Placards {
       point(outline[i - 1]);
       point(outline[i]);
     }
+  }
+  /** How many numbers of each kind a point has. */
+  static readonly kinds = { position: 3, normal: 3, uv: 2 };
+  /** What was hung, to be laid beside other pieces. */
+  piece() {
+    return pieceOf({ position: [this.positions, 3], normal: [this.normals, 3], uv: [this.uvs, 2] });
   }
   geometry() {
     const g = new T.BufferGeometry();

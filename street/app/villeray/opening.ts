@@ -1,4 +1,4 @@
-import { areas } from "./place.ts";
+import { plots } from "./place.ts";
 
 /**
  * Runs in the page's head, on its own. It asks for what the view needs before anything else while
@@ -22,5 +22,5 @@ const first = [
   ...["district", "shops", "grounds", "homes"].map((name) => `/district/${name}.bin`),
   ...["zone", "bixiStations", "fuelStations"].map((name) => `/place/${name}.json`),
 ];
-const others = Object.fromEntries(areas.slice(1).map(({ slug, base }) => [slug, base]));
+const others = Object.fromEntries(plots.slice(1).map(({ slug, base }) => [slug, base]));
 export const earlyScript = `(${askEarly})(${JSON.stringify(others)},${JSON.stringify(first)})`;

@@ -2,7 +2,7 @@
   "name": "rue-drolet",
   "private": true,
   "scripts": {
-    "build": "node homes.mjs && node make-room.mjs && node first-ground.mjs && next build && node columns.mjs out",
+    "build": "node homes.mjs && node make-room.mjs && node first-ground.mjs && node plots.mjs && node beyond.mjs && next build && rm -rf out/areas && node columns.mjs out",
     "test": "node tests.mjs"
   },
   "dependencies": {

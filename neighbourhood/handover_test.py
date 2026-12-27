@@ -46,6 +46,11 @@ class HandoverTest(unittest.TestCase):
             self.assertIn(handover.EXAMPLES, handover.needed())
             self.assertNotIn(handover.EXAMPLES, handover.needed(photos=False))
 
+    def test_a_neighbour_comes_with_what_stands_across_its_edge(self):
+        written(self.root, "runs/areas/villeray/work/beside.json")
+        found = handover.edges([self.root / "street/public/district", self.root / "street/public/areas/x/district"], self.root)
+        self.assertEqual(found, [self.root / "runs/areas/villeray/work/beside.json"])
+
     def test_a_missing_input_stops_the_pack(self):
         with self.assertRaises(SystemExit):
             handover.files([self.root / "nowhere"])

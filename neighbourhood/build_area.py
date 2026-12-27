@@ -364,7 +364,7 @@ def facts(reads):
 
 
 def node(script, *arguments, knows=""):
-    # `clashes/world.mjs` reads what stands across the edge, and `here.mjs` the facts that the step declares.
+    # `clashes/world.mjs` reads what stands across the edge, also from a folder of its own, and `here.mjs` the facts that the step declares.
     given = {**os.environ, "ACROSS": str(WORK / "beside.json"), "FACTS": knows}
     return lambda: call(["node", script, *map(str, arguments)], ROOT / "street", given)
 
@@ -486,7 +486,7 @@ def steps():
     step("bixi", [district, life], [bikes], arguments=[STREET / "bixi"], views=town_only, optional=[noted("bixi_seen.json"), *(STREET / "bixi" / f"stations-{n}.json" for n in ("spring", "autumn", "winter"))])
     step("share", [*border, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
     step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled}, room=2, hands=3)
-    step("lanes", [district, life, roll], [lanes], views=town_only)
+    step("lanes", [MAP, BESIDE, district, life, roll], [lanes], views=town_only)
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, *wider[:2], *border], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only, room=2, hands=3, optional=[noted("park_traced.json")])
     step("forecourts", [district, aerial, notes], [yards])
     step("around", [district, *wider], [around, *views], arguments=[AROUND], views=town_only, room=6, hands=3)

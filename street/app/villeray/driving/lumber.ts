@@ -7,7 +7,7 @@ import type { Struck } from "./obstacles.ts";
 import { lowPlants, paceLost, squash, sway, topple } from "./timber.ts";
 
 type Trees = Pick<ReturnType<typeof gardens>, "pose" | "stand" | "plantAt" | "low">;
-type Air = Pick<Fallout, "shower" | "stump" | "drift" | "clear">;
+type Air = Pick<Fallout, "shower" | "stump">;
 /** What a driver hears and feels of the plants that were hit in one frame. */
 export type Felt = { broke: number; rustle: number; jolt: number };
 
@@ -122,9 +122,8 @@ export function lumber(
     },
     /** Goes on for a moment. Says how many plants came to lie, or nothing while all is still. */
     advance(dt: number) {
-      const flying = air.drift(dt),
-        flat = bushes?.advance(dt);
-      if (!moving.size) return flat ?? (flying ? 0 : undefined);
+      const flat = bushes?.advance(dt);
+      if (!moving.size) return flat;
       let lies = flat ?? 0;
       for (const [index, motion] of moving) {
         const goes = motion.advance(dt);
@@ -139,10 +138,32 @@ export function lumber(
     stand() {
       moving.clear();
       low.stand();
-      air.clear();
       const rose = bushes?.stand();
       return trees.stand() || Boolean(rose);
     },
   };
 }
 export type Lumber = ReturnType<typeof lumber>;
+
+/** The plants of all parts of the city that are up, and the leaves and splinters in the air. */
+export function wholeWoods(parts: () => Iterable<{ slug: string; woods?: Lumber }>, air: Pick<Fallout, "drift" | "clear">) {
+  const all = () => [...parts()].flatMap(({ slug, woods }) => (woods ? [{ slug, woods }] : []));
+  return {
+    hit(struck: Struck[], car: Body): Felt {
+      const felt = all().map(({ slug, woods }) => woods.hit(struck.filter(({ of }) => of === slug), car));
+      const most = (key: keyof Felt) => Math.max(0, ...felt.map((f) => f[key]));
+      return { broke: most("broke"), rustle: most("rustle"), jolt: most("jolt") };
+    },
+    /** Goes on for a moment. Says how many plants came to lie, or nothing while all is still. */
+    advance(dt: number) {
+      const flying = air.drift(dt);
+      const lies = all().flatMap(({ woods }) => woods.advance(dt) ?? []);
+      return lies.length ? lies.reduce((sum, n) => sum + n) : flying ? 0 : undefined;
+    },
+    /** Everything grows again where it stood. */
+    stand() {
+      air.clear();
+      return all().map(({ woods }) => woods.stand()).some(Boolean);
+    },
+  };
+}

@@ -1,21 +1,25 @@
 import * as T from "three";
 import type { Point } from "./geo";
+import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
 
 export const sidewalkRise = 0.105;
 
 // Terrain triangles share the diagonal between the north-east and south-west corners.
-export function pavementHeight(heights: number[], x: number, z: number) {
-  const u = Math.max(0, Math.min(511.99999, 256 + x / 8)),
-    v = Math.max(0, Math.min(447.99999, 224 + z / 8));
-  const i = Math.floor(u) + 513 * Math.floor(v),
+export function pavementHeight(heights: Heights, x: number, z: number) {
+  const [columns, rows] = cellsOf(heights),
+    [east, south] = middleOf(heights),
+    wide = columns + 1;
+  const u = Math.max(0, Math.min(columns - 1e-5, columns / 2 + (x - east) / step)),
+    v = Math.max(0, Math.min(rows - 1e-5, rows / 2 + (z - south) / step));
+  const i = Math.floor(u) + wide * Math.floor(v),
     s = u % 1,
     t = v % 1;
   return (
     (s + t <= 1
-      ? heights[i] * (1 - s - t) + heights[i + 1] * s + heights[i + 513] * t
-      : heights[i + 514] * (s + t - 1) +
+      ? heights[i] * (1 - s - t) + heights[i + 1] * s + heights[i + wide] * t
+      : heights[i + wide + 1] * (s + t - 1) +
         heights[i + 1] * (1 - t) +
-        heights[i + 513] * (1 - s)) / 100
+        heights[i + wide] * (1 - s)) / 100
   );
 }
 

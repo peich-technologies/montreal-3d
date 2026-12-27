@@ -4,22 +4,22 @@ import { forecourtGeometry, forecourtsAround, type Approach, type Yard } from ".
 import { blades } from "./grass";
 import { land, landBody, landGlsl } from "./land";
 import { mottlingGlsl } from "./mottling";
-import { pavingScans, surfaceShader } from "../paving";
-import { atOnce, type Chore } from "./chores";
-import { pavementHeight, sidewalkGeometry, sidewalksAround, type Level } from "./slabs";
+import { surfaceShader } from "../paving";
+import type { Chore } from "./chores";
+import { pavementHeight, sidewalkGeometry, sidewalksAround } from "./slabs";
 import { pitGeometry, pitsAround, treePits } from "./treePits";
-import { bikeColors, type Streets } from "./curb";
+import type { Streets } from "./curb";
+import { inked, type Sheet, type Soil } from "./soil";
 import * as T from "three";
+import { boxOf } from "./grid.ts";
 import { emptySurface } from "./empty";
-import { easel, Pictures } from "./pictures.ts";
-import { markLawns } from "./yardLawns.ts";
 import { ringBounds, type District, type Point } from "./geo";
 
-// Marks ground that has a drawing of its own, for the blades of grass alone. The marker
-// is faint, and the ground takes no colour from anything that is no stronger.
-const noGrass = "rgb(0 0 0 / 0.4)";
-
+/** The ground of one part of the city, and the sidewalks and forecourts that are built around the viewer. */
 export function pavement(
+  soil: Soil,
+  /** The folder of the area's files. */
+  base: string,
   data: District,
   material: T.MeshLambertMaterial,
   streets: Streets,
@@ -27,44 +27,28 @@ export function pavement(
   refresh: () => void,
   fields: Pick<Park, "outlines"> | undefined,
   phone: boolean,
+  /** Is given the work to do where streets were added to ground that is laid already. */
+  relaid: (work: Chore) => void,
 ) {
-  const texture = new T.CanvasTexture(document.createElement("canvas"));
-  const paint = easel(texture);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 8;
-  const center = new T.Vector2(10000, 10000);
+  const { texture, center, scans, lawn, snow, grassTint } = soil;
   // Where the sidewalks were last built, which may be before the ground around is painted.
   const laid = new T.Vector2(Infinity, Infinity);
-  const paths = (rows: Point[][][]) =>
-    rows.map((rings) => {
-      const path = new Path2D();
-      const [x0, z0, x1, z1] = ringBounds(rings);
-      for (const ring of rings) {
-        path.moveTo(...ring[0]);
-        for (const [x, z] of ring) path.lineTo(x, z);
-        path.closePath();
-      }
-      return { path, x0, z0, x1, z1 };
-    });
-  const roads = paths([...data.road, ...data.junction]),
-    walks = [...data.walk],
-    walk = paths(walks);
-  // Courts and pitches carry their own surface, so no blade of grass grows there.
-  const bare = paths([
-    ...Object.values(fields?.outlines ?? {}).flat(),
-    data.jarry.pond,
-  ]);
-  const scans = pavingScans(refresh);
-  const loader = new Pictures();
-  const lawn = loader.load("/greenery/lawn.webp", refresh);
-  lawn.wrapS = lawn.wrapT = T.RepeatWrapping;
-  lawn.anisotropy = 8;
+  const walks = [...data.walk];
+  let crossing: Approach[] = [];
+  const sheet: Sheet = {
+    roads: inked([...data.road, ...data.junction]),
+    walks: inked(walks),
+    // No blade of grass grows on them.
+    bare: inked([...Object.values(fields?.outlines ?? {}).flat(), data.jarry.pond]),
+    yards,
+    crossing: () => crossing,
+    routes: streets.routes,
+  };
+  const leave = soil.join(sheet);
   const concrete = new T.MeshLambertMaterial({ side: T.DoubleSide });
   concrete.shadowSide = T.BackSide;
   const sidewalk = new T.Mesh(emptySurface(), concrete);
-  const snow = { value: 0 };
-  const grassTint = { value: new T.Color() };
-  const ground = land(material.map!, lawn, grassTint, snow, refresh);
+  const ground = land(base, material.map!, soil, refresh, boxOf(data.heights));
   const cover = ground.cover.value;
   // Grass grows wild around the pond, if there is one.
   const nowhere = 1e6,
@@ -77,7 +61,7 @@ export function pavement(
     new T.Vector4(px0 - 3, pz0 - 3, px1 + 3, pz1 + 3),
     phone,
   );
-  const yard = yardMaterials(scans, lawn, cover, snow, grassTint, refresh);
+  const yard = yardMaterials(scans, lawn, cover, ground.mapBox, snow, grassTint, refresh);
   const courts = new T.Mesh(
     emptySurface(),
     new T.MeshLambertMaterial({ side: T.DoubleSide }),
@@ -193,9 +177,7 @@ export function pavement(
   };
   // What is known of each sidewalk and forecourt around the last place.
   const paved: Parameters<typeof sidewalkGeometry>[4] = new Map();
-  let level: Level | undefined;
   const yarded: Parameters<typeof forecourtsAround>[6] = new Map();
-  let crossing: Approach[] = [];
   const reach = 110;
   return {
     scans,
@@ -205,41 +187,14 @@ export function pavement(
     snow,
     grassTint,
     ground,
-    bikes: false,
-    /** Puts up the sidewalks, forecourts and tree pits around a place. */
-    lay(x: number, z: number, approaches?: Approach[]) {
-      if (approaches) {
-        crossing = approaches;
-        courts.geometry.dispose();
-        courts.geometry = forecourtGeometry(
-          yards,
-          data.heights,
-          x,
-          z,
-          reach,
-          approaches,
-          yarded,
-        );
-      }
-      if (laid.x !== x || laid.y !== z) {
-        sidewalk.geometry.dispose();
-        sidewalk.geometry = sidewalkGeometry(walks, data.heights, x, z, paved, level);
-        pits.geometry.dispose();
-        pits.geometry = pitGeometry(
-          atOnce(pitsAround(walks, data.trees, x, z)),
-          data.heights,
-        );
-      }
-      laid.set(x, z);
-    },
-    /** Lays and paints the ground around a place, a little at a time. */
+    /** Lays the ground around a place, a little at a time. */
     *move(x: number, z: number, approaches: Approach[]): Chore {
-      for (const _ of sidewalksAround(walks, data.heights, x, z, paved, level)) yield;
+      for (const _ of sidewalksAround(walks, data.heights, x, z, paved)) yield;
       for (const _ of forecourtsAround(yards, data.heights, x, z, reach, approaches, yarded)) yield;
       yield;
       const courtyards = forecourtGeometry(yards, data.heights, x, z, reach, approaches, yarded);
       yield;
-      const slabs = sidewalkGeometry(walks, data.heights, x, z, paved, level);
+      const slabs = sidewalkGeometry(walks, data.heights, x, z, paved);
       yield;
       const cut = yield* pitsAround(data.walk, data.trees, x, z);
       const openings = pitGeometry(cut, data.heights);
@@ -250,106 +205,24 @@ export function pavement(
         mesh.geometry = shape;
       }
       laid.set(x, z);
-      yield* this.painting(x, z);
-    },
-    update(x: number, z: number, approaches?: Approach[]) {
-      this.lay(x, z, approaches);
-      atOnce(this.painting(x, z));
-    },
-    /** Paints the ground around a place, and shows it once all of it is there. */
-    *painting(x: number, z: number): Chore {
-      const ctx = paint.begin(2048, 2048).getContext("2d")!;
-      ctx.setTransform(12.8, 0, 0, 12.8, 1024 - x * 12.8, 1024 - z * 12.8);
-      ctx.save();
-      ctx.lineJoin = "round";
-      ctx.fillStyle = noGrass;
-      for (const { path, x0, x1, z0, z1 } of bare)
-        if (x0 < x + 81 && x1 > x - 81 && z0 < z + 81 && z1 > z - 81)
-          ctx.fill(path, "evenodd");
-      yield;
-      yield* markLawns(ctx, yards, crossing, x, z, 95);
-      ctx.restore();
-      yield;
-      for (const layer of [roads, walk]) {
-        const curb = layer === walk;
-        ctx.fillStyle = curb ? "#cfcbc0" : "#696a6c";
-        ctx.lineJoin = "round";
-        for (const { path, x0, z0, x1, z1 } of layer) {
-          if (x0 > x + 81 || x1 < x - 81 || z0 > z + 81 || z1 < z - 81)
-            continue;
-          if (curb) {
-            ctx.globalCompositeOperation = "source-atop";
-            for (const [size, shade] of [
-              [1.7, "#666768"],
-              [0.92, "#626264"],
-              [0.43, "#555659"],
-              [0.18, "#3b3a39"],
-            ] as const) {
-              ctx.lineWidth = size;
-              ctx.strokeStyle = shade;
-              ctx.stroke(path);
-            }
-            // Asphalt runs on under the kerb, which hides where the two meet.
-            ctx.globalCompositeOperation = "destination-over";
-          } else {
-            ctx.lineWidth = 0.4;
-            ctx.strokeStyle = ctx.fillStyle;
-            ctx.stroke(path);
-          }
-          ctx.fill(path, "evenodd");
-          ctx.globalCompositeOperation = "source-over";
-          yield;
-        }
-      }
-      ctx.save();
-      if (this.bikes) {
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        for (const r of streets.routes) {
-          const points = r.displayPoints ?? r.points;
-          ctx.beginPath();
-          ctx.moveTo(...points[0]);
-          for (const point of points.slice(1)) ctx.lineTo(...point);
-          ctx.strokeStyle = bikeColors[r.kind];
-          ctx.lineWidth = 1.08;
-          ctx.globalAlpha = 0.72;
-          ctx.setLineDash(
-            r.kind === "shared" || r.kind === "velorue" ? [2, 2] : [],
-          );
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-      yield;
-      center.set(x, z);
-      paint.hang();
     },
     /** Adds kerbed islands, and closes gaps in the roadway. */
     extend(islands: Point[][][], gaps: Point[][][]) {
       walks.push(...islands);
-      const added = [...paths(islands), ...paths(gaps)];
-      walk.push(...added.slice(0, islands.length));
-      roads.push(...added.slice(islands.length));
-      const { x, y } = center;
+      const added = [inked(islands), inked(gaps)];
+      sheet.walks.push(...added[0]);
+      sheet.roads.push(...added[1]);
       // What lies out of sight waits until someone comes near.
-      if (x !== 10000 && !added.some((p) => p.x0 < x + 90 && p.x1 > x - 90 && p.z0 < y + 90 && p.z1 > y - 90)) return;
-      laid.x = Infinity;
-      if (x !== 10000) this.update(x, y);
-    },
-    /** Adds the streets outside the district, on the ground that is there. */
-    outside(streets: { walks: Point[][][]; roads: Point[][][] }, ground: Level) {
-      level = ground;
-      this.extend(streets.walks, streets.roads);
+      const { x, y } = laid;
+      if (!added.flat().some((p) => p.x0 < x + 90 && p.x1 > x - 90 && p.z0 < y + 90 && p.z1 > y - 90)) return;
+      relaid(this.move(x, y, crossing));
     },
     dispose() {
-      texture.dispose();
+      leave();
       yard.dispose();
-      lawn.dispose();
       cover.dispose();
       grass.drain();
       ground.turf.value.dispose();
-      ground.patchy.value.dispose();
-      for (const scan of Object.values(scans)) scan.value.dispose();
     },
   };
 }

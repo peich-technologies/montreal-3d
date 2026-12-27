@@ -2,13 +2,14 @@ import * as T from "three";
 import * as shapes from "./stationShapes.ts";
 import type { Breakables, Breaker } from "./driving/breaking.ts";
 import type { Broken, Frail } from "./driving/strength.ts";
-import { back, front, halfOf, layout, stationPosts, stations, within, type Station, type StationPart } from "./stationPlan.ts";
+import { back, front, halfOf, layout, stationPosts, within, type Station, type StationPart } from "./stationPlan.ts";
 import { sidewalkRise } from "./slabs.ts";
 import { weathered } from "./weathered.ts";
 import type { Reflections } from "./reflections";
 
 /** The BIXI stations of the season, with every dock, drawn around the viewer. */
 export function bikeShare(
+  stations: readonly Station[],
   ground: (x: number, z: number) => number,
   snow: { value: number },
   mirror: Pick<Reflections, "use">,
@@ -115,6 +116,7 @@ export function bikeShare(
             standing: part.kind === "bicycle" ? () => !gone.has(all[part.station].docks[part.dock!]) : undefined,
             fell: (one) => fell(breaker, part, one),
           }),
+          stations,
         ),
         samples: [{ material, shape: kinds.docks }],
       };

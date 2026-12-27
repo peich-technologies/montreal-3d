@@ -22,6 +22,7 @@ type Motion = {
   go(dt: number): boolean;
 };
 
+const points = (room: number, size: number) => new T.BufferAttribute(new Float32Array(room * size), size).setUsage(T.DynamicDrawUsage);
 /**
  * One drawing for all that lies about of one material. Its points are moved by hand, so what
  * lies still costs nothing and everything together is a single thing to draw.
@@ -38,11 +39,8 @@ class Heap extends T.Mesh<T.BufferGeometry, T.Material> {
     shadow: boolean,
   ) {
     const g = new T.BufferGeometry();
-    for (const [name, a] of Object.entries(pattern.attributes))
-      g.setAttribute(
-        name,
-        new T.BufferAttribute(new Float32Array(room * a.itemSize), a.itemSize).setUsage(T.DynamicDrawUsage),
-      );
+    // One point of each kind is enough to ready the material. The rest comes with the first part.
+    for (const [name, a] of Object.entries(pattern.attributes)) g.setAttribute(name, points(1, a.itemSize));
     super(g, material);
     this.room = room;
     // What it holds lies wherever the car went.
@@ -55,6 +53,9 @@ class Heap extends T.Mesh<T.BufferGeometry, T.Material> {
   /** Finds room for so many points, which the oldest give up when there is none. */
   take(many: number): Lot | undefined {
     if (many > this.room) return;
+    const { attributes } = this.geometry;
+    if (attributes.position.count < this.room)
+      for (const [name, a] of Object.entries(attributes)) this.geometry.setAttribute(name, points(this.room, a.itemSize));
     if (this.next + many > this.room) this.next = 0;
     const from = this.next,
       to = from + many;
@@ -303,6 +304,16 @@ export function rubble(
     clear() {
       moving = [];
       for (const heap of heaps.values()) for (const lot of [...heap.lots]) heap.drop(lot);
+    },
+    /** Clears away what is of other materials than these. */
+    keep(materials: ReadonlySet<T.Material>) {
+      for (const [material, heap] of heaps) {
+        if (materials.has(material)) continue;
+        heap.lots = [];
+        heap.removeFromParent();
+        heap.geometry.dispose();
+        heaps.delete(material);
+      }
     },
     dispose() {
       for (const heap of heaps.values()) heap.geometry.dispose();

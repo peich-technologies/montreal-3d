@@ -68,22 +68,18 @@ export function measured(mesh: T.Mesh, material: T.ShaderMaterial) {
   };
 }
 
-/** The street lamps of the district: their light on everything around, and the lamps themselves from afar. */
-export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number) => number, rise: number, fixed: readonly Spill[] = []) {
-  const field = lampField(lamps, ground, fixed);
-  let survey: Chore | undefined = field.survey(),
+/** The light of the street lamps on everything around, and the lamps themselves from afar. Lamps come and go with their part of the city. */
+export function cityLamps(ground: (x: number, z: number) => number, rise: number) {
+  const field = lampField([], ground);
+  const group = new T.Group();
+  group.name = "lamp glow";
+  type Part = { lamps: readonly Lamp[]; mesh: T.Mesh; out: ReadonlySet<Lamp>; spilled: readonly Spill[] };
+  const parts = new Set<Part>();
+  let survey: Chore | undefined,
+    due = false,
+    middle: [number, number] = [0, 0],
     tile: ReturnType<typeof field.fill> | undefined,
     map: T.Texture | undefined;
-  const shape = corners();
-  const heads = new Float32Array(lamps.length * 3);
-  lamps.forEach((lamp, i) => {
-    const { x, z, up } = headOf(lamp);
-    heads.set([x, ground(lamp[0], lamp[1]) + rise + up - 0.1, z], i * 3);
-  });
-  const head = new T.InstancedBufferAttribute(heads, 3),
-    heights = heads.filter((_, k) => k % 3 === 1);
-  shape.setAttribute("head", head);
-  shape.instanceCount = lamps.length;
   const material = glowMaterial(`
     attribute vec3 head;
     void main() {
@@ -93,37 +89,98 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
       float below = mix( .16, 1., smoothstep( .25, -.35, to.y / away ) );
       shine( head, 1.5, .16, vec3( 1., .82, .6 ) * 4. * nightNow.x * below * exp( -away / 5200. ) );
     }`);
-  const mesh = new T.Mesh(shape, material);
-  measured(mesh, material);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 110;
-  mesh.name = "lamp glow";
-  return Object.assign(mesh, {
-    spill: field.spill,
-    /** Puts out the lamps with these places in the list, such as those that were knocked over. */
-    darken(numbers: ReadonlySet<number>) {
-      if (!field.darken(numbers)) return;
-      // Their glow goes far below the ground.
-      heights.forEach((up, i) => (heads[i * 3 + 1] = numbers.has(i) ? -1e4 : up));
-      head.needsUpdate = true;
+  const darken = () => field.darken(new Set([...parts].flatMap(({ out }) => [...out])));
+  const spill = () => field.spill([...parts].flatMap(({ spilled }) => spilled));
+  /** The middle of all lamps, so that the wide map holds as many as it can. */
+  function centred(): [number, number] {
+    let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { lamps } of parts)
+      for (const [x, z] of lamps) {
+        west = Math.min(west, x);
+        east = Math.max(east, x);
+        north = Math.min(north, z);
+        south = Math.max(south, z);
+      }
+    return west > east ? middle : [Math.round((west + east) / 2), Math.round((north + south) / 2)];
+  }
+  /** Sends the rows of the wide map to the chip, whose near one stays as it is. */
+  function sendWide() {
+    middle.forEach((v, k) => (cityLights.lampMid.value[k] = v));
+    if (!map) return void (map = fillLampMap(field.picture));
+    for (let row = fieldSize; row < 2 * fieldSize; row++) map.addUpdateRange(row * fieldSize * 4, fieldSize * 4);
+    map.needsUpdate = true;
+  }
+  return Object.assign(group, {
+    /** Lights the lamps of a part of the city, and what else always burns there. */
+    join(lamps: readonly Lamp[], fixed: readonly Spill[] = []) {
+      const shape = corners();
+      const heads = new Float32Array(lamps.length * 3);
+      lamps.forEach((lamp, i) => {
+        const { x, z, up } = headOf(lamp);
+        heads.set([x, ground(lamp[0], lamp[1]) + rise + up - 0.1, z], i * 3);
+      });
+      const head = new T.InstancedBufferAttribute(heads, 3),
+        heights = heads.filter((_, k) => k % 3 === 1);
+      shape.setAttribute("head", head);
+      shape.instanceCount = lamps.length;
+      const mesh = new T.Mesh(shape, material);
+      measured(mesh, material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 110;
+      mesh.name = "lamp glow";
+      const part: Part = { lamps, mesh, out: new Set(), spilled: [] };
+      group.add(mesh);
+      parts.add(part);
+      field.join(lamps, fixed);
+      due = true;
+      return {
+        /** The light that shop windows throw on the sidewalk. */
+        spill(rows: readonly Spill[]) {
+          part.spilled = rows;
+          spill();
+        },
+        /** Puts out the lamps with these places in the list, such as those that were knocked over. */
+        darken(numbers: ReadonlySet<number>) {
+          part.out = new Set([...numbers].map((n) => lamps[n]));
+          if (!darken()) return;
+          // Their glow goes far below the ground.
+          heights.forEach((up, i) => (heads[i * 3 + 1] = numbers.has(i) ? -1e4 : up));
+          head.needsUpdate = true;
+        },
+        leave() {
+          parts.delete(part);
+          group.remove(mesh);
+          shape.dispose();
+          field.leave(lamps, fixed);
+          spill();
+          due = true;
+        },
+      };
     },
     /**
      * Rolls the light out around the viewer, for some milliseconds at the most. Says whether more
      * of it shows now.
      */
     follow(x: number, z: number, most: number) {
-      mesh.visible = cityLights.nightNow.value[0] > 0;
+      group.visible = cityLights.nightNow.value[0] > 0;
       const until = performance.now() + most;
       let more = false;
       const at = cityLights.lampAt.value;
       do {
-        if (survey) {
+        if (due && !survey) {
+          due = false;
+          middle = centred();
+          survey = field.survey(middle);
+        }
+        // Near light that is missing comes before the wide map of more of the city.
+        if (survey && (!map || (!tile && (field.missing(x, z)?.away ?? Infinity) === Infinity))) {
           if (!survey.next().done) continue;
           survey = undefined;
-          map = fillLampMap(field.picture);
+          sendWide();
           more = true;
           continue;
         }
+        if (!map) break;
         const wanted = tile ? undefined : field.missing(x, z);
         if (!tile && !wanted) break;
         tile ??= field.fill(...wanted!.tile);
@@ -132,8 +189,8 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
         tile = undefined;
         more = true;
         const [left, top] = value;
-        for (let v = 0; v < field.tile; v++) map!.addUpdateRange(((top + v) * fieldSize + left) * 4, field.tile * 4);
-        map!.needsUpdate = true;
+        for (let v = 0; v < field.tile; v++) map.addUpdateRange(((top + v) * fieldSize + left) * 4, field.tile * 4);
+        map.needsUpdate = true;
       } while (performance.now() < until);
       at[0] = x;
       at[1] = z;
@@ -141,7 +198,7 @@ export function cityLamps(lamps: readonly Lamp[], ground: (x: number, z: number)
       return more;
     },
     dispose() {
-      shape.dispose();
+      for (const { mesh } of parts) mesh.geometry.dispose();
       material.dispose();
     },
   });

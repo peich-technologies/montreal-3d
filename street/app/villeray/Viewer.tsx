@@ -15,8 +15,7 @@ import { cornersOf } from "./corners";
 import type { NamedStreet } from "./streetNames";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, linkTo } from "./landing";
-import { areaOf, areas, type Area } from "./place";
-import type { Arrival, Departure } from "./arrival";
+import { areaOf, areas, plotOf, shown, startOf, type Area } from "./place";
 import { unpacked } from "./unpacked";
 import { gazeNow } from "./driving/gaze";
 import Afoot from "./onfoot/Afoot";
@@ -498,8 +497,7 @@ type Abroad = { area: Area; streets: NamedStreet[] };
 export default function Viewer() {
   const canvas = useRef<HTMLCanvasElement>(null),
     lettering = useRef<HTMLCanvasElement>(null);
-  const compass = useRef<SVGSVGElement>(null),
-    veil = useRef<HTMLCanvasElement>(null);
+  const compass = useRef<SVGSVGElement>(null);
   const [tour, setTour] = useState<{
     trial?: Trial;
     places: Place[];
@@ -546,15 +544,12 @@ export default function Viewer() {
     [markings, mark] = useState(true);
   const [retail, shops] = useState(true);
   const [green, trees] = useState(true);
-  // Each loss of the graphics chip and each way into another area starts the view over, on a canvas
-  // of its own.
+  // Each loss of the graphics chip starts the view over, on a canvas of its own.
   const [attempt, startOver] = useState(0);
   const losses = useRef(0);
-  // The address says which area one is in.
+  // The area someone is in, and those that stand on the page.
   const [area, settleIn] = useState(areas[0]);
-  // Who is on the way into another area, and whether the last picture of the one before still shows.
-  const arriving = useRef<Arrival>(undefined);
-  const [passing, pass] = useState<{ name: string; under: boolean }>();
+  const [there, stand] = useState<readonly Area[]>([]);
   const [abroad, lookAbroad] = useState<Abroad[]>([]);
   const [covered, cover] = useState(true);
   // Where the car stood when the graphics chip was lost.
@@ -566,76 +561,31 @@ export default function Viewer() {
       { signal } = controller;
     const params = new URLSearchParams(location.search);
     const root = document.documentElement;
+    const kept = attempt || root.dataset.opening === "kept" ? recall(sessionStorage) : undefined;
+    // A view that was kept may be one of another area.
+    const resumed = kept && areaOf(new URL(kept.address, location.href).search) === areaOf(location.search) ? kept : undefined;
     const here = areaOf(location.search);
     settleIn(here);
     delete root.dataset.elsewhere;
     // Next writes the title of the page itself, now or a little later.
-    const entitle = () => {
-      if (here !== areas[0] || attempt) document.title = `Montréal 3D · ${here.name}`;
+    const entitle = (place = here) => {
+      if (place !== areas[0] || attempt || place !== here) document.title = `Montréal 3D · ${place.name}`;
     };
     entitle();
-    const arrival = arriving.current;
-    arriving.current = undefined;
-    const kept =
-      !arrival && (attempt || root.dataset.opening === "kept")
-        ? recall(sessionStorage)
-        : undefined;
-    // A view that was kept may be one of another area.
-    const resumed = kept && areaOf(new URL(kept.address, location.href).search) === here ? kept : undefined;
-    const waiting =
-      seat.current ?? (!arrival && !resumed && frontDoor(location) ? here.start : undefined);
+    const waiting = seat.current ?? (!resumed && frontDoor(location) ? startOf(here) : undefined);
     seat.current = undefined;
-    drive(Boolean(waiting || (arrival && !arrival.foot && !arrival.stance)));
-    setSeason(arrival?.season ?? resumed?.season ?? seasonFrom(params.get("season")));
+    drive(Boolean(waiting));
+    setSeason(resumed?.season ?? seasonFrom(params.get("season")));
     // The cover waits for the whole view, or for whoever wants to move before that.
     const uncover = () => cover(false);
+    canvas.current!.addEventListener("whole", () => entitle(), { once: true, signal });
     canvas.current!.addEventListener(
-      "whole",
-      () => {
-        entitle();
-        pass((last) => last && { ...last, under: false });
-      },
-      { once: true, signal },
-    );
-    /** Goes on in another area, whose address is set already. */
-    const moveOn = () => {
-      set(undefined);
-      pick(null);
-      show("");
-      setTour(undefined);
-      reviewing(false);
-      lookAbroad([]);
-      startOver(attempt + 1);
-    };
-    canvas.current!.addEventListener(
-      "depart",
+      "place",
       (e) => {
-        const { area: next, arrival } = (e as CustomEvent<Departure>).detail;
-        const from = canvas.current!,
-          to = veil.current!;
-        // The picture is only there until the browser shows it.
-        const share = Math.min(1, 1100 / Math.max(from.width, from.height));
-        to.width = Math.round(from.width * share);
-        to.height = Math.round(from.height * share);
-        to.getContext("2d")!.drawImage(from, 0, 0, to.width, to.height);
-        arriving.current = arrival;
-        history.replaceState(history.state, "", linkTo(next, location.href));
-        pass({ name: next.name, under: true });
-        tell(undefined);
-        moveOn();
-      },
-      { signal },
-    );
-    // Back and forward may lead into another area.
-    window.addEventListener(
-      "popstate",
-      () => {
-        const next = areaOf(location.search);
-        if (next === here) return;
-        root.dataset.opening = "linked";
-        cover(true);
-        pass({ name: next.name, under: true });
-        moveOn();
+        const { detail } = e as CustomEvent<Area>;
+        settleIn(detail);
+        entitle(detail);
+        history.replaceState(history.state, "", linkTo(detail, location.href));
       },
       { signal },
     );
@@ -704,7 +654,6 @@ export default function Viewer() {
           lost,
           waiting ? undefined : resumed,
           waiting,
-          arrival,
         );
         if (!controller.signal.aborted) {
           const places = trialStops(api.rows, trial?.examples ?? api.drawings);
@@ -727,6 +676,8 @@ export default function Viewer() {
             if (!green) api.canopy(false);
           } else ride(api.bikeView);
           set(api);
+          stand(api.areas);
+          canvas.current!.addEventListener("parts", () => stand(api.areas), { signal });
           walk((visiting && !!places.length) || api.startedWalking);
           for (const act of ["pointerdown", "wheel", "keydown"])
             window.addEventListener(act, uncover, { once: true, passive: true, signal });
@@ -816,7 +767,7 @@ export default function Viewer() {
   const [, number = "", wanted = ""] = query.trim().match(/^(\d+\S*\s+)?(.*)$/) ?? [];
   const elsewhere =
     wanted.length > 2
-      ? abroad.flatMap(({ area, streets }) =>
+      ? abroad.filter(({ area }) => !there.includes(area)).flatMap(({ area, streets }) =>
           [
             ...cornersOf(streets, query).map(({ name }) => ({ area, name })),
             ...search(streets, wanted).map(({ name }) => ({ area, name: number + name })),
@@ -825,8 +776,8 @@ export default function Viewer() {
       : [];
   useEffect(() => {
     if (panel !== "search" || abroad.length) return;
-    const others = areas.filter((a) => a !== area).map(async (other): Promise<Abroad[]> => {
-      const file = await fetch(other.base + "/district/streets.bin");
+    const others = shown.filter((a) => !there.includes(a)).map(async (other): Promise<Abroad[]> => {
+      const file = await fetch(plotOf(other).base + "/district/streets.bin");
       if (!file.ok) return [];
       const { names }: { names: Abroad["streets"] } = await unpacked(file);
       return [{ area: other, streets: names }];
@@ -834,13 +785,14 @@ export default function Viewer() {
     Promise.allSettled(others).then((found) =>
       lookAbroad(found.flatMap((f) => (f.status === "fulfilled" ? f.value : []))),
     );
-  }, [panel, area]);
+  }, [panel, there]);
   /** Goes to an address in another area. */
   const travel = (to: Area, name: string) => {
     const url = new URL(linkTo(to, location.href));
     url.searchParams.set("q", name);
     history.pushState(null, "", url);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+    void scene?.travel(to, name);
+    show("");
     write("");
   };
   const controls = (
@@ -902,19 +854,6 @@ export default function Viewer() {
         </picture>
         <span />
       </figure>
-      <aside
-        className={s.veil}
-        data-on={passing?.under ?? false}
-        aria-live="polite"
-        onTransitionEnd={(e) => {
-          if (e.target !== e.currentTarget || passing?.under) return;
-          veil.current!.width = veil.current!.height = 0;
-          pass(undefined);
-        }}
-      >
-        <canvas ref={veil} aria-hidden />
-        <p>{passing?.name}</p>
-      </aside>
       <div className={s.brand}>
         <svg width="39" height="36" viewBox="0 0 39 36" aria-hidden>
           <path
@@ -1657,12 +1596,12 @@ export default function Viewer() {
           <output
             className={s.speed}
             aria-label="Speed"
-            aria-busy={!scene && !passing}
+            aria-busy={!scene}
             ref={dash}
           >
             <i aria-hidden />
             <b>0</b>
-            <small>{scene || passing ? "km/h" : "Loading…"}</small>
+            <small>{scene ? "km/h" : "Loading…"}</small>
             <em aria-label="Gear">1</em>
           </output>
           {helmed.sign > 0 && <Damage sign={helmed.sign} />}
@@ -1712,7 +1651,7 @@ export default function Viewer() {
       {tuned && (
         <Suspense>
           <Radio
-            driving={driving && Boolean(scene || passing) && !helmed.paused}
+            driving={driving && Boolean(scene) && !helmed.paused}
             held={helmed.device !== "keys"}
             sign={(name) => <Button on={helmed.device} sign={name} />}
           />
@@ -1769,7 +1708,7 @@ export default function Viewer() {
           <BikeKey />
         </div>
       )}
-      {!scene && (error || (!driving && !passing)) && (
+      {!scene && (error || !driving) && (
         <div className={s.loading} data-failed={error} role="status">
           {error ? (
             <>

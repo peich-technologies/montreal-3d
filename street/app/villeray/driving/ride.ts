@@ -16,7 +16,7 @@ import { follower, type Bulk } from "./follower.ts";
 import { pileup, type Pile } from "./pile.ts";
 import { suspension, type Four } from "./suspension.ts";
 import { fall, lifted } from "./tilt.ts";
-import type { DrivenTown, Ground } from "./town.ts";
+import type { Roads, Ground } from "./town.ts";
 
 /** The cars of the district, by their number. A row holds x, y, z, heading, model, look and two slopes. */
 export type Fleet = {
@@ -138,7 +138,7 @@ export function carToTake(
 export function ride(
   fleet: Fleet,
   car: number,
-  town: DrivenTown,
+  town: Roads,
   /** 1 on a dry road. */
   hold: () => number,
   /** The speed of a car that someone else drives. */

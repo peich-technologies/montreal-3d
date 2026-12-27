@@ -119,7 +119,8 @@ export async function worksites(
   const white = new T.Color("#fff");
   const meshes = new Map<Shown, T.InstancedMesh>();
   let parts: Part[] = [],
-    here: Worksite[] = [];
+    here: Worksite[] = [],
+    closed: number[] = [];
   const felled = new Set<Spot>();
   let knocks: Breaker | undefined;
   /** Where each fence of the works stands, which a car knocks over. */
@@ -255,9 +256,10 @@ export async function worksites(
   }
   let light: Partial<Record<WorkThing, Spot[]>> = {};
   return Object.assign(group, {
-    /** Sets up these works in place of those that were there. */
-    show(sites: Worksite[]) {
+    /** Sets up these works in place of those that were there, and closes streets that works on another map take. */
+    show(sites: Worksite[], elsewhere: number[] = []) {
       here = sites;
+      closed = elsewhere;
       felled.clear();
       fences.clear();
       light = {};
@@ -304,7 +306,7 @@ export async function worksites(
       return { samples: [{ material, shape: meshes.get("fence")!.geometry }] };
     },
     /** What the works do to those who pass, for as long as they are there. */
-    passing: () => passing(here),
+    passing: () => passing(here, closed),
     /** Whether a car that is parked there has to make way. */
     clears: (x: number, z: number) => nearTo(here, x, z, 6).some((w) => clears(w.site, x, z)),
     /** Takes a light thing out of its place, to be sent flying. */

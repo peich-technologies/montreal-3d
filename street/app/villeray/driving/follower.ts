@@ -1,9 +1,10 @@
-import type { Hung } from "../arrival.ts";
 import { speeds, type Driven } from "./car.ts";
 import { ease, spring, turnBetween } from "./springs.ts";
-import type { DrivenTown } from "./town.ts";
+import type { Roads } from "./town.ts";
 
 type Vec = [x: number, y: number, z: number];
+/** Which way a camera looks that hangs behind someone. */
+export type Hung<V> = { view: V; way: number; tilt: number; glance: number };
 /** From behind, from closer, or from above the bonnet. */
 export const views = ["far", "near", "bonnet"] as const;
 export type View = (typeof views)[number];
@@ -47,7 +48,7 @@ const sway = (t: number) =>
   0.6 * Math.sin(t) + 0.4 * Math.sin(t * 1.73 + 1.3);
 
 /** The camera of someone who drives. */
-export function follower(me: Driven, tall: number, town: DrivenTown) {
+export function follower(me: Driven, tall: number, town: Roads) {
   let view: View = "far",
     // Which way it looks from above, whatever the car does, and how fast it turns by itself.
     way = me.heading,

@@ -1,47 +1,29 @@
 import type { Point } from "./geo.ts";
-import { areas as all, shiftOf, type Area } from "./place.ts";
+import { plots as all, type Plot } from "./place.ts";
 import { zoneOf, type Zone, type ZoneOutline } from "./zone.ts";
 
-/** Another area built in detail whose map overlaps this one. */
-export type Neighbour = {
-  area: Area;
-  /** Its zone, in the metres of the map one is in. */
-  zone: ZoneOutline;
-  /** What to add to a place on this map to find it on the other. */
-  shift: Point;
-};
-/** Metres that someone has to be deeper in the other zone than in their own, so that nobody goes to and fro. */
-const over = 12;
+/** Where an area lies that is built in detail, in the metres of the page. */
+export type ZoneThere = { plot: Plot; zone: ZoneOutline };
 /** Two zones with less than this between them touch. */
 const touching = 30;
 
-export async function neighboursOf(
-  area: Area,
-  read: (path: string) => Promise<unknown>,
-  areas: readonly Area[] = all,
-): Promise<Neighbour[]> {
-  const beside = areas.filter((a) => a !== area && [0, 1].every((k) => Math.abs(shiftOf(area, a)[k]) < (a.size[k] + area.size[k]) / 2));
+/** The zones of all areas that have one drawn. */
+export async function zonesOf(read: (path: string) => Promise<unknown>, plots: readonly Plot[] = all): Promise<ZoneThere[]> {
   const found = await Promise.all(
-    beside.map(async (other) => {
-      const drawn = (await read(`${other.base}/place/zone.json`).catch(() => undefined)) as Zone | undefined;
-      if (!drawn) return [];
-      const shift = shiftOf(area, other);
-      const outline = drawn.outline.map(([x, z]): Point => [x - shift[0], z - shift[1]]);
-      return [{ area: other, shift, zone: zoneOf({ ...drawn, outline }) }];
+    plots.map(async (plot) => {
+      const drawn = (await read(`${plot.base}/place/zone.json`).catch(() => undefined)) as Zone | undefined;
+      return drawn ? [{ plot, zone: zoneOf(drawn) }] : [];
     }),
   );
   return found.flat();
 }
-/** The area that someone has come into from their own zone, if any. */
-export const entered = (own: Pick<ZoneOutline, "away">, beside: readonly Neighbour[], x: number, z: number) => {
-  const away = own.away(x, z);
-  return away > 0 ? beside.find(({ zone }) => away - zone.away(x, z) > over) : undefined;
-};
-/** Whether the map goes on in detail there, on the other side of the outline. */
-export const goesOn = (beside: readonly Neighbour[], x: number, z: number) => beside.some(({ zone }) => zone.away(x, z) < touching);
-/** The nearest of the others, and how many metres it is to its zone. */
-export function nearest(beside: readonly Neighbour[], x: number, z: number) {
-  return beside
-    .map((neighbour) => ({ neighbour, away: neighbour.zone.away(x, z) }))
-    .sort((a, b) => a.away - b.away)[0] as { neighbour: Neighbour; away: number } | undefined;
-}
+/** Whether the city goes on in detail there, on the other side of an outline. */
+export const goesOn = (others: readonly Pick<ZoneThere, "zone">[], x: number, z: number) => others.some(({ zone }) => zone.away(x, z) < touching);
+
+/** All zones as one. The street between two that touch belongs to it. */
+export const wholeZone = (zones: () => readonly Pick<ZoneThere, "zone">[]) => ({
+  away(x: number, z: number) {
+    const [least = Infinity, next = Infinity] = zones().map(({ zone }) => zone.away(x, z)).sort((a, b) => a - b);
+    return least > 0 && next < touching ? -1 : least;
+  },
+});

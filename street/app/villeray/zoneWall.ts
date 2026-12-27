@@ -1,4 +1,5 @@
 import * as T from "three";
+import { atOnce, type Chore } from "./chores.ts";
 import { standsOut } from "./folds.ts";
 import { sidewalkRise } from "./slabs.ts";
 import type { ZoneOutline } from "./zone.ts";
@@ -14,13 +15,13 @@ const tall = 15,
   lull = 24_000;
 
 /** One piece for each short stretch of the outline, with the height of the ground along it. */
-export function wallShape(
+export function* raisedWall(
   { outline }: Pick<ZoneOutline, "outline">,
   ground: (x: number, z: number) => number,
   stretch = 6,
   /** Whether there is light at a place. */
   lit: (x: number, z: number) => boolean = () => true,
-) {
+): Chore<T.InstancedBufferGeometry> {
   const n = outline.length;
   const way = outline.map(([x, z], i) => {
     const [u, v] = outline[(i + 1) % n];
@@ -41,7 +42,7 @@ export function wallShape(
     lowA: number[] = [],
     lowB: number[] = [];
   let along = 0;
-  outline.forEach(([x, z], i) => {
+  for (const [i, [x, z]] of outline.entries()) {
     const { long, ...to } = way[i];
     const parts = Math.ceil(long / stretch);
     const spot = (k: number) => {
@@ -60,24 +61,31 @@ export function wallShape(
         for (const side of [-spill, 0, spill])
           low.push(ground(p.x + p.out[0] * side, p.z + p.out[1] * side));
       run.push(along, (along += long / parts));
+      yield;
     }
-  });
+  }
   // Where the ground folds inside a piece, both its ends rise, along with the piece beside it.
   const pieces = run.length / 2;
-  const rises = Array.from({ length: pieces }, (_, i) => {
+  const rises: number[] = [];
+  for (let i = 0; i < pieces; i++) {
     const corner = (end: number, k: number) => {
       const side = (k - 1) * spill,
         [x, z, u, v] = [ends, outs].flatMap((list) => list.slice(4 * i + 2 * end, 4 * i + 2 * end + 2));
       return [x + u * side, (end ? lowB : lowA)[3 * i + k], z + v * side] as [number, number, number];
     };
-    return Math.max(...[0, 1].map((k) => standsOut([corner(0, k), corner(0, k + 1), corner(1, k), corner(1, k + 1)], ground)));
-  });
+    rises.push(Math.max(...[0, 1].map((k) => standsOut([corner(0, k), corner(0, k + 1), corner(1, k), corner(1, k + 1)], ground))));
+    yield;
+  }
   for (let i = 0; i < pieces; i++)
     for (let k = 0; k < 3; k++) {
       lowA[3 * i + k] += Math.max(rises[i], rises[(i + pieces - 1) % pieces]);
       lowB[3 * i + k] += Math.max(rises[i], rises[(i + 1) % pieces]);
     }
-  const shines = Array.from({ length: pieces }, (_, i) => lit((ends[4 * i] + ends[4 * i + 2]) / 2, (ends[4 * i + 1] + ends[4 * i + 3]) / 2));
+  const shines: boolean[] = [];
+  for (let i = 0; i < pieces; i++) {
+    shines.push(lit((ends[4 * i] + ends[4 * i + 2]) / 2, (ends[4 * i + 1] + ends[4 * i + 3]) / 2));
+    yield;
+  }
   const shape = new T.InstancedBufferGeometry();
   // How far along the stretch, to which side, and how high. What lies on the ground is below zero.
   shape.setAttribute(
@@ -102,12 +110,13 @@ export function wallShape(
   shape.instanceCount = shines.filter(Boolean).length;
   return shape;
 }
+export const wallShape = (...how: Parameters<typeof raisedWall>) => atOnce(raisedWall(...how));
 
 /**
  * A wall of blue light along the outline of a zone, in one drawing. It is bright at its foot and
  * close by, and gone from further inside. On the map it is a line with a low rim.
  */
-export function zoneWall(
+export function* zoneWall(
   zone: ZoneOutline,
   ground: (x: number, z: number) => number,
   phone: boolean,
@@ -216,7 +225,7 @@ export function zoneWall(
       }`,
   });
   material.forceSinglePass = true;
-  const mesh = new T.Mesh(wallShape(zone, ground, undefined, lit), material);
+  const mesh = new T.Mesh(yield* raisedWall(zone, ground, undefined, lit), material);
   mesh.name = "zone wall";
   mesh.frustumCulled = false;
   // After the paint on the road, before the glass and the smoke in front of it.
@@ -260,4 +269,4 @@ export function zoneWall(
     },
   });
 }
-export type ZoneWall = ReturnType<typeof zoneWall>;
+export type ZoneWall = ReturnType<typeof zoneWall> extends Generator<unknown, infer Wall> ? Wall : never;

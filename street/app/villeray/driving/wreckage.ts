@@ -31,9 +31,23 @@ export function wreckage(
   const group = new T.Group();
   const heap = rubble(phone, ground, Math.random, under),
     water = fountain(phone);
+  // What broke is known by the area that it stood in, so that it goes with it.
+  const breakers = new Map<string, Breaker>();
   group.add(heap, water);
   return Object.assign(group, {
-    breaker: breaker(heap) as Breaker,
+    /** Breaks what stands in one area. */
+    breaker(area: string): Breaker {
+      if (!breakers.has(area)) breakers.set(area, breaker(heap));
+      return breakers.get(area)!;
+    },
+    /** Where tall things lie, for whoever has to go around them. */
+    lying: () => [...breakers.values()].flatMap((one) => one.lying()),
+    /** Forgets an area that goes, and all that is of other materials than those `still` in use. */
+    leave(area: string, still: ReadonlySet<T.Material>) {
+      breakers.get(area)?.leave();
+      breakers.delete(area);
+      heap.keep(still);
+    },
     /** Readies what may break, so that nothing has to be made at the first blow. */
     expect(parts: Iterable<Part>) {
       for (const part of parts) heap.expect(part);
@@ -84,7 +98,7 @@ export function wreckage(
     },
     /** Everything stands again as it did. */
     mend() {
-      this.breaker.mend();
+      for (const one of breakers.values()) one.mend();
       water.clear();
     },
   });

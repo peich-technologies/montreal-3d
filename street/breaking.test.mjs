@@ -139,3 +139,23 @@ test("something tall falls over its foot, what is only dented leans further with
   assert.deepEqual(shown, [false, true]);
   assert.equal(moves.at(-1), undefined);
 });
+
+test("an area that goes takes along what broke there and what only it is drawn with", async () => {
+  const { wreckage } = await import("./app/villeray/driving/wreckage.ts");
+  const wreck = wreckage(true, () => 0, { shower() {} });
+  const [own, both] = [new T.MeshLambertMaterial(), new T.MeshLambertMaterial()];
+  const heaps = () => wreck.children[0].children;
+  wreck.expect([own, both].map((material) => ({ ...part(0, 1), material })));
+  assert.deepEqual(heaps().map(({ geometry }) => geometry.attributes.position.count), [1, 1], "nothing broke, so there is no room for it yet");
+  const shown = [];
+  const thing = (material) => ({ key: material, heading: 0, parts: () => [{ ...part(0, 1), material }], show: (on) => shown.push([material, on]) });
+  const hit = { frail: { stuff: "picket" }, from: [0, 0], to: [0, 0], at: [0, 0], hard: 8, by };
+  wreck.breaker("here").fell(thing(both), hit);
+  wreck.breaker("there").fell(thing(own), hit);
+  shown.length = 0;
+  wreck.leave("there", new Set([both]));
+  assert.deepEqual(heaps().map(({ material }) => material), [both]);
+  assert.ok(drawn(heaps()[0]).length, "what broke here still lies there");
+  wreck.mend();
+  assert.deepEqual(shown, [[both, true]]);
+});

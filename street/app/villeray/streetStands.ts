@@ -1,10 +1,10 @@
-import { stationPoints } from "./stationPlan.ts";
+import { stationPoints, type Station } from "./stationPlan.ts";
 import type { Outfit } from "./streetOutfit";
 
 /** Every rack, and points along every station of rented bicycles. */
-export const bikeStands = ({ racks }: Pick<Outfit, "racks">) => [
+export const bikeStands = ({ racks }: Pick<Outfit, "racks">, stations?: readonly Station[]) => [
   ...racks.map(([x, z]) => [x, z]),
-  ...stationPoints(),
+  ...stationPoints(stations),
 ];
 
 /** A round foot on the ground. */

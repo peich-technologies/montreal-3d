@@ -46,7 +46,12 @@ const put = (list: List, car: number) => void (list.cars[list.count++] = car);
  * viewer, and the `rest`. `rows` holds eight numbers for each car, of which the first four are its
  * place and heading. One in sight keeps its level until it is told to `cross`.
  */
-export function carLists(rows: Float32Array, limits: number[]) {
+export function carLists(
+  rows: Float32Array,
+  limits: number[],
+  /** The cars that are there from the start. The others are filed when they are parked. */
+  first: Iterable<number> = Array(rows.length / 8).keys(),
+) {
   const many = rows.length / 8;
   const list = (): List => ({ cars: new Int32Array(many), count: 0 });
   const levels = limits.map(() => ({ going: list(), seen: list(), beside: list(), rest: list() }));
@@ -59,22 +64,27 @@ export function carLists(rows: Float32Array, limits: number[]) {
   // Cars that left their place are looked at one by one from then on.
   const strayed = new Uint8Array(many),
     strays: number[] = [];
-  const squares = new Map<string, number[]>();
-  for (let n = 0; n < many; n++) {
-    const key = Math.floor(rows[n * 8] / side) + "," + Math.floor(rows[n * 8 + 2] / side);
-    const cars = squares.get(key);
-    if (cars) cars.push(n);
-    else squares.set(key, [n]);
+  type Ball = { cars: number[]; x: number; y: number; z: number; around: number };
+  let balls: Ball[] = [];
+  /** Files cars by the square in which they stand, with the middle of each square and how far they reach from there. */
+  function park(cars: Iterable<number>) {
+    const squares = new Map<string, number[]>();
+    for (const n of cars) {
+      const key = Math.floor(rows[n * 8] / side) + "," + Math.floor(rows[n * 8 + 2] / side);
+      const own = squares.get(key);
+      if (own) own.push(n);
+      else squares.set(key, [n]);
+    }
+    for (const cars of squares.values()) {
+      const [x, y, z] = [0, 1, 2].map((k) => {
+        const at = cars.map((n) => rows[n * 8 + k]);
+        return (Math.min(...at) + Math.max(...at)) / 2;
+      });
+      const around = Math.max(...cars.map((n) => Math.hypot(rows[n * 8] - x, rows[n * 8 + 1] - y, rows[n * 8 + 2] - z)));
+      balls.push({ cars, x, y, z, around });
+    }
   }
-  // The middle of each square and the furthest that a car in it lies from there.
-  const balls = [...squares.values()].map((cars) => {
-    const middle = [0, 1, 2].map((k) => {
-      const at = cars.map((n) => rows[n * 8 + k]);
-      return (Math.min(...at) + Math.max(...at)) / 2;
-    });
-    const around = Math.max(...cars.map((n) => Math.hypot(...middle.map((m, k) => rows[n * 8 + k] - m))));
-    return { cars, x: middle[0], y: middle[1], z: middle[2], around };
-  });
+  park(first);
   return {
     levels,
     /** Those in sight that are due for another level, in the order they were found. */
@@ -83,6 +93,20 @@ export function carLists(rows: Float32Array, limits: number[]) {
     cross(car: number): [from: number, to: number] {
       const from = shown[car];
       return [from, (shown[car] = due[car])];
+    },
+    park,
+    /** Forgets cars that are gone, whose numbers others may get. */
+    remove(cars: ReadonlySet<number>) {
+      balls = balls.flatMap((ball) => {
+        const kept = ball.cars.filter((n) => !cars.has(n));
+        return kept.length ? [kept.length < ball.cars.length ? { ...ball, cars: kept } : ball] : [];
+      });
+      for (const n of cars) {
+        strayed[n] = 0;
+        shown[n] = -1;
+      }
+      const left = strays.filter((n) => !cars.has(n));
+      strays.splice(0, strays.length, ...left);
     },
     /** A car leaves the place where it was parked. */
     stray(car: number) {

@@ -1,7 +1,8 @@
 import { tourFrames } from "./trial";
 import { addressOf, forget, keep, live, type Resumed, type Stance } from "./keepsake";
 import { seasonFrom, type Season } from "./seasons";
-import { treeInfo, pickTree, type Forest } from "./forest";
+import { foliage } from "./foliage";
+import { pickTree } from "./forest";
 import { daylight } from "./light";
 import { skyDome } from "./sky";
 import { daytime } from "./daytime";
@@ -9,57 +10,40 @@ import { clockFace, hourFrom } from "./hours";
 import type { Told } from "./TimeOfDay";
 import { Sight } from "./sight";
 import { castHidden, fixtures, screenOff } from "./screened";
-import { breath } from "./breath";
-import { chores, type Chore } from "./chores";
-import { cornersOf } from "./corners";
+import { breath, inTurns, spare } from "./breath";
+import { atOnce, chores } from "./chores";
 import { crossings } from "./crossings";
 import { trimmed } from "./lean";
-import { lighten } from "./uploads";
+import { lighten, sender } from "./uploads";
 import { cadence, speck } from "./cadence";
 import { countsDown, facing as counting, leaning, turns } from "./depths";
 import { film } from "./film";
 import { fineness, hideUnseen, knowingIn } from "./pieces";
-import { around as cityAround, type CityBeyond } from "./around";
-import { border, zone } from "./zone";
+import { openCity, type OpenCity } from "./openCity";
+import { border } from "./zone";
 import { zoneWall, type ZoneWall } from "./zoneWall";
-import { models } from "./landmarks/index";
-import { areaOf, factsOf, type Area } from "./place";
-import { bring, bringAhead, fileOf, filesIn, kitOf, letGo } from "./files";
-import { heldMeanwhile, motionOf, type Arrival, type Departure } from "./arrival";
-import { entered, goesOn, nearest as nearestOf, neighboursOf, type Neighbour } from "./neighbours";
+import { areaOf, areas, plotOf, plots, startOf, type Area, type Plot } from "./place";
+import { goesOn, wholeZone, zonesOf, type ZoneThere } from "./neighbours";
+import { filesOf, quarter, type Quarter, type Stage, type View } from "./quarter";
+import { soil as soilOf } from "./soil";
+import { wholeGround } from "./wholeGround";
+import { letGoOf, materialsOf } from "./discard";
 import { gestures, glide } from "./navigation";
 import { watchOver } from "./survival";
-import {
-  shopRange,
-  signTarget,
-  visibleStores,
-  frontKey,
-} from "./shops";
-import { shopStreet } from "./storefront";
-import { network, signs, signSheet, pickPole } from "./streetFurniture";
-import type { Park } from "./park";
-import type { Outskirts } from "./outskirts";
+import { shopRange, signTarget } from "./shops";
+import { signSheet, pickPole } from "./streetFurniture";
 import { streetLife } from "./streetLife";
+import type { StreetSide } from "./streetSide";
 import { tell } from "./works/tell";
-import { backLanes } from "./lanes";
 import type { Breakables, Breaker } from "./driving/breaking";
 import { wreckage } from "./driving/wreckage";
 import { body } from "./driving/car";
 import { scars, type Scars } from "./driving/scars";
 import type { Broken } from "./driving/strength";
-import {
-  pickRoute,
-  routeCenter,
-  nearestPole,
-  type Streets,
-  type Pole,
-} from "./curb";
-import { pavementHeight, sidewalkRise, type Approach, type Yard } from "./slabs";
-import { middleOf, onForecourt } from "./fuelPlan";
-import { trunkOf, trunks } from "./driving/posts";
+import { pickRoute, routeCenter, type Pole } from "./curb";
 import { fallout } from "./driving/fallout";
-import { lumber, type Lumber } from "./driving/lumber";
-import { knockedOver, lightThings } from "./driving/loose";
+import { wholeWoods } from "./driving/lumber";
+import { knockedOver } from "./driving/loose";
 import { pileup, type Pile } from "./driving/pile";
 import { carToTake, ride, roofAt, type Ride } from "./driving/ride";
 import { notches, radio, roughen, turnRadio } from "./driving/radio/knob";
@@ -67,7 +51,6 @@ import { carSound, noSound, type CarSound } from "./driving/sound";
 import { views, type Bulk, type Shot } from "./driving/follower";
 import { turnBetween } from "./driving/springs";
 import type { Knock } from "./bustle/mishaps";
-import { benches, stoops } from "./bustle/seats";
 import { floors } from "./onfoot/floors";
 import { flow, sights } from "./onfoot/over";
 import { player, type Player } from "./onfoot/player";
@@ -88,50 +71,16 @@ import {
 import { whirl } from "./driving/whirl";
 import { aftermath, type Aftermath } from "./driving/aftermath";
 import { sparks, type Sparks } from "./driving/sparks";
-import { drivenTown, type DrivenTown } from "./driving/town";
-import { pavement } from "./pavement";
+import { bySquare, drivenTown, wholeTown, yard, type WholeTown } from "./driving/town";
+import { obstacles } from "./driving/obstacles";
 import * as T from "three";
-import { hangPictures, Pictures, sharpen } from "./pictures.ts";
+import { hangPictures, Pictures } from "./pictures.ts";
+import { raise } from "./gardens";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { perhaps, unpacked } from "./unpacked";
-import {
-  atStreet,
-  entranceView,
-  distance,
-  facades,
-  height,
-  inside,
-  places,
-  search,
-  type Place,
-  type Point,
-  type Roof,
-  frontHeight,
-} from "./geo";
-import {
-  cutDriveways,
-  bindDrawings,
-  frontageFrame,
-  frontages,
-  type Sign,
-} from "./facades";
-import { show } from "./homes";
-import { mason } from "./mason";
-import { touched } from "./touch";
-import { settleTown } from "./town";
-import { labelAnchors, placeLabels, type Label } from "./streetNames";
-import { buildings, frontsUpTo } from "./blocks";
-import { terrain, detailing, observedFronts } from "./model";
-import { gardens, raise } from "./gardens";
+import { atStreet, entranceView, frontHeight, height, inside, search, type Place, type Point } from "./geo";
+import { placeLabels, type Label } from "./streetNames";
 import { wallSurfaces } from "./surfaces";
-import { lettering as signLettering } from "./lettering";
-import {
-  mainFace,
-  observations,
-  streetEye,
-  framing,
-  type Observation,
-} from "./observations";
+import { mainFace, framing, type Observation } from "./observations";
 /** What the hands are on, and what the driver sees of it. */
 export type Helmed = {
   device: Make | "keys";
@@ -148,11 +97,9 @@ export type Helmed = {
   afoot: boolean;
   offered: boolean;
 };
-/** Names of an area that its map does not have, and those to suggest. */
-export type Spots = { explore: Place[]; also: Place[]; about: string[] };
 /** The dials of the car: speed in metres per second, the gear and the share of the red line. */
 export type Dials = { pace: number; gear: number; revs: number };
-/** Shows an area of the city, until the signal. */
+/** Shows the city from an area on, until the signal. Other areas come up and go as the viewer moves. */
 export async function start(
   area: Area,
   canvas: HTMLCanvasElement,
@@ -168,94 +115,38 @@ export async function start(
   resumed?: Resumed,
   /** Where to wait at the wheel of a parked car, for whoever asks for nothing else. */
   seat?: Point,
-  /** Who comes from the area beside this one, instead of either. */
-  arrival?: Arrival,
 ) {
-  if (arrival) resumed = arrival;
-  if (arrival && !arrival.stance) seat = arrival.spot;
   // What nobody misses in the first picture then comes after it.
-  const hasty = Boolean(seat ?? arrival);
-  // What someone holds down on the way counts as soon as the streets are there.
-  const settled = new AbortController();
-  const keys = arrival?.keys ?? new Set<string>();
-  if (arrival) heldMeanwhile(keys, window, AbortSignal.any([signal, settled.signal]));
+  const hasty = Boolean(seat);
+  const keys = new Set<string>();
   const phone = Math.min(screen.width, screen.height) < 600;
   // Some people get sick from a picture that shakes.
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const { frail, falter } = watchOver(sessionStorage, document, window, signal);
   live(sessionStorage, window, signal);
   raise();
-  filesIn(area.base);
-  // A phone shows no more than a quarter of the full photograph's pixels.
   // Asked for at once, so that nothing waits for something it does not need.
-  const packed = (path: string) =>
-    bring(fileOf(path), { signal }).then((file) => {
-      if (!file.ok) throw Error("Missing " + path);
-      return file.arrayBuffer();
-    });
-  const noted = async (path: string) => {
-    const file = await bring(path, { signal });
-    return file.ok ? file.json() : undefined;
+  const controls = new Map<string, AbortController>();
+  /** Ends what is under way for a part of the city, when that or the page goes. */
+  const untilGone = (plot: Plot) => {
+    const control = new AbortController();
+    controls.set(plot.slug, control);
+    return AbortSignal.any([signal, control.signal]);
   };
-  const facts = factsOf(area, noted),
-    spots: Promise<Partial<Spots> | undefined> = noted(fileOf("/place/spots.json")).catch(() => undefined);
-  const spare = (path: string) => packed(path).catch(() => undefined);
-  const drawn = (name: string) =>
-    records.length ? undefined : spare(`/district/${name}.bin`);
-  const district = packed("/district/district.bin"),
-    stores = spare("/district/shops.bin"),
-    grounds = spare("/district/grounds.bin"),
-    homes = drawn("homes");
-  const crew = mason(
-    { facts, district: district.catch(() => undefined), shops: stores, grounds, homes },
-    records,
-    phone,
-    signal,
-    location.origin + area.base,
-  );
-  const [
-    town,
-    texture,
-    streetFile,
-    forestFile,
-    bark,
-    yardRecords,
-    facing,
-    yardTrees,
-  ] = await Promise.all([
-    settleTown({ facts, district, shops: stores, grounds, homes }),
-    new Pictures().loadAsync(fileOf("/district/ground-first.webp")).then((map) => {
-      map.colorSpace = T.SRGBColorSpace;
-      map.anisotropy = 8;
-      return map;
-    }),
-    bring(fileOf("/district/streets.bin"), { signal }),
-    bring(fileOf("/greenery/forest.bin"), { signal }),
+  const start = plotOf(area),
+    whileThere = untilGone(start),
+    files = filesOf(start, records, phone, whileThere);
+  const [bark, facing] = await Promise.all([
     new Pictures().loadAsync("/greenery/bark.webp").then((map) => {
       map.wrapS = map.wrapT = T.RepeatWrapping;
       map.repeat.set(1, 3);
       return map;
     }),
-    perhaps("/greenery/yards.bin", signal),
     wallSurfaces().catch(() => undefined),
-    perhaps("/greenery/yard-trees.bin", signal).catch(() => undefined),
+    files.all,
   ]);
-  const { data, fields, shops, edges } = town;
-  const { homes: faces, lent, plans, hedges, walks } = town.town;
-  const forest: Forest = await unpacked(forestFile);
-  if (forest.records.length !== data.trees.length)
-    throw Error("Tree inventory does not match the map");
-  // The inventory leaves some trees at the middle of their park, on artificial turf.
-  const turf = fields?.outlines.turf ?? [];
-  forest.records.forEach((record, i) => {
-    const [x, z] = data.trees[i];
-    if (turf.some((rings) => inside([x, z], rings)) || onForecourt(x, z))
-      record[4] = record[5] = 0.01;
-    data.trees[i][2] = record[4];
-  });
-  const streets: Streets = await unpacked(streetFile);
   signal.throwIfAborted();
-  let retail = true;
+  const params = new URLSearchParams(location.search);
   const world = new T.Scene();
   world.matrixWorldAutoUpdate = world.matrixAutoUpdate = false;
   const render = new T.WebGLRenderer({
@@ -311,6 +202,7 @@ export async function start(
   render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false;
   const sight = new Sight();
+  spare.share = 1;
   const camera = counting(new T.PerspectiveCamera(48, 1, 0.2, 9500), downward);
   // Whether the last frame moved. What is built in the background then makes way.
   const motion = { moving: false };
@@ -334,268 +226,72 @@ export async function start(
     return lens.prepare(part, camera, world);
   };
   world.add(light.group);
-  // The lot of a fuel station has no lawns, gardens or trees of a home.
-  const yards = ((yardRecords ?? []) as Yard[]).filter(([, , , , , rings]) => !onForecourt(...middleOf(rings[0])));
-  const surface = terrain(data, texture),
-    elevations = observations(data.buildings, records),
-    paths = pavement(
-      data,
-      surface.material,
-      streets,
-      yards,
-      refresh,
-      fields,
-      phone,
-    ),
-    blocks = buildings(
-      crew,
-      paths.snow,
-      facing?.userData.tiles,
-      phone,
-      motion,
-      () => {
-        light.renew();
-        refresh();
-      },
-      poised,
-      sight.skyline,
-      signal,
-    ),
-    observed = observedFronts(data, elevations);
-  const step = (x: number, z: number) =>
-    pavementHeight(data.heights, x, z) + sidewalkRise;
   // Fine ironwork is thinner than a phone's pixel well before a desktop's.
   const [near, middle] = frail ? [40, 100] : phone ? [60, 160] : [90, 240];
-  models.openGround?.(surface.material);
   const work = chores(),
     takeovers = crossings();
-  let uncover!: () => void;
-  const shown = hasty ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
-  const sharpened = shown.then(() => {
-    const { ground, cover } = paths.ground,
-      size = phone ? "-phone" : "";
-    return Promise.all([
-      sharpen(ground.value, fileOf(`/district/ground${size}.webp`), signal).then(refresh),
-      sharpen(cover.value, fileOf(`/district/cover${size}.webp`), signal).then(refresh),
-    ]);
-  });
-  sharpened.catch((error) => {
-    if (!signal.aborted) console.warn("The ground stays coarse", error);
-  });
-  const lanes = backLanes(
-    shown,
-    (x, z) => pavementHeight(data.heights, x, z),
-    paths.snow,
-    phone,
-    () => {
-      light.renew();
-      refresh();
-    },
-    poised,
-    work,
-    signal,
-  );
-  world.add(lanes);
+  const changes = (shadows: boolean) => {
+    if (shadows) light.renew();
+    refresh();
+  };
+  const soil = soilOf(refresh),
+    { snow } = soil,
+    land = wholeGround();
+  soil.bikes = params.get("bikes") === "1";
   const dome = skyDome(phone, refresh);
   world.add(dome);
-  // What lies away from the homes. At the wheel it comes after the first picture.
-  let far: Outskirts | undefined;
-  async function furnishFar() {
-    const [{ outskirts }, grounds] = await Promise.all([
-      import("./outskirts"),
-      fields &&
-        (perhaps("/district/parks.bin", signal) as Promise<Park | undefined>),
-    ]);
-    signal.throwIfAborted();
-    const made = await outskirts(
-      { data, fields: grounds, render, paths, sky: dome.uniforms, light, phone, work },
-      crew.monument,
-      refresh,
-      () => new Promise((next) => setTimeout(next, hasty ? 60 : 0)),
-    );
-    signal.throwIfAborted();
-    made.setWinter(current === "winter");
-    if (!opening)
-      for (const part of made.parts) {
-        await poised(part);
-        signal.throwIfAborted();
-      }
-    world.add(...made.parts);
-    solids.push(...made.parts.filter((part) => part !== made.water));
-    far = made;
-    light.renew();
-    refresh();
-    await made.monuments.first;
-  }
-  // The plain city beyond the map and the light around the zone built in detail, once they are there.
-  let city: CityBeyond | undefined,
-    wall: ZoneWall | undefined;
-  const offMap = (x: number, z: number) => Math.abs(x) > 2048 || Math.abs(z) > 1792;
-  const y = (x: number, z: number) =>
-    city && offMap(x, z) ? city.ground(x, z) : height(data.heights, x, z);
-  /** How far one can go from the middle of the map, or the reach known without the city around it. */
-  const within = (x: number, z: number, [u, v]: Point) => {
-    const [a, b] = city ? city.reach : [u, v];
-    return Math.abs(x) < a && Math.abs(z) < b;
+  const plateSheet = signSheet();
+  const shown: Stage["shown"] = {
+    municipal: municipalOn,
+    shops: true,
+    signs: true,
+    trees: true,
+    season: resumed?.season ?? seasonFrom(params.get("season")),
   };
-  const bikeRoutes = network(streets.routes, y);
-  const hits = data.buildings.map((b) => {
-    let r = 0;
-    for (const a of b.rings[0])
-      r = Math.max(r, Math.hypot(a[0] - b.center[0], a[1] - b.center[1]));
-    return { b, r };
-  });
-  const standing = hits.map(({ b, r }) => ({
-    center: b.center,
-    reach: r,
-    base: y(...b.center),
-    parts: b.homes ?? [{ h: b.h, rings: b.rings }],
-  }));
-  const cell = 32;
-  const around = new Map<string, typeof hits>();
-  for (const hit of hits) {
-    const [x, z] = hit.b.center;
-    for (let i = Math.floor((x - hit.r) / cell); i * cell <= x + hit.r; i++)
-      for (let j = Math.floor((z - hit.r) / cell); j * cell <= z + hit.r; j++) {
-        const key = i + "," + j;
-        around.set(key, [...(around.get(key) ?? []), hit]);
-      }
-  }
-  const names = labelAnchors(streets.names);
-  const poisedEarly = [lens.develop(camera), poised(world)];
-  const drawings = bindDrawings(data.buildings, faces);
-  const fitted = [...new Set(drawings.values())];
-  const byName = tourFrames(fitted.filter((d) => !d.side));
-  const activeShops = visibleStores(shops, fitted);
-  const { explore = [], also = [], about = [] } = (await spots) ?? {};
-  const rows = [...shops, ...places(data, drawings, also)];
-  const cuts = town.town.cuts.map(({ axis, span }) => ({
-    axis: new T.Vector4(...axis),
-    span: new T.Vector4(...span),
-  }));
-  const { regions } = await crew.opened;
-  signal.throwIfAborted();
-  const architecture = Object.assign(
-    frontages(new T.Group(), crew.join, walks, facing, undefined, paths.snow, refresh, regions, poised, takeovers),
-    { cuts, hedges },
-  );
-  const words = signLettering(
-    fitted.flatMap((d) => {
-      if (!d.signs?.length) return [];
-      const frame = frontageFrame(
-        d,
-        step((d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2),
-      );
-      return d.signs.map((sign): [T.Matrix4, Sign] => [frame, sign]);
-    }),
-  );
-  if (words) architecture.add(words);
-  // The walls that borrow the drawing of a similar home.
-  const borrowers = new Set(plans.map(([i, k]) => data.buildings[i].faces[k]));
-  /** Asks for what the photos show around a spot. */
-  function approach(x: number, z: number) {
-    crew
-      .approach(x, z, opening ? near : middle + 110)
-      .then(({ shops, seen }) => {
-        if (signal.aborted) return;
-        for (const [i, more] of seen) show(faces[i], more);
-        if (seen.length || Object.keys(shops).length) fronts.portray(shops);
-      })
-      .catch(() => {
-        if (!signal.aborted) console.warn("Façade detail unavailable");
-      });
-  }
-  /** Asks for the fronts around a spot. The first picture waits only for the nearest. */
-  function surround(x: number, z: number) {
-    approach(x, z);
-    architecture.focus(x, z, near, opening ? near : middle);
-  }
-  const showDrives = { value: municipalOn };
-  for (const material of [surface.material, paths.courts.material])
-    cutDriveways(material, architecture.cuts, showDrives);
-  const trees = gardens(
-    data,
-    forest,
-    bark,
-    [...fitted.flatMap((d) => d.hedges ?? []), ...architecture.hedges],
-    architecture.canPlant,
-    {
-      render,
-      phone,
-      signal,
-      changed() {
-        light.renew();
-        refresh();
-      },
-      poised,
-    },
-    ((yardTrees ?? []) as number[][]).filter(([x, z]) => !onForecourt(x / 10, z / 10)),
-  );
-  architecture.grow(trees.shrub.shape, trees.shrub.leaves);
-  function showMunicipal(on: boolean) {
-    municipalOn = observed.visible = on;
-  }
-  showMunicipal(municipalOn);
-  const solid = [paths.sidewalk, paths.courts, surface.group, blocks, blocks.outfit, observed, architecture];
-  world.add(...solid);
-  for (const part of solid)
-    part.traverse((o) => {
-      if (o instanceof T.Mesh) {
-        o.castShadow = o.parent !== surface.group;
-        o.receiveShadow = true;
-        // The ground leaves holes for water and driveways, so the chip works out all of it that
-        // is not known to be hidden. After the rest, what stands before it spares that.
-        if (o.parent === surface.group && !(o.material as T.Material).transparent) o.renderOrder = 50;
-      }
-    });
-  // A kerb is too low for the shadow map, which would draw it as teeth.
-  paths.sidewalk.castShadow = false;
-  world.add(trees, paths.grass);
-  const life = streetLife(
-    area,
-    render,
-    data.heights,
-    paths.snow,
-    architecture.cuts,
-    paths.scans,
-    (islands, gaps) => paths.extend(islands, gaps),
-    phone,
-    (shadows) => {
-      if (shadows) light.renew();
-      refresh();
-    },
-    poised,
-    work,
-    takeovers,
-    signal,
-    seat,
-    streets.names,
-    light.direction,
-    data.trees,
-    arrival?.car && { ...arrival.car.look, x: arrival.car.motion.x, z: arrival.car.motion.z, heading: arrival.car.motion.heading },
-  );
+  const life = streetLife(render, land, snow, phone, changes, poised, takeovers, signal, light.direction);
   world.add(life);
-  const fronts = shopStreet(
-    data,
-    [...fitted, ...lent],
-    (all) => (all ? shops : activeShops),
-    step,
-    streets.poles,
-    dome.uniforms,
-    words,
-    phone,
+  const stage: Stage = {
+    render,
+    camera,
+    light,
+    sky: dome.uniforms,
+    soil,
+    life,
+    land,
+    skyline: sight.skyline,
+    crossings: takeovers,
     work,
-    takeovers,
-    () => {
-      light.renew();
-      refresh();
-    },
-    life.spill,
-  );
-  world.add(fronts);
-  life.bikes.then((places) => {
-    if (places && !signal.aborted) fronts.avoid(places);
-  });
+    motion,
+    phone,
+    near,
+    middle,
+    records,
+    foliage: foliage(bark, phone),
+    facing,
+    plates: plateSheet,
+    shown,
+    changed: changes,
+    poised,
+  };
+  let uncover!: () => void;
+  const begun = hasty ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
+  const poisedEarly = [lens.develop(camera), poised(world)];
+  // The parts of the city that stand. There is always one.
+  const up: Quarter[] = [await quarter(stage, files, whileThere, { first: seat, shown: begun, hurry: true })];
+  signal.throwIfAborted();
+  up[0].group.add(...up[0].parts);
+  world.add(up[0].group);
+  poisedEarly.push(...up[0].early);
+  /** The part whose map knows a place, or else the first. */
+  const partAt = (x: number, z: number) => up.find((q) => q.zone.away(x, z) <= 0) ?? up.find((q) => q.holds(x, z)) ?? up[0];
+  // The plain city beyond the parts, once it is there.
+  let city: OpenCity | undefined;
+  const y = (x: number, z: number) => {
+    const part = up.find((q) => q.holds(x, z));
+    return part ? height(part.data.heights, x, z) : land.beyond(x, z);
+  };
+  /** Whether one can go there. */
+  const within = (x: number, z: number) => up.some((q) => q.holds(x, z)) || Boolean(city && !city.closed(x, z));
   const orbit = new OrbitControls(camera, canvas);
   orbit.disconnect();
   orbit.minDistance = 4;
@@ -627,23 +323,22 @@ export async function start(
     // What a thumb on the glass asks for on foot: aside, ahead and whether to sprint.
     stride: { aside: number; ahead: number; sprint: boolean } = { aside: 0, ahead: 0, sprint: false },
     // What is heard in the streets, from the first drive until the game ends.
-    heard = arrival?.sound,
+    heard: CarSound | undefined,
     // A thumb on the wheel, from -1 to the right to 1 to the left.
     thumb = 0,
     paused = false,
     lookingBack = false,
     trail: ReturnType<typeof whirl> | undefined,
     // What a car does to trees and shrubs.
-    timber: Lumber | undefined,
+    timber: ReturnType<typeof wholeWoods> | undefined,
     air: ReturnType<typeof fallout> | undefined,
-    roads: DrivenTown | undefined,
+    roads: WholeTown | undefined,
     pile: Pile | undefined,
     // What crashes throw about.
     embers: Sparks | undefined,
     debris: Aftermath | undefined,
     wreck: ReturnType<typeof wreckage> | undefined,
-    wounds: Scars | undefined,
-    things: ReturnType<typeof lightThings> | undefined;
+    wounds: Scars | undefined;
   /** Where the player is, at the wheel or on foot. */
   const me = () => wheel?.at.me ?? foot?.me;
   // A controller is only known by asking it, over and over.
@@ -773,9 +468,8 @@ export async function start(
   if (inHand().some(Boolean)) beginListening();
   // Whether the view changed since a picture of it was kept.
   let unkept = true;
-  const params = new URLSearchParams(location.search);
-  const day = daytime(light, dome, lens.look, arrival?.hour ?? hourFrom(params.get("hour")) ?? resumed?.hour);
-  day.clock.still = arrival?.still ?? params.get("clock") === "off";
+  const day = daytime(light, dome, lens.look, hourFrom(params.get("hour")) ?? resumed?.hour);
+  day.clock.still = params.get("clock") === "off";
   let minute = "";
   /** Tells the page the time in the streets, each minute of it. */
   function tellHour() {
@@ -804,39 +498,22 @@ export async function start(
       tellHour();
     },
   };
-  let current: Season = "summer";
   function setSeason(season: Season) {
-    current = season;
+    shown.season = season;
     day.set(season);
     tellHour();
     center = [Infinity, Infinity];
-    trees.setSeason(season);
-    paths.snow.value = season === "winter" ? 1 : 0;
-    architecture.setWinter(season === "winter");
-    fronts.setWinter(season === "winter");
-    far?.setWinter(season === "winter");
+    snow.value = season === "winter" ? 1 : 0;
+    for (const part of up) part.setSeason(season);
     life.setSeason(season, day.sky);
-    const turf = paths.grassTint.value;
+    const turf = soil.grassTint.value;
     if (season === "autumn") turf.setRGB(1.16, 0.96, 0.82);
     else if (season === "spring") turf.setRGB(0.97, 1.08, 0.95);
     else turf.setRGB(1, 1, 1);
     light.renew();
     refresh();
   }
-  paths.bikes = params.get("bikes") === "1";
-  world.add(bikeRoutes);
-  let poles: T.Group | undefined,
-    showSigns = true;
-  const outside = (x: number, z: number) =>
-    !inside([x, z], data.jarry.pond) &&
-    !far?.solid(x, z) &&
-    !city?.near(x, z).some(({ rings }) => inside([x, z], rings)) &&
-    !hits.some(
-      ({ b, r }) =>
-        Math.abs(b.center[0] - x) <= r &&
-        Math.abs(b.center[1] - z) <= r &&
-        inside([x, z], b.rings),
-    );
+  const outside = (x: number, z: number) => !city?.near(x, z).some(({ rings }) => inside([x, z], rings)) && up.every((q) => q.open(x, z));
   // A roof well above the line of sight covers this point of the road.
   function covered(x: number, z: number) {
     const dx = camera.position.x - x,
@@ -845,11 +522,7 @@ export async function start(
       rise = (camera.position.y - y(x, z)) / range;
     for (let d = 3; d < Math.min(range, 160) && d * rise < 22; d += 2) {
       const p: Point = [x + (dx / range) * d, z + (dz / range) * d];
-      const near = around.get(
-        Math.floor(p[0] / cell) + "," + Math.floor(p[1] / cell),
-      );
-      if (near?.some(({ b }) => b.h + 1.2 > d * rise && inside(p, b.rings)))
-        return true;
+      if (up.some((q) => q.over(...p).some(({ b }) => b.h + 1.2 > d * rise && inside(p, b.rings)))) return true;
     }
     return false;
   }
@@ -904,7 +577,7 @@ export async function start(
     }
     const v = new T.Vector3();
     labels = placeLabels(
-      names,
+      up.flatMap(({ names }) => names),
       {
         width,
         height,
@@ -939,138 +612,157 @@ export async function start(
     }
   }
   const target = () => (walking ? camera.position : orbit.target);
-  const outline = border(zone);
-  const beyondZone = (x: number, z: number) => zone.away(x, z) > 0;
   const notice = (words: string) =>
     canvas.dispatchEvent(new CustomEvent<string>("notice", { detail: words }));
   let atTheEnd = false;
-  // The areas beside this one that are built too, and the one that someone is on the way into.
-  let neighbours: Neighbour[] = [],
-    bound: Neighbour | undefined,
-    gone = false;
-  const packing = new Set<Area>();
-  let furthest = 0;
-  /** Fetches what the next area needs while someone comes closer to it, and drops it if they turn away. */
-  function packAhead(x: number, z: number) {
-    const next = nearestOf(neighbours, x, z);
-    if (!next) return;
-    const { area: other } = next.neighbour;
-    furthest = Math.max(furthest, next.away);
-    // Whoever only just came from there has no need of it.
-    if (next.away < Math.min(300, furthest - 25) && !packing.has(other)) {
-      packing.add(other);
-      void bringAhead(kitOf(other.base, phone));
-    } else if (next.away > 700 && packing.size) {
-      packing.clear();
-      letGo();
-    }
-  }
-  /** Leaves for the area beside this one, from the picture that was just drawn. */
-  function depart({ area: other, shift }: Neighbour) {
-    gone = true;
-    const [u, v] = shift,
-      from = me() ?? target();
-    const going: Arrival = {
-      spot: [from.x + u, from.z + v],
-      hour: day.clock.hour,
-      still: day.clock.still,
-      season: current,
-      keys: new Set(keys),
-      sound: wheel?.mute ? undefined : heard,
-    };
-    if (wheel) {
-      const { car, me, camera } = wheel.at,
-        { fleet } = life.street()!,
-        [, , , , shape, paint] = fleet.row(car);
-      going.car = { look: { shape, paint, worn: fleet.marks?.worn(car) }, motion: motionOf(me, shift), camera: camera.hung };
-    } else if (foot) going.foot = { heading: foot.me.heading, camera: foot.camera.hung };
-    else if (walking) going.stance = { eye: [from.x + u, camera.position.y, from.z + v], yaw, pitch };
-    // The sound goes along, and waits.
-    heard = undefined;
-    going.sound?.pause(true);
-    motors.stop();
-    canvas.dispatchEvent(new CustomEvent<Departure>("depart", { detail: { area: other, arrival: going } }));
-  }
-  /** Lights the wall around the zone where someone goes through it, and tells them what lies there. */
+  // Where each area lies that is built in detail, and the line around all of them.
+  let zones: ZoneThere[] = plots.filter(({ area: a }) => a === area).map((plot) => ({ plot, zone: up[0].zone })),
+    outline = border(wholeZone(() => zones));
+  // The light where the detail ends, around each part that stands.
+  const walls = new Map<string, ZoneWall>();
+  const beyondZone = (x: number, z: number) => up.every(({ zone }) => zone.away(x, z) > 0);
+  // The area someone is in, or was in last.
+  let place = area;
+  /** Lights the wall around the detailed city where someone goes through it, and tells them what lies there. */
   function watchBorder() {
-    const at = me() ?? (walking ? camera.position : undefined);
-    if (at && !opening && neighbours.length) {
-      packAhead(at.x, at.z);
-      // Nobody is taken along halfway through a door.
-      if (!foot?.doing && !stopping && !paused) bound ??= entered(zone, neighbours, at.x, at.z);
+    const eye = me() ?? target();
+    // The street between two areas belongs to both, so nobody goes to and fro in it.
+    const holding = zones.filter(({ zone }) => zone.away(eye.x, eye.z) <= 0),
+      here = holding.find(({ plot }) => plot.area === place) ?? holding[0];
+    if (here && here.plot.area !== place && !opening) {
+      place = here.plot.area;
+      canvas.dispatchEvent(new CustomEvent<Area>("place", { detail: place }));
     }
+    const at = me() ?? (walking ? camera.position : undefined);
     if (!city) return;
     const crossed = outline.follow(at?.x, at?.z);
     if (!at) return;
-    wall?.part(at.x, y(at.x, at.z) + 0.7, at.z);
-    if (crossed && !goesOn(neighbours, at.x, at.z)) {
-      wall?.pulse(at.x, y(at.x, at.z) + 1, at.z);
+    for (const wall of walls.values()) wall.part(at.x, y(at.x, at.z) + 0.7, at.z);
+    if (crossed) {
+      for (const wall of walls.values()) wall.pulse(at.x, y(at.x, at.z) + 1, at.z);
       heard?.pass(crossed.out);
-      if (crossed.tell)
-        notice(
-          crossed.out
-            ? `Beyond ${zone.name}: buildings here are generic for now`
-            : zone.name,
-        );
+      if (crossed.tell) notice(crossed.out ? `Beyond ${place.name}: buildings here are generic for now` : place.name);
     }
-    const [u, v] = city.reach,
-      left = Math.min(u - Math.abs(at.x), v - Math.abs(at.z));
-    if (left < 6 && !atTheEnd) notice("The map ends here for now");
-    if (left < 6 || left > 60) atTheEnd = left < 6;
+    const ends = [-8, 8].some((d) => !city!.on(at.x + d, at.z) || !city!.on(at.x, at.z + d));
+    if (ends && !atTheEnd) notice("The map ends here for now");
+    atTheEnd = ends;
+  }
+  /** Lights the wall around a part, as far as no other area goes on there. */
+  async function enwall({ slug, zone }: Quarter) {
+    if (walls.has(slug)) return;
+    const others = zones.filter(({ plot }) => plot.slug !== slug);
+    const glow = await inTurns(zoneWall(zone, land.at, phone, (x, z) => !goesOn(others, x, z)), signal);
+    await poised(glow);
+    if (signal.aborted || !up.some((q) => q.slug === slug)) return atOnce(letGoOf(render, glow, world));
+    walls.set(slug, glow);
+    world.add(glow);
+  }
+  // Metres from an area at which it comes up, and at which it goes.
+  const ahead = 650,
+    behind = 1100;
+  // The parts that are on their way, and the one that someone wants to visit.
+  const rising = new Map<string, Promise<Quarter | undefined>>();
+  let visited: string | undefined;
+  // Those that still give back what they took.
+  const leaving = new Map<string, Promise<void>>();
+  /** Puts up a part of the city beside those that stand, while the page goes on drawing. */
+  function raisePart(plot: Plot) {
+    const standing = up.find((q) => q.slug === plot.slug);
+    if (standing) return Promise.resolve(standing);
+    const known = rising.get(plot.slug);
+    if (known) return known;
+    const coming = (async () => {
+      await leaving.get(plot.slug);
+      const whileThere = untilGone(plot);
+      const part = await quarter(stage, filesOf(plot, records, phone, whileThere), whileThere);
+      up.push(part);
+      part.group.visible = true;
+      world.add(part.group);
+      for (const one of part.parts) {
+        // Each brings much to the graphics chip, so it gets there a little at a time first.
+        lighten(one);
+        for (const _ of sendOff(one, atATime)) await new Promise((next) => setTimeout(next, 40));
+        signal.throwIfAborted();
+        part.group.add(one);
+        refresh();
+        await new Promise((next) => setTimeout(next, 40));
+        signal.throwIfAborted();
+      }
+      if (Number.isFinite(center[0])) {
+        part.dress(...center);
+        part.surround(...aimed, false);
+        part.furnish(...furnished);
+      }
+      if (roads) await enterPart(part);
+      await part.furnishFar(false);
+      if (city) await enwall(part);
+      unscreened = true;
+      changes(true);
+      tellParts();
+      return part;
+    })();
+    rising.set(plot.slug, coming);
+    return coming
+      .catch((error) => {
+        if (!signal.aborted) console.warn(`${plot.area.name} unavailable`, error);
+        return undefined;
+      })
+      .finally(() => rising.delete(plot.slug));
+  }
+  /** Takes a part of the city down: out of sight at once, and off the page and the chip a little at a time. */
+  function takeDown(part: Quarter) {
+    up.splice(up.indexOf(part), 1);
+    controls.get(part.slug)?.abort();
+    controls.delete(part.slug);
+    for (const [one, of] of unasked) if (of === part) unasked.delete(one);
+    world.remove(part.group);
+    part.side.visible = false;
+    const wall = walls.get(part.slug);
+    walls.delete(part.slug);
+    if (wall) world.remove(wall);
+    leaving.set(
+      part.slug,
+      new Promise((left) =>
+        work.give(`leaving ${part.slug}`, (function* () {
+          if (wall) yield* letGoOf(render, wall, world);
+          wreck?.leave(part.slug, materialsOf(world.children.filter((one) => one !== wreck)));
+          yield;
+          yield* part.leave(world);
+          leaving.delete(part.slug);
+          left();
+        })()),
+      ),
+    );
+    unscreened = true;
+    changes(true);
+    tellParts();
+  }
+  function tellParts() {
+    canvas.dispatchEvent(new Event("parts"));
+    city?.detail(up.map(({ plot, data }) => ({ quarter: city!.quarter(plot.area.quartier), heights: data.heights })));
+    openStreets();
+  }
+  /** Has the areas come up that someone gets close to, and those go that they left behind. */
+  function tend(x: number, z: number) {
+    const near = zones.map(({ plot, zone }) => ({ plot, away: zone.away(x, z) })).sort((a, b) => a.away - b.away);
+    const next = near.find(({ plot, away }) => away < ahead && !up.some((q) => q.slug === plot.slug));
+    if (next && !rising.size) void raisePart(next.plot);
+    if (up.length < 2 || rising.size) return;
+    const gone = near.findLast(({ plot, away }) => away > behind && plot.slug !== visited && up.some((q) => q.slug === plot.slug));
+    if (gone) takeDown(up.find((q) => q.slug === gone.plot.slug)!);
   }
   type Seen = Parameters<typeof tell>[0];
   const toldPlace = (works: Seen) => ({ x: works.site.x, z: works.site.z, name: works.site.site.permits[0].impact.street, works: tell(works) });
-  let close: (T.InstancedMesh & { approaches: Approach[] }) | undefined,
-    center: Point = [Infinity, Infinity];
-  const plateSheet = signSheet();
-  // What comes and goes with the view keeps its materials: a new one would need its program made again.
-  const trim = new T.MeshLambertMaterial();
-  function discard() {
-    if (!close) return;
-    if (poles) {
-      world.remove(poles);
-      for (const m of poles.children)
-        if (m instanceof T.Mesh) {
-          m.geometry.dispose();
-          if (m instanceof T.InstancedMesh) m.dispose();
-        }
-      poles = undefined;
-    }
-    world.remove(close);
-    close.geometry.dispose();
-    close.dispose();
-    close = undefined;
-  }
-  /** What stands around a place, seen from the street. */
-  function* dressing(x: number, z: number): Chore {
-    const made = yield* detailing(
-      data,
-      x,
-      z,
-      retail ? edges : new Set(),
-      municipalOn ? elevations : undefined,
-      municipalOn ? drawings : undefined,
-      municipalOn ? borrowers : undefined,
-      trim,
-    );
-    made.castShadow = made.receiveShadow = true;
-    const plates = yield* signs(plateSheet, streets.poles, y, x, z);
-    yield;
-    discard();
-    [close, poles] = [made, plates];
-    world.add(close, poles);
-    work.give("ground", paths.move(x, z, made.approaches));
-  }
+  let center: Point = [Infinity, Infinity];
   /** Moves everything that is only there close by to a new place, a little in each frame. */
   function dress(x: number, z: number) {
-    work.give("place", dressing(x, z));
+    for (const part of up) part.dress(x, z);
     furnish(x, z);
   }
   /** Rooms behind shop windows only show from close by, so more of them are furnished ahead. */
   function furnish(x: number, z: number) {
     const ahead = Math.min(20, Math.max(0, lead));
-    if (retail) fronts.focus(x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead, municipalOn);
-    else fronts.clear();
+    for (const part of up) part.furnish(x - Math.sin(yaw) * ahead, z - Math.cos(yaw) * ahead);
     furnished = [x, z];
   }
   /**
@@ -1083,7 +775,7 @@ export async function start(
     for (const step of [
       () => dress(t.x, t.z),
       () => life.follow(camera, sight, t.x, t.z, 100),
-      () => lanes.follow(t.x, t.z, 100),
+      () => up.forEach(({ lanes }) => lanes.follow(t.x, t.z, 100)),
       () => void lens.prepare(world, camera),
     ]) {
       do await new Promise((next) => setTimeout(next, 120));
@@ -1094,10 +786,27 @@ export async function start(
         work.advance(6);
         await new Promise((next) => setTimeout(next));
       }
-      if (close) close.visible = false;
-      if (poles) poles.visible = false;
+      for (const part of up) part.rest();
       changed = true;
     }
+  }
+  const sendOff = sender(render),
+    // Bytes that go to the graphics chip at once.
+    atATime = phone ? 1 << 20 : 1 << 21;
+  let sending: ReturnType<typeof sendOff> | undefined,
+    newer = false;
+  /** Has the graphics chip get what no picture showed yet, a little at a time, once the city stands. */
+  function sendSoon() {
+    if (!city || sending) return void (newer = true);
+    newer = false;
+    sending = sendOff(world, atATime);
+    const step = () => {
+      if (signal.aborted) return;
+      if (!sending!.next().done) return void setTimeout(step, 40);
+      sending = undefined;
+      if (newer) sendSoon();
+    };
+    setTimeout(step, 40);
   }
   function proceed() {
     if (!frame) frame = requestAnimationFrame(draw);
@@ -1116,9 +825,13 @@ export async function start(
   // Keeps a moved map inside the district and level with its ground.
   function settle() {
     const t = orbit.target;
-    const [u, v] = city?.reach ?? [2010, 1750];
-    const x = T.MathUtils.clamp(t.x, -u, u),
-      z = T.MathUtils.clamp(t.z, -v, v);
+    // The rectangle around the whole city, or around what stands of it so far.
+    const all = up.map(({ plot: { middle: [x, z], size: [w, d] } }) => ({ west: x - w / 2 + 40, east: x + w / 2 - 40, north: z - d / 2 + 40, south: z + d / 2 - 40 }));
+    if (city) all.push(city.bounds);
+    const [west, north] = (["west", "north"] as const).map((side) => Math.min(...all.map((one) => one[side]))),
+      [east, south] = (["east", "south"] as const).map((side) => Math.max(...all.map((one) => one[side])));
+    const x = T.MathUtils.clamp(t.x, west, east),
+      z = T.MathUtils.clamp(t.z, north, south);
     const h = y(x, z) + Math.min(4, orbit.getDistance() * 0.08);
     camera.position.add(new T.Vector3(x - t.x, h - t.y, z - t.z));
     t.set(x, h, z);
@@ -1143,8 +856,8 @@ export async function start(
   let cast = false;
   let knowing = knowingIn(world);
   // What stays in place and may be hidden by the houses.
-  const solids: T.Object3D[] = [lanes, blocks, architecture, fronts, paths.sidewalk, paths.courts, surface.group];
-  let fixed = fixtures(solids);
+  const solids = () => [...up.flatMap((q) => q.solids), ...(city ? [city.group] : [])];
+  let fixed = fixtures(solids());
   // Whether that has to be asked again.
   let unscreened = true,
     overdue = false;
@@ -1153,6 +866,7 @@ export async function start(
     aimed: Point = [Infinity, Infinity],
     furnished: Point = [Infinity, Infinity];
   // For how many frames something that came has not been looked through, and how long the chores have paused.
+  let tended = 0;
   let untidy = 0,
     idled = 0;
   const stood = new T.Vector3(),
@@ -1164,7 +878,6 @@ export async function start(
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
-    if (gone) return;
     if (!beat.due(time, Boolean(me()) && !paused && !opening, lens.softest || busy > 10)) {
       stir();
       return proceed();
@@ -1174,8 +887,7 @@ export async function start(
     takeovers.step(time);
     // Whoever looks for a station keeps some of their eyes on the road.
     lull += ((wheel && radio.open ? 0.4 : 1) - lull) * Math.min(1, real * 9);
-    // Time stands almost still for someone who arrives, until they see where they are.
-    const dt = arrival && opening ? 1e-4 : real * lull;
+    const dt = real * lull;
     const key = (s: string) => Number(keys.has(s));
     if (wheel) {
       if (!paused) driveOn(wheel, dt);
@@ -1203,7 +915,7 @@ export async function start(
         z = p.z - travel * Math.cos(yaw) - side * Math.sin(yaw);
       if (
         (travel || side) &&
-        within(x, z, [2047, 1791]) &&
+        within(x, z) &&
         outside(x, z)
       )
         p.set(x, y(x, z) + 1.67, z);
@@ -1228,6 +940,12 @@ export async function start(
     }
     if (life.playing() && !paused) bustle(dt);
     watchBorder();
+    if (!opening && (tended += real) > 0.4) {
+      tended = 0;
+      const { x, z } = target();
+      tend(x, z);
+      city?.follow(x, z, walking ? 0 : orbit.getDistance());
+    }
     const t = target(),
       r = walking ? 0 : orbit.getDistance();
     // Whether the viewer reached a new place, which is then dressed a little in each frame.
@@ -1246,36 +964,19 @@ export async function start(
     else if (Math.abs(pace) > 4) lead = near * (pace > 0 ? 0.4 : -0.3);
     const aim: Point = [t.x - Math.sin(yaw) * lead, t.z - Math.cos(yaw) * lead];
     if (arrived || (r < 165 && Math.hypot(aim[0] - aimed[0], aim[1] - aimed[1]) > 32)) {
-      surround(...aim);
+      for (const part of up) part.surround(...aim, opening);
       aimed = aim;
     }
-    architecture.visible = municipalOn && r < frontsUpTo;
-    // From the street the homes further off hide behind those nearby.
-    if (architecture.visible) architecture.horizon(t.x, t.z, r < 165 ? 520 : 420 + r * 4);
-    const building = !arrived && architecture.advance();
-    if (building && !architecture.waiting()) light.renew();
-    blocks.show(municipalOn, r >= frontsUpTo);
-    blocks.approach(t.x, t.z, r);
-    if (blocks.outfit.focus(t.x, t.z, walking ? 60 : r, architecture))
-      light.renew();
-    if (far?.park?.setRange(r, t.x, t.z)) {
-      light.renew();
-      unscreened = true;
+    const view: View = { x: t.x, z: t.z, range: r, walking };
+    let building = false;
+    for (const part of up) {
+      const now = part.show(view, arrived);
+      building ||= now.building;
+      unscreened ||= now.parked;
+      if (now.renewed) light.renew();
     }
-    far?.arena?.follow(camera.position);
-    far?.water?.setRange(r);
-    showDrives.value = architecture.visible;
-    if (trees.frontage)
-      trees.frontage.visible = architecture.visible && !paths.snow.value;
-    paths.courts.visible = paths.sidewalk.visible = r < 165;
-    if (close) close.visible = r < 165;
-    fronts.visible = r < 165;
-    if (poles) poles.visible = showSigns && r < 165;
-    bikeRoutes.visible = paths.bikes && r >= 115;
-    bikeRoutes.material.linewidth = r > 1800 ? 2.8 : 4.5;
-    bikeRoutes.material.depthTest = r < 430;
     camera.updateMatrixWorld();
-    if (far?.monuments.view(camera.position)) light.renew();
+    for (const { far } of up) if (far?.monuments.view(camera.position)) light.renew();
     light.follow(t.x, t.y, t.z, walking ? 20 : r);
     camera.fov = me()
       ? gameLens
@@ -1287,33 +988,33 @@ export async function start(
     camera.near = walking ? 0.07 : Math.max(0.35, r / 100);
     camera.far = Math.max(4000, r * 3 + 3000);
     camera.updateProjectionMatrix();
-    paths.grass.follow(camera, y(camera.position.x, camera.position.z));
-    wall?.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
-    const turned = sight.update(camera, walking && municipalOn);
+    // The lawns on both sides of an edge look the same in both maps, so one part grows the grass for all.
+    const below = partAt(camera.position.x, camera.position.z);
+    for (const { paths } of up) {
+      if (paths === below.paths) paths.grass.follow(camera, y(camera.position.x, camera.position.z));
+      else paths.grass.visible = false;
+    }
+    for (const wall of walls.values()) wall.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
+    const turned = sight.update(camera, walking && shown.municipal);
     unscreened ||= turned;
+    if (turned) city?.look(sight, camera.far);
     motion.moving =
       !camera.position.equals(stood) || !camera.quaternion.equals(faced);
     stood.copy(camera.position);
     faced.copy(camera.quaternion);
-    blocks.outfit.look(sight, architecture);
     // A view that comes to rest gets back the parts a moving one can spare.
     const share = dirty ? 0.5 : 0.2,
       settled = share !== fineness.share;
     fineness.share = share;
-    if (architecture.visible && (turned || changed || arrived || building || settled))
-      architecture.look(
-        sight,
-        (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) /
-          render.domElement.height,
-      );
-    if (trees.visible) trees.look(sight, dirty);
+    const pixel = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / render.domElement.height;
+    for (const part of up) part.look(sight, pixel, dirty, turned || changed || arrived || building || settled);
     // The light of the lamps has its own small share of a frame, as it leaves no shadow to renew.
     if (life.lightUp(t.x, t.z, opening ? 6 : day.light.lamps > 0 ? 1.2 : 0.5)) lens.reset();
     if (dirty) {
       // The fronts and the street are dressed in turns, each within a frame.
       if (!arrived) {
         life.follow(camera, sight, t.x, t.z, r);
-        lanes.follow(t.x, t.z, r);
+        for (const { lanes } of up) lanes.follow(t.x, t.z, r);
         // What stands on the street is built in the time a frame can spare.
         // A frame that sorts the view anew has none, unless that goes on for long.
         idled = motion.moving && !opening && turned && idled < 3 ? idled + 1 : 0;
@@ -1330,8 +1031,9 @@ export async function start(
       } else if (untidy && (!turned || ++untidy > 6)) {
         // The rest of what goes with it can wait for a quieter frame.
         lighten(world);
+        sendSoon();
         knowing = knowingIn(world);
-        fixed = fixtures(solids);
+        fixed = fixtures(solids());
         unscreened = true;
         untidy = 0;
       }
@@ -1343,44 +1045,39 @@ export async function start(
         unscreened = overdue = false;
       } else overdue = unscreened;
       lens.reset();
-      mirroring = lit && Boolean(far?.water?.reflect(render, world, camera, [
-        paths.grass,
-        bikeRoutes,
-        ...(wall ? [wall] : []),
-      ], walking));
+      const others = [...up.flatMap(({ paths, bikeRoutes }) => [paths.grass, bikeRoutes]), ...walls.values()];
+      mirroring = lit && up.map(({ far }) => Boolean(far?.water?.reflect(render, world, camera, others, walking))).some(Boolean);
     }
     lit = true;
     const casting = light.refresh(render, work.waiting(), motion.moving || (life.playing() && !paused));
     if (casting) lens.reset();
     if (dirty || casting || cast) hideUnseen(knowing, camera, casting);
     cast = casting;
-    const shining = wall?.flow(dt, time, dirty && !paused, walking ? outline.away : undefined) ?? false,
-      flowing = (far?.water?.flow(camera, time, dirty) ?? false) || shining;
-    far?.water?.frame(lens.taken);
+    const glowing = [...walls.values()].map((wall) => wall.flow(dt, time, dirty && !paused, walking ? outline.away : undefined)).some(Boolean),
+      rippling = up.map(({ far }) => far?.water?.flow(camera, time, dirty) ?? false).some(Boolean),
+      flowing = rippling || glowing;
+    for (const { far } of up) far?.water?.frame(lens.taken);
     const improving = lens.take(world, camera, light.frame, flowing, dirty, busy, beat.span);
-    if (bound) return depart(bound);
     if (dirty) unkept = true;
     // Copying the picture waits for the chip, so it is left until there is nothing more to draw.
     else if (unkept && whole && (!improving || (flowing && lens.taken > 12))) {
       unkept = false;
       keep(sessionStorage, canvas, {
         address: addressOf(location),
-        season: current,
+        season: shown.season,
         hour: day.clock.hour,
         stance: stance(),
       });
     }
     if (improving) {
-      if (flowing) setTimeout(proceed, far?.water?.beat ?? 1000 / 30);
+      if (flowing) setTimeout(proceed, up.find(({ far }) => far?.water)?.far!.water!.beat ?? 1000 / 30);
       else proceed();
     }
     canvas.dataset.frames = String(lens.taken);
     const waiting =
-      architecture.waiting() ||
-      blocks.waiting(90) ||
-      work.waiting();
+      up.some(({ architecture, blocks }) => architecture.waiting() || blocks.waiting(90)) || work.waiting();
     // Something missing right beside the viewer is worth telling apart.
-    const bare = waiting && (!architecture.settled(30) || blocks.waiting(30));
+    const bare = waiting && up.some(({ architecture, blocks }) => !architecture.settled(30) || blocks.waiting(30));
     canvas.dataset.waiting = bare ? "beside" : waiting ? "yes" : "no";
     frames++;
     // The streets around a car never come to rest.
@@ -1409,29 +1106,21 @@ export async function start(
       );
       dirty = false;
     }
-    if (architecture.eager() || arrived || turned || untidy || unscreened || mirroring || work.waiting() || takeovers.busy) turn();
+    if (up.some(({ architecture }) => architecture.eager()) || arrived || turned || untidy || unscreened || mirroring || work.waiting() || takeovers.busy) turn();
     busy = performance.now() - began;
   }
-  /** The parts of the scene that were not asked yet for what gives way in them. */
-  const unasked = new Set<(breaker: Breaker) => Breakables | undefined>([
-    lanes.breakables,
-    (breaker) => far?.park?.breakables(breaker),
-    () => far?.monuments.fences.breakables(),
-    life.breakables,
-    life.rentals,
-    life.fuel,
-    life.worksites,
-    (breaker) => fronts.breakables(breaker, architecture.sample().material, (post) => roads!.solid.post(post)),
-  ]);
+  /** What was not asked yet for what gives way in it, and the part of the city it belongs to. */
+  const unasked = new Map<(breaker: Breaker) => Breakables | undefined, Quarter>();
   /** Puts what gives way in the path of the cars as soon as each part of the scene knows its own. */
   function gatherBreakables() {
-    for (const part of unasked) {
-      const found = part(wreck!.breaker);
+    for (const [ask, part] of unasked) {
+      const { roads } = part;
+      const found = roads && ask(wreck!.breaker(part.slug));
       if (!found) continue;
-      unasked.delete(part);
-      roads!.fence(found.walls ?? []);
-      for (const post of found.posts ?? []) roads!.solid.post(post);
-      if (found.near) roads!.ask(found.near);
+      unasked.delete(ask);
+      roads.fence(found.walls ?? []);
+      for (const post of found.posts ?? []) roads.post(post);
+      if (found.near) roads.ask(found.near);
       wreck!.expect(found.samples);
       void poised(wreck!);
     }
@@ -1447,9 +1136,9 @@ export async function start(
       const mass = wheel?.at.car === a ? wheel.at.me.mass : 1.5;
       const by = { ...body(x + nx * 1.5, z + nz * 1.5, 0, 2, 1, 1.4, mass), vx, vz };
       const blow = { at: [x, z] as Point, floor, out, hard, by };
-      for (const part of [architecture.trims, fronts]) taken.push(...part.smash(blow, wreck!.breaker));
+      for (const { slug, architecture, fronts } of up) for (const part of [architecture.trims, fronts]) taken.push(...part.smash(blow, wreck!.breaker(slug)));
       if (hard < 5 || roads!.solid.house([x + nx * 0.4, z + nz * 0.4], [x - nx * 0.6, z - nz * 0.6]) === 1) continue;
-      const [u, w] = architecture.trims.front([x, z], out) ?? [x, z];
+      const [u, w] = up.map(({ architecture }) => architecture.trims.front([x, z], out)).find(Boolean) ?? [x, z];
       wounds!.leave([u + nx * 0.02, floor + 0.62, w + nz * 0.02], out, hard);
       wreck!.crumbs([u, floor + 0.7, w], out, hard);
       for (let k = 0; k < (phone ? 3 : 6); k++)
@@ -1460,15 +1149,15 @@ export async function start(
   /** What was broken flies about and comes to rest. */
   function crumble(dt: number) {
     if (unasked.size) gatherBreakables();
-    if (wheel) architecture.trims.follow(wheel.at.me.x, wheel.at.me.z, 80, crew.trims);
-    const blow = wreck!.strike([...roads!.solid.broken(), ...runInto()], paths.snow.value > 0.5);
+    if (wheel) for (const { architecture, trims } of up) architecture.trims.follow(wheel.at.me.x, wheel.at.me.z, 80, trims);
+    const blow = wreck!.strike([...roads!.solid.broken(), ...runInto()], snow.value > 0.5);
     if (blow) {
       heard?.breaks(blow.stuff, blow.hard);
       if (!calm) wheel?.at.camera.shake(Math.min(9, blow.hard * 0.45));
       changed = true;
     }
     if (wreck!.advance(dt)) light.renew();
-    for (const at of life.torn()) embers!.fly(phone ? 18 : 40, at, [0, 0.6, 0], 2.4, roads!.level(at[0], at[2]));
+    for (const at of up.flatMap(({ side }) => side.torn())) embers!.fly(phone ? 18 : 40, at, [0, 0.6, 0], 2.4, roads!.level(at[0], at[2]));
   }
   /** Someone was hit: it is heard, and felt by whoever did it or was hit. */
   function feel(knock: Knock) {
@@ -1500,12 +1189,12 @@ export async function start(
       if (clash.a !== wheel?.at.car && clash.b !== wheel?.at.car) heard?.clash(clash, clash.hard);
     }
     if (!wheel && timber?.advance(dt)) light.renew();
-    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.breaker.lying());
+    const honks = life.advance(dt, wheel?.at, x, z, sight, light, pile!, here(), wreck!.lying());
     for (const by of honks) heard?.honk(by);
     for (const knock of life.knocks()) feel(knock);
     heard?.around(dt, { x: camera.position.x, z: camera.position.z, yaw }, {
       passers: life.passers(),
-      season: current,
+      season: shown.season,
       night: day.light.night,
       crossing: life.crossing(x, z),
       foot: wheel || foot?.doing === "enter" ? undefined : roads!.under(x, z),
@@ -1535,29 +1224,10 @@ export async function start(
     at.unseen = wheel.at.camera.view === "bonnet" && !joining;
     return at;
   }
-  // Stairs, porches and balconies come by the square of the yards they stand in.
-  const treads = floors((x, z) => roads!.level(x, z)),
-    trodden = new Set<string>();
+  const treads = floors((x, z) => roads!.level(x, z));
   /** Benches, and the steps of stairs that are there so far. */
-  const sat = benches(data.jarry.items?.BNC ?? []);
-  const seats = (x: number, z: number, room: number) =>
-    sat.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room);
-  function climb(x: number, z: number) {
-    for (const dx of [-30, 30])
-      for (const dz of [-30, 30]) {
-        const [i, j] = [Math.floor((x + dx) / 80), Math.floor((z + dz) / 80)],
-          key = i + "," + j;
-        if (trodden.has(key)) continue;
-        trodden.add(key);
-        crew.floors(i, j).then(
-          (found) => {
-            treads.lay(found);
-            sat.push(...stoops(found, treads.under));
-          },
-          () => trodden.delete(key),
-        );
-      }
-  }
+  const seats = (x: number, z: number, room: number) => up.flatMap((q) => q.seats(x, z, room));
+  const climb = (x: number, z: number) => up.forEach((q) => q.climb(x, z, treads));
   let walker: Player | undefined;
   /** Readies the one who walks. Says no until their shape has come. */
   function rouse() {
@@ -1685,10 +1355,11 @@ export async function start(
     if (at.sign !== helmed.sign || at.dead !== helmed.dead) tellHelm();
     roughen(Math.round((life.street()?.fleet.marks?.harm(at.car)?.faults.radio ?? 0) * 4) / 4);
     const { gauges } = at,
-      winter = paths.snow.value > 0.5;
+      winter = snow.value > 0.5;
     let hit = knock;
-    for (const [kind, row] of [...things!.struck(at.me), ...life.struck(at.me)]) {
-      life.knockOver(kind, row, at.me);
+    const loose = up.flatMap(({ side, things }) => [...(things?.struck(at.me) ?? []), ...side.struck(at.me)].map((one): [StreetSide, ...typeof one] => [side, ...one]));
+    for (const [side, kind, row] of loose) {
+      life.knockOver(side, kind, row, at.me);
       sound.fell(kind, at.pace);
       hit = Math.max(hit, knockedOver(kind, at.me));
       changed = true;
@@ -1787,33 +1458,10 @@ export async function start(
     window.addEventListener(act, speak, { capture: true, passive: true, signal });
   let equipped: Promise<void> | undefined;
   /** Readies what a car can meet and break, a little at a time. */
-  async function equip(roads: DrivenTown, street: NonNullable<ReturnType<typeof life.street>>) {
-    const turn = breath();
-    await turn.take();
-    roads.ask((i, j) =>
-      far?.monuments && crew.solids(i, j).then(({ walls, yards, posts, low, fences }) => {
-        const rails = architecture.trims.low(low, wreck!.breaker);
-        return { posts: [...posts, ...rails.posts], walls: [...walls, ...architecture.fences(yards, wreck!.breaker), ...rails.walls, ...far!.monuments.fences.walls(fences, wreck!.breaker)] };
-      }),
-    );
-    roads.ask((i, j) => city && Promise.resolve({ posts: city.posts(i, j, 80) }));
-    roads.ask((i, j) => {
-      const park = far?.park;
-      if (!park) return;
-      return new Promise((done) => {
-        work.give(`playground ${i} ${j}`, (function* () {
-          done(yield* park.structures(i, j));
-        })());
-      });
-    });
-    // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
-    for (const { x, z, height, index, girth } of trees.yards) {
-      if (turn.due()) await turn.take();
-      if (height > 1.5 && roads.under(x, z) !== "road" && !street.fleet.nearby(x, z, 3.2).length)
-        roads.solid.post([x, z, trunkOf(height), { index, girth }]);
-    }
+  async function equip(roads: WholeTown, street: NonNullable<ReturnType<typeof life.street>>) {
+    await breath().take();
     air = fallout(phone);
-    timber = lumber(trees, air, roads.level, architecture.shrubs);
+    timber = wholeWoods(() => up, air);
     await poised(air);
     world.add(air);
     wreck = wreckage(phone, roads.level, air, () => embers, {
@@ -1823,12 +1471,27 @@ export async function start(
     wounds = scars(phone);
     await poised(wounds);
     world.add(wounds);
-    life.wired(lanes);
-    gatherBreakables();
-    wreck.expect([architecture.sample()]);
+    wreck.expect([up[0].architecture.sample()]);
     await poised(wreck);
     world.add(wreck);
+    await Promise.all(up.map(enterPart));
+    gatherBreakables();
     changed = true;
+  }
+  /** Readies the streets of a part of the city for someone who plays. */
+  async function enterPart(part: Quarter) {
+    const { fleet } = life.street()!;
+    // There are as many trees to ask for as cars, so the cars are sorted by the square they stand in.
+    const cars = bySquare(fleet.nearby(0, 0, Infinity), (n) => [fleet.row(n)[0], fleet.row(n)[2]]),
+      room = 3.2;
+    const taken = (x: number, z: number) => {
+      for (let u = Math.floor((x - room) / yard); u <= Math.floor((x + room) / yard); u++)
+        for (let v = Math.floor((z - room) / yard); v <= Math.floor((z + room) / yard); v++)
+          if (cars(u, v).some((n) => Math.abs(fleet.row(n)[0] - x) < room && Math.abs(fleet.row(n)[2] - z) < room)) return true;
+      return false;
+    };
+    await part.enter(roads!, { air: air!, breaker: wreck!.breaker(part.slug), level: roads!.level, taken });
+    if (up.includes(part)) for (const ask of part.breakables()) unasked.set(ask, part);
   }
   /** Gets into the nearest parked car. Says whether there was one. */
   async function drive(reach = 60, mute = false) {
@@ -1836,21 +1499,13 @@ export async function start(
     // Phones only play what was started by the tap itself.
     const sound = mute ? noSound() : (heard ??= carSound());
     sound.wake();
-    if (!opening) {
-      const { x, z } = target();
-      // The car is taken on the map where the streets around it are.
-      if ((bound = entered(zone, neighbours, x, z))) {
-        turn();
-        return true;
-      }
-    }
     /** Nobody drives after all. */
     const silence = () => {
       if (life.playing()) return;
       sound.stop();
       heard = undefined;
     };
-    await life.bikes;
+    await up[0].side.bikes;
     // Starting the sound takes the browser a while, so the streets wait for the next turn.
     await breath().take();
     const street = life.street(),
@@ -1862,7 +1517,6 @@ export async function start(
     await enliven(street);
     const onRoad = (x: number, z: number) => roads!.under(x, z) === "road";
     const car =
-      life.guest() ??
       carToTake(street.fleet, x, z, reach, onRoad) ??
       (reach < 60
         ? undefined
@@ -1872,7 +1526,7 @@ export async function start(
       return false;
     }
     // The first car of a visit is looked at the longest.
-    if (opening && !arrival) street.fleet.spruce?.(car);
+    if (opening) street.fleet.spruce?.(car);
     const [u, , v] = street.fleet.row(car);
     await life.wake(roads!, u, v, car, seats);
     if (signal.aborted || wheel) {
@@ -1882,25 +1536,26 @@ export async function start(
     sit(car, sound, mute);
     return true;
   }
+  let leaveOpen: (() => void) | undefined;
+  /** The plain city is a map without any ground of its own, which stands beside the others and is told anew when one of them comes or goes. */
+  function openStreets() {
+    if (!roads) return;
+    leaveOpen?.();
+    const heights = Object.assign([], { cells: [-9, -9] as Point });
+    const plain = drivenTown({ heights, walk: [], road: [], junction: [] }, (x, z) => city?.near(x, z) ?? [], [], undefined, undefined, undefined, roads.solid);
+    plain.ask((i, j) => {
+      const posts = city?.posts(i, j, 80);
+      return posts && Promise.resolve({ posts });
+    });
+    leaveOpen = roads.join({ town: plain, heights, closed: () => false });
+  }
   /** Readies the streets for someone who plays. */
   async function enliven(street: NonNullable<ReturnType<typeof life.street>>) {
-    roads ??= drivenTown(
-      { ...data, unwalked: street.things.unwalked },
-      (x, z) => [
-        ...(around.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) ?? []).map(({ b }) => b),
-        ...(city?.near(x, z) ?? []),
-      ],
-      [
-        ...trunks(data.trees, forest.records.map(([, girth]) => girth)),
-      ],
-      undefined,
-      (x, z) =>
-        inside([x, z], data.jarry.pond) ||
-        Boolean(far?.solid(x, z)),
-      () => city && { ground: city.ground, reach: city.reach, holds: beyondZone },
-    );
+    if (!roads) {
+      roads = wholeTown(obstacles(), () => city && { ground: city.ground, closed: city.closed, holds: beyondZone });
+      openStreets();
+    }
     await (equipped ??= equip(roads, street));
-    things ??= lightThings(street.things);
     if (!trail) {
       trail = whirl(phone);
       trail.add((embers = sparks(phone)));
@@ -1910,40 +1565,11 @@ export async function start(
     }
   }
   // Snow and ice take half of the grip.
-  const hold = () => (paths.snow.value > 0.5 ? 0.5 : 1);
+  const hold = () => (snow.value > 0.5 ? 0.5 : 1);
   /** What crashes do from now on. */
   function brace({ fleet }: NonNullable<ReturnType<typeof life.street>>) {
     pile ??= pileup(fleet, roads!, hold, life.speedOf);
     debris ??= aftermath(fleet, pile, air!, embers!, roads!.level, trail!.puff);
-  }
-  /** Goes on with the car, or on foot, as someone was in the other area. */
-  async function goOn({ car, foot: walked, spot, sound, stance }: Arrival) {
-    if (stance) return sound?.pause(false);
-    if (walked) {
-      await life.bikes;
-      const street = life.street();
-      if (!street || signal.aborted) return;
-      await enliven(street);
-      await life.wake(roads!, ...spot, -1, seats);
-      signal.throwIfAborted();
-      brace(street);
-      // Their shape comes with the people, a moment later.
-      for (const until = performance.now() + 15_000; !life.star() && performance.now() < until; signal.throwIfAborted())
-        await new Promise((next) => setTimeout(next, 30));
-      const who = rouse();
-      if (!who) return;
-      foot = who;
-      who.land(spot, walked.heading);
-      who.camera.hung = walked.camera;
-      tellHelm();
-    } else {
-      await drive(60, !sound);
-      if (!car || !wheel) return;
-      Object.assign(wheel.at.me, structuredClone(car.motion));
-      wheel.at.camera.hung = car.camera;
-    }
-    sound?.pause(false);
-    refresh();
   }
   /** Someone is at the wheel of a car from now on. */
   function sit(car: number, sound: CarSound, mute: boolean) {
@@ -2085,11 +1711,6 @@ export async function start(
     if (!walking) orbit.update();
     turn();
   }
-  function nearest(roof: Roof, x: number, z: number) {
-    return facades(roof).sort(
-      (a, b) => distance(a, x, z) - distance(b, x, z),
-    )[0];
-  }
   function inspect(p: Pole) {
     select({ x: p.x, z: p.z, name: "Pole " + p.id, pole: p });
   }
@@ -2100,17 +1721,6 @@ export async function start(
     camera.position.y = orbit.target.y + 0.38;
     orbit.update();
     inspect(p);
-  }
-  function publicTree(index: number): Place {
-    const [x, z] = data.trees[index],
-      tree = treeInfo(forest, index);
-    return {
-      x,
-      z,
-      tree,
-      name: tree.name,
-      scale: Math.max(16, tree.height * (camera.aspect < 0.8 ? 2.85 : 2.15)),
-    };
   }
   function go(row: Place) {
     if (row.tree) {
@@ -2166,25 +1776,7 @@ export async function start(
     if (place?.roof && inspectFront(place)) return;
     let x = px,
       z = pz;
-    const b =
-      place?.roof ||
-      hits.find(
-        ({ b, r }) =>
-          Math.hypot(px - b.center[0], pz - b.center[1]) < r &&
-          inside([px, pz], b.rings),
-      )?.b;
-    let f = place?.face ?? (b && nearest(b, x, z));
-    if (!place && !f) {
-      const faces = hits
-        .filter(
-          ({ b, r }) => Math.hypot(b.center[0] - x, b.center[1] - z) < r + 14,
-        )
-        .flatMap(({ b }) => facades(b));
-      const best = faces.sort(
-        (a, b) => distance(a, x, z) - distance(b, x, z),
-      )[0];
-      if (best && distance(best, x, z) < 12) f = best;
-    }
+    const f = place?.face ?? (place?.roof ? partAt(x, z).nearestFace(place.roof, x, z) : up.map((q) => q.frontAt(x, z)).find(Boolean));
     lensAngle = 0;
     yaw = orbit.getAzimuthalAngle();
     pitch = 0.08;
@@ -2195,7 +1787,7 @@ export async function start(
       pitch = place?.face ? 0.29 : 0.04;
     }
     if (!outside(x, z)) {
-      const atPond = inside([x, z], data.jarry.pond);
+      const atPond = up.some(({ data }) => inside([x, z], data.jarry.pond));
       outer: for (let r = 1; r < 90; r++)
         for (let a = 0; a < 6.28; a += 0.32) {
           const u = x + r * Math.cos(a),
@@ -2227,19 +1819,13 @@ export async function start(
     const face =
       (!row.shop && mainFace(roof, row.name)) ||
       row.face ||
-      nearest(roof, row.x, row.z);
+      partAt(row.x, row.z).nearestFace(roof, row.x, row.z);
     if (!face) return false;
-    const fit = row.shop ? undefined : byName.get(row.name);
+    const part = partAt(row.x, row.z),
+      fit = row.shop ? undefined : part.drawings.get(row.name);
     const f = fit ? { ...face, a: fit.a, b: fit.b } : face;
     const h = row.shop ? 4.6 : (fit?.height ?? frontHeight(roof, face));
-    const eye = streetEye(
-      f,
-      h,
-      camera.aspect,
-      data.trees,
-      streets.poles,
-      outside,
-    );
+    const eye = part.eyeFor(f, h, camera.aspect, outside);
     if (!eye) return false;
     navigation.cancel();
     goHome();
@@ -2268,9 +1854,10 @@ export async function start(
     return true;
   }
   function overview() {
+    const { middle } = plotOf(place);
     orbitAt(
-      -30,
-      0,
+      middle[0] - 30,
+      middle[1],
       Math.max(3820, Math.min(12500, 4380 / camera.aspect)),
       0,
       0.025,
@@ -2372,54 +1959,42 @@ export async function start(
         ),
         camera,
       );
-      const hit = touched(ray.ray, standing);
-      if (poles?.visible) {
-        const pole = pickPole(
-          ray,
-          poles,
-          camera,
-          canvas.clientWidth,
-          canvas.clientHeight,
-          hit?.distance ?? Infinity,
-        );
+      const [hit] = up.flatMap((q) => q.hit(ray.ray) ?? []).sort((a, b) => a.distance - b.distance);
+      for (const { poles } of up) {
+        if (!poles?.visible) continue;
+        const pole = pickPole(ray, poles, camera, canvas.clientWidth, canvas.clientHeight, hit?.distance ?? Infinity);
         if (pole) {
           inspect(pole);
           return;
         }
       }
-      const works = life.works(ray.ray, hit?.distance ?? Infinity);
+      const works = up.map(({ side }) => side.works(ray.ray, hit?.distance ?? Infinity)).find(Boolean);
       if (works) {
         select(toldPlace(works));
         return;
       }
-      const station = life.rented(ray.ray, hit?.distance ?? Infinity);
+      const station = up.map(({ side }) => side.rented(ray.ray, hit?.distance ?? Infinity)).find(Boolean);
       if (station) {
         select({ x: station.x, z: station.z, name: station.name, station });
         return;
       }
-      if (fronts.visible && hit) {
+      if (hit) {
         const { x, y, z } = hit;
-        const shop = fronts.at(x, y, z);
+        const shop = up.map(({ fronts }) => fronts.visible && fronts.at(x, y, z)).find(Boolean);
         if (shop) {
           select(shop);
           return;
         }
       }
-      if (trees.visible && (walking || orbit.getDistance() < 155)) {
-        const index = pickTree(
-          data.trees,
-          forest,
-          ray.ray,
-          y,
-          hit?.distance ?? Infinity,
-        );
-        if (index !== undefined) {
-          select(publicTree(index));
+      if (shown.trees && (walking || orbit.getDistance() < 155))
+        for (const part of up) {
+          const index = pickTree(part.data.trees, part.forest, ray.ray, y, hit?.distance ?? Infinity);
+          if (index === undefined) continue;
+          select(part.publicTree(index, camera.aspect));
           return;
         }
-      }
-      if (paths.bikes) {
-        const result = pickRoute([p.x, p.y], streets.routes, ([x, z]) => {
+      if (soil.bikes) {
+        const result = pickRoute([p.x, p.y], up.flatMap(({ streets }) => streets.routes), ([x, z]) => {
           const pos = new T.Vector3(x, y(x, z) + 0.16, z).project(camera);
           if (pos.z < 0 || pos.z > 1) return;
           return [
@@ -2436,9 +2011,8 @@ export async function start(
         select(null);
         return;
       }
-      const roof = data.buildings[hit.which],
-        { x, z } = hit;
-      const face = nearest(roof, x, z);
+      const { roof, x, z } = hit;
+      const face = partAt(x, z).nearestFace(roof, x, z);
       const name = face?.address || roof.addresses[0] || "Roof " + roof.id;
       select({ x, z, name, face, roof });
     },
@@ -2529,9 +2103,12 @@ export async function start(
     options,
   );
   resize();
-  const query = new URLSearchParams(location.search).get("q");
-  // Not every number of a street is on the map.
-  const result = query ? [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => [...cornersOf(streets.names, words), ...search(rows, words)])[0] : undefined;
+  /** The place that some words ask for in a part of the city. Not every number of a street is on the map. */
+  const sought = (part: Quarter, query: string) => [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => [...part.corners(words), ...search(part.rows, words)])[0] as Place | undefined;
+  const query = params.get("q");
+  const [first] = up,
+    { streets, data } = first;
+  const result = query ? sought(first, query) : undefined;
   const specific = streets.poles.find(
     (p) => p.id === Number(params.get("pole")),
   );
@@ -2541,16 +2118,19 @@ export async function start(
   const route = streets.routes.find(
     (r) => r.id === Number(params.get("route")),
   );
-  const destination = shops.find((s) => s.shop.key === params.get("shop"));
+  const destination = first.shops.find((s) => s.shop.key === params.get("shop"));
   const locationKey = params.get("tree");
+  const [treeX, treeZ] = (locationKey ?? "").split(",").map(Number);
   const treeIndex = locationKey
-    ? data.trees.findIndex(([x, z]) => x + "," + z === locationKey)
+    ? data.trees.findIndex(([x, z]) => Math.hypot(x - first.plot.middle[0] - treeX, z - first.plot.middle[1] - treeZ) < 0.01)
     : -1;
   // A shared view: x, z, distance, direction and tilt, or an eye at street level.
   const stand = (params: URLSearchParams) => {
     const view = params.get("at")?.split(",").map(Number);
     if (!view || view.length < 3 || !view.every(Number.isFinite)) return false;
-    const [x, z, range, angle = -0.38, tilt = 0.75] = view;
+    const [u, v, range, angle = -0.38, tilt = 0.75] = view,
+      { middle } = plotOf(areaOf(params.toString()));
+    const [x, z] = [u + middle[0], v + middle[1]];
     if (params.get("view") === "street") {
       orbitAt(x, z, 20, angle);
       walk();
@@ -2564,7 +2144,25 @@ export async function start(
     return true;
   };
   // Back and forward return to the view of each address.
-  window.addEventListener("popstate", () => areaOf(location.search) === area && stand(new URLSearchParams(location.search)), { signal });
+  window.addEventListener(
+    "popstate",
+    () => {
+      const params = new URLSearchParams(location.search);
+      if (!stand(params) && params.get("q")) void travel(areaOf(location.search), params.get("q")!);
+    },
+    { signal },
+  );
+  /** Goes to a place in an area, which may have to come up first. */
+  async function travel(to: Area, words: string) {
+    visited = to.slug;
+    if (!up.some((q) => q.slug === to.slug)) notice(`${to.name}…`);
+    const part = await raisePart(plotOf(to));
+    if (visited !== to.slug || signal.aborted) return;
+    visited = undefined;
+    const found = part && sought(part, words);
+    if (!found) return notice(`${words} is not on the map of ${to.name}`);
+    go(found);
+  }
   if (seat) {
     const [x, z] = seat;
     orbitAt(x, z, 20);
@@ -2574,12 +2172,12 @@ export async function start(
   } else if (resumed?.stance) resume(resumed.stance);
   else if (stand(params)) refresh();
   else if (treeIndex >= 0) {
-    const tree = publicTree(treeIndex);
+    const tree = first.publicTree(treeIndex, camera.aspect);
     go(tree);
     select(tree);
   } else if (destination) go(destination);
   else if (route) {
-    paths.bikes = true;
+    soil.bikes = true;
     const [x, z] = routeCenter(route);
     go({ name: route.name, x, z, route });
   } else if (specific) focusPole(specific);
@@ -2595,7 +2193,7 @@ export async function start(
           target: [u, v],
         } = entranceView(result.face);
         if (outside(x, z)) {
-          camera.position.set(x, pavementHeight(data.heights, x, z) + 1.72, z);
+          camera.position.set(x, land.at(x, z) + 1.72, z);
           life.land([x, z], [result.face.a, result.face.b]);
           yaw = Math.atan2(x - u, z - v);
           pitch = -0.19;
@@ -2604,19 +2202,23 @@ export async function start(
       }
     }
   } else if (location.hash === "#overview") overview();
-  else orbitAt(...area.start, 365, -0.7, 0.91);
+  else orbitAt(...startOf(area), 365, -0.7, 0.91);
   signal.addEventListener("abort", () => {
     heard?.stop();
     motors.stop();
     cancelAnimationFrame(listening);
     cancelAnimationFrame(frame);
     orbit.dispose();
-    texture.dispose();
     plateSheet.texture.dispose();
-    paths.dispose();
-    far?.water?.drain();
-    trees.dispose();
-    fronts.dispose();
+    soil.dispose();
+    stage.foliage.dispose();
+    for (const { texture, paths, far, trees, fronts } of up) {
+      texture.dispose();
+      paths.dispose();
+      far?.water?.drain();
+      trees.dispose();
+      fronts.dispose();
+    }
     world.traverse((m) => {
       if (m instanceof T.Mesh) {
         m.geometry.dispose();
@@ -2633,35 +2235,35 @@ export async function start(
     // The chip gives back what it holds at once, not when the page tidies up some day.
     render.forceContextLoss();
   });
-  setSeason(resumed?.season ?? seasonFrom(params.get("season")));
+  setSeason(shown.season);
   // Every shader is asked for before the first picture, which then need not wait for any.
   const prepared = Promise.all([...poisedEarly, poised(world)]);
   if (hasty) {
     ready = true;
     draw(performance.now());
-    await Promise.all([arrival ? goOn(arrival) : drive(60, true), prepared]);
+    await Promise.all([drive(60, true), prepared]);
     // The street close by has to stand before anyone sees it.
     while (
-      !architecture.settled(near) ||
-      blocks.waiting(60) ||
+      !first.architecture.settled(near) ||
+      first.blocks.waiting(60) ||
       work.waiting()
     ) {
       await new Promise((next) => setTimeout(next, 16));
       signal.throwIfAborted();
     }
   } else {
-    blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
-    await Promise.all([blocks.first(), furnishFar(), sharpened, prepared]);
+    first.blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
+    await Promise.all([first.blocks.first(), first.furnishFar(true), first.sharpened, prepared]);
   }
   signal.throwIfAborted();
   await lens.prepare(world, camera);
   signal.throwIfAborted();
   opening = false;
+  spare.share = 0.33;
   ready = true;
-  settled.abort();
   if (hasty) {
     uncover();
-    surround(target().x, target().z);
+    first.surround(target().x, target().z, false);
   }
   document.fonts.ready.then(() => {
     stamps.clear();
@@ -2669,45 +2271,40 @@ export async function start(
   });
   changed = dirty = true;
   if (!frame) draw(performance.now());
-  life.bikes.then(() => {
-    solids.push(...life.markings());
-    refresh();
-  });
+  first.side.bikes.then(refresh);
   // The rest of the city follows the first picture.
   const beyond = async () => {
     if (hasty) {
       await new Promise((next) => setTimeout(next, 400));
-      await furnishFar();
+      await first.furnishFar(false);
     }
-    neighbours = await neighboursOf(area, noted);
-    return cityAround(
-      phone,
-      paths.snow,
-      signal,
-      (x, z) => pavementHeight(data.heights, x, z),
-      trees.crowns,
-    );
+    zones = await zonesOf(async (path) => {
+      const file = await fetch(path, { signal });
+      return file.ok ? file.json() : undefined;
+    });
+    signal.throwIfAborted();
+    outline = border(wholeZone(() => zones));
+    return openCity("/island", { snow, phone, signal, poised, changed: changes });
   };
   beyond()
     .then(async (beyond) => {
-      const glow = zoneWall(zone, (x, z) => pavementHeight(data.heights, x, z), phone, (x, z) => !goesOn(neighbours, x, z));
-      await poised(beyond);
-      await poised(glow);
-      signal.throwIfAborted();
       city = beyond;
-      wall = glow;
-      world.add(city, wall);
-      paths.outside(beyond.streets, beyond.level);
-      life.beyond(beyond.level);
-      solids.push(city);
+      land.surround(city.ground);
+      city.detail(up.map(({ plot, data }) => ({ quarter: beyond.quarter(plot.area.quartier), heights: data.heights })));
+      world.add(city.group);
+      const { x, z } = target();
+      city.follow(x, z, walking ? 0 : orbit.getDistance());
+      openStreets();
+      for (const part of up) {
+        part.side.settle();
+        void enwall(part);
+      }
       canvas.dataset.city = "";
-      light.renew();
-      refresh();
+      changes(true);
     })
     .catch((error) => {
       if (!signal.aborted) console.warn("City beyond unavailable", error);
     })
-    .then(() => letGo(kitOf(area.base, phone)))
     // Then come the models of cars that are rare enough to wait.
     .then(() => life.complete())
     .then(refresh, (error) => {
@@ -2715,68 +2312,83 @@ export async function start(
     });
   return {
     setSeason,
-    rows,
+    /** The areas that stand, whose places can be searched. */
+    get areas() {
+      return up.map(({ plot }) => plot.area);
+    },
+    get rows() {
+      return up.flatMap(({ rows }) => rows);
+    },
     /** The street corners that some words ask for. */
-    corners: (words: string) => cornersOf(streets.names, words),
+    corners: (words: string) => up.flatMap((q) => q.corners(words)),
+    travel,
     /** Places worth a look, for whoever searches for nothing yet. */
-    explore,
+    get explore() {
+      return up.flatMap(({ explore }) => explore);
+    },
     /** Where the drawing of particular places comes from. */
-    about,
+    get about() {
+      return up.flatMap(({ about }) => about);
+    },
     /** Metres of bike routes. */
-    bikeLength: streets.routes.reduce((sum, r) => sum + r.length, 0),
-    drawings: [...byName.keys()],
+    get bikeLength() {
+      return up.flatMap(({ streets }) => streets.routes).reduce((sum, r) => sum + r.length, 0);
+    },
+    drawings: [...first.drawings.keys()],
     go,
     startedWalking: walking,
     inspect: inspectFront,
-    inferred: (row: Place) => {
-      const wall = (row.roof && mainFace(row.roof, row.name)) ?? row.face;
-      return (
-        (wall &&
-          elevations.get(wall)?.openings.filter((p) => p.inferred).length) ??
-        0
-      );
-    },
+    inferred: (row: Place) => partAt(row.x, row.z).inferred(row) ?? 0,
     municipal: (on: boolean) => {
-      showMunicipal(on);
+      shown.municipal = on;
       center = [Infinity, Infinity];
       refresh();
     },
-    stats: data.stats,
-    samples: shops.filter((s) => s.shop.style !== "inferred"),
-    shopCount: shops.length,
+    get stats() {
+      return partAt(target().x, target().z).data.stats;
+    },
+    get samples() {
+      return up.flatMap(({ shops }) => shops).filter((s) => s.shop.style !== "inferred");
+    },
+    get shopCount() {
+      return up.reduce((sum, { shops }) => sum + shops.length, 0);
+    },
     nearestShop: () => {
       const { x, z } = target();
-      const nearest = shops
-        .slice()
+      const nearest = up
+        .flatMap(({ shops }) => shops)
         .sort(
           (a, b) => Math.hypot(x - a.x, z - a.z) - Math.hypot(x - b.x, z - b.z),
         )[0];
       if (nearest) go(nearest);
     },
     toggleShops: (on: boolean) => {
-      retail = on;
+      shown.shops = on;
       center = [Infinity, Infinity];
       refresh();
     },
-    bikeView: paths.bikes,
+    bikeView: soil.bikes,
     date: streets.date,
-    crossingCount: streets.crossings.length,
+    get crossingCount() {
+      return up.reduce((sum, { streets }) => sum + streets.crossings.length, 0);
+    },
     toggleBikes: (on: boolean) => {
-      paths.bikes = on;
-      if (close) paths.update(...center);
+      soil.bikes = on;
+      if (Number.isFinite(center[0])) work.give("ground", soil.painting(...center));
       refresh();
     },
     toggleSigns: (on: boolean) => {
-      showSigns = on;
+      shown.signs = on;
       light.renew();
       refresh();
     },
     toggleMarkings: (on: boolean) => {
-      life.setPaint(on);
+      for (const { side } of up) side.setPaint(on);
       refresh();
     },
     nearest: () => {
-      const p = nearestPole(streets.poles, target().x, target().z);
+      const { x, z } = target(),
+        p = partAt(x, z).nearestPole(x, z);
       if (p) focusPole(p);
     },
     drive,
@@ -2826,21 +2438,22 @@ export async function start(
       ),
     nearestTree() {
       const { x, z } = target();
+      const part = partAt(x, z);
       let index = 0,
         distance = Infinity;
-      data.trees.forEach(([u, v], i) => {
+      part.data.trees.forEach(([u, v], i) => {
         const d = Math.hypot(u - x, v - z);
         if (d < distance) {
           index = i;
           distance = d;
         }
       });
-      const tree = publicTree(index);
+      const tree = part.publicTree(index, camera.aspect);
       go(tree);
       select(tree);
     },
     canopy: (on: boolean) => {
-      trees.visible = on;
+      shown.trees = on;
       light.renew();
       refresh();
     },

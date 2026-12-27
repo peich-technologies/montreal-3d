@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heldMeanwhile, motionOf } from "./app/villeray/arrival.ts";
-import { bring, bringAhead, fileOf, filesIn, kitOf, letGo } from "./app/villeray/files.ts";
 import { fuelStations, onForecourt } from "./app/villeray/fuelPlan.ts";
 import { models, siteSpruces } from "./app/villeray/landmarks/index.ts";
-import { entered, goesOn, nearest, neighboursOf } from "./app/villeray/neighbours.ts";
-import { areaOf, areas, factsOf, settleIn, shiftOf } from "./app/villeray/place.ts";
+import { goesOn, wholeZone, zonesOf } from "./app/villeray/neighbours.ts";
+import { areaOf, areas, factsOf, plotOf, plots, settleIn, shiftOf, shownWith, startOf } from "./app/villeray/place.ts";
 import { askEarly } from "./app/villeray/opening.ts";
 import { stations } from "./app/villeray/stationPlan.ts";
 import { zone, zoneOf } from "./app/villeray/zone.ts";
@@ -17,6 +15,19 @@ test("a link says which area it shows, and shows the first without one", () => {
   assert.equal(areaOf("").slug, "villeray");
   assert.equal(areaOf("?area=petite-patrie&hour=14:00").slug, "petite-patrie");
   assert.equal(areaOf("?area=atlantis").slug, "villeray");
+});
+
+test("the map shows the areas that are released, and one more that a build names", () => {
+  const slugs = (list) => list.map(({ slug }) => slug);
+  const list = [{ slug: "a", released: true }, { slug: "b", released: true }, { slug: "c" }, { slug: "d" }];
+  assert.deepEqual(slugs(shownWith(list)), ["a", "b"]);
+  assert.deepEqual(slugs(shownWith(list, "c")), ["a", "b", "c"]);
+  assert.deepEqual(slugs(shownWith(list, "b")), ["a", "b"]);
+  assert.ok(areas[0].released, "the first area gives the page its origin");
+  if (!process.env.AREA) {
+    assert.deepEqual(slugs(plots), slugs(areas.filter((a) => a.released)));
+    for (const { slug } of areas.filter((a) => !a.released)) assert.equal(areaOf(`?area=${slug}`), areas[0], slug);
+  }
 });
 
 test("every area has a map of the size that the ground, its pictures and shaders count on", () => {
@@ -44,105 +55,46 @@ test("an area without anything written down about it has an outline and nothing 
   assert.equal(stations.length, 0);
 });
 
-test("the files of an area lie in its own folder", () => {
-  filesIn(patrie.base);
-  assert.equal(fileOf("/district/district.bin"), "/areas/petite-patrie/district/district.bin");
-  filesIn(villeray.base);
-  assert.equal(fileOf("/district/district.bin"), "/district/district.bin");
+test("the files of a plot lie in its own folder, and its visit starts in the metres of the page", () => {
+  assert.equal(plotOf(villeray).base, "");
+  assert.equal(plotOf(patrie).base, "/plots/petite-patrie");
+  assert.deepEqual(startOf(villeray), villeray.start);
+  assert.deepEqual(startOf(patrie), [patrie.start[0] + 1856, patrie.start[1] + 656]);
 });
 
-test("a file that was brought ahead is given out once, and one that failed is asked for again", async () => {
-  const asked = [];
-  const get = async (address) => (asked.push(address), new Response(address, { status: address === "/bad" ? 500 : 200 }));
-  const { signal } = new AbortController();
-  await bringAhead(["/good", "/bad"], signal, get);
-  await bringAhead(["/good"], signal, get);
-  assert.deepEqual(asked, ["/good", "/bad"]);
-  const kept = globalThis.fetch;
-  globalThis.fetch = async (address) => new Response("again " + address);
-  try {
-    assert.equal(await (await bring("/good")).text(), "/good");
-    assert.equal(await (await bring("/good")).text(), "again /good");
-    assert.equal(await (await bring("/bad")).text(), "again /bad");
-    await bringAhead(["/spare"], signal, get);
-    letGo();
-    assert.equal(await (await bring("/spare")).text(), "again /spare");
-  } finally {
-    globalThis.fetch = kept;
-  }
-});
-
-const own = zoneOf({ name: "West", outline: box(-500, -500, 500, 1000) });
-const places = [
-  { ...patrie, slug: "west", origin: [0, 0], base: "/west" },
-  { ...patrie, slug: "east", origin: [1000, 200], base: "/east" },
-  { ...patrie, slug: "bare", origin: [0, 1500], base: "/bare" },
-  { ...patrie, slug: "far", origin: [9000, 0], base: "/far" },
-];
+// Two areas with a border street of 30 metres that lies in both, and one without an outline.
+const folders = ["west", "east", "bare"].map((slug) => ({ slug, base: "/" + slug }));
 const written = async (path) => {
-  // On its own map: from the border street, which both have, eastwards.
-  if (path === "/east/place/zone.json") return { name: "East", outline: box(-1015, -300, 800, 1000) };
-  if (path === "/bare/place/zone.json") return undefined;
-  throw Error("not asked for " + path);
+  if (path === "/west/place/zone.json") return { name: "West", outline: box(-500, -500, 515, 1000) };
+  if (path === "/east/place/zone.json") return { name: "East", outline: box(-15, -500, 800, 1000) };
+  throw Error("nothing at " + path);
 };
 
-test("the neighbours of an area are those whose maps overlap and that are built", async () => {
-  const beside = await neighboursOf(places[0], written, places);
-  assert.deepEqual(beside.map((n) => n.area.slug), ["east"]);
-  const [x0, z0] = beside[0].zone.outline[0];
-  // 15 m of street west of the border, and z runs south.
-  assert.deepEqual([x0, z0], [-15, -500]);
-  assert.deepEqual([x0 + beside[0].shift[0], z0 + beside[0].shift[1]], [-1015, -300]);
-});
-
-test("someone comes into the other area behind the border street, and back only behind its other side", async () => {
-  const [east] = await neighboursOf(places[0], written, places);
-  const seen = (x) => entered(own, [east], x, 0)?.area.slug;
-  assert.equal(seen(-8), undefined);
-  assert.equal(seen(1), "east");
-  const back = { area: places[0], zone: own, shift: [0, 0] };
-  const returned = (x) => entered(east.zone, [back], x, 0)?.area.slug;
-  for (let x = -14.9; x < 20; x++) assert.equal(returned(x), undefined, `${x}`);
-  assert.equal(returned(-16), "west");
-  // Beyond either zone nobody goes anywhere.
-  assert.equal(entered(own, [east], -520, 0), undefined);
-  assert.equal(nearest([east], -115, 0).away, 100);
-  assert.equal(nearest([], 0, 0), undefined);
+test("the areas with an outline are known where they lie", async () => {
+  const zones = await zonesOf(written, folders);
+  assert.deepEqual(zones.map(({ plot }) => plot.slug), ["west", "east"]);
+  assert.ok(zones[1].zone.away(700, 0) < 0);
 });
 
 test("the light stands where the detail ends, and not between two areas", async () => {
-  const beside = await neighboursOf(places[0], written, places);
+  const [, ...beside] = await zonesOf(written, folders);
   assert.ok(goesOn(beside, 0, 0));
   assert.ok(!goesOn(beside, -500, 0));
   assert.ok(!goesOn(beside, -250, -500));
 });
 
-test("a car goes on as it moved, on the map it comes to", () => {
-  const car = { x: 700, z: 200, yaw: 1, vx: 9, wheels: [{ spin: 3 }], build: { mass: 1 }, limp: {}, crush: [], long: 2, wide: 1, mass: 9, base: 2 };
-  const motion = motionOf(car, [-1856, -656]);
-  assert.deepEqual(motion, { x: -1156, z: -456, yaw: 1, vx: 9, wheels: [{ spin: 3 }] });
-  car.wheels[0].spin = 4;
-  assert.equal(motion.wheels[0].spin, 3);
+test("someone who goes from one area into the next never leaves the detailed city", async () => {
+  const zones = await zonesOf(written, folders),
+    whole = wholeZone(() => zones);
+  for (let x = -400; x <= 700; x += 5) assert.ok(whole.away(x, 0) < 0, `${x}`);
+  assert.ok(whole.away(-520, 0) > 0 && whole.away(800, 0) > 0);
+  // A gap that is no wider than a street belongs to it too.
+  const apart = [box(0, 0, 100, 100), box(120, 0, 100, 100)].map((outline) => ({ zone: zoneOf({ name: "", outline }) }));
+  assert.ok(wholeZone(() => apart).away(110, 50) < 0);
+  assert.ok(wholeZone(() => apart).away(110, 150) > 0);
 });
 
-test("keys pressed and let go of under the veil count behind it", () => {
-  const window = new EventTarget(),
-    done = new AbortController(),
-    keys = new Set(["w", "a"]);
-  const press = (type, key, more) => window.dispatchEvent(Object.assign(new Event(type), { key, ...more }));
-  heldMeanwhile(keys, window, done.signal);
-  press("keyup", "A");
-  press("keydown", "D");
-  press("keydown", "r", { metaKey: true });
-  assert.deepEqual([...keys], ["w", "d"]);
-  done.abort();
-  press("keyup", "w");
-  assert.ok(keys.has("w"));
-});
-
-test("what is brought ahead for an area lies in its folder and holds all that the page asks for early", () => {
-  const kit = kitOf("/areas/petite-patrie", true);
-  assert.ok(kit.every((path) => path.startsWith("/areas/petite-patrie/")));
+test("what the page needs first is asked for early, in the folder of the area that the link names", () => {
   const asked = [];
   const old = [globalThis.location, globalThis.document];
   const root = { dataset: {} };
@@ -159,5 +111,5 @@ test("what is brought ahead for an area lies in its folder and holds all that th
     [globalThis.location, globalThis.document] = old;
   }
   assert.equal(asked.pop(), "/district/homes.bin");
-  assert.ok(asked.length === 2 && asked.every((path) => kit.includes(path)));
+  assert.ok(asked.length === 2 && asked.every((path) => path.startsWith("/areas/petite-patrie/")));
 });

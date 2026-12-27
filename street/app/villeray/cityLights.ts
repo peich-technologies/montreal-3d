@@ -26,6 +26,8 @@ export const cityLights = {
   lampMap: { value: sharedByAll(unlit()) as T.Texture },
   /** Around where the near one is good, and how far. */
   lampAt: { value: new Float32Array([0, 0, 1, 0]) },
+  /** The middle of the wide one. */
+  lampMid: { value: new Float32Array(2) },
   /** Between the headlights of the car that someone drives, and how bright they are. */
   beamFrom: { value: new Float32Array(4) },
   /** Which way they shine, and half the distance between them. */
@@ -51,6 +53,7 @@ export const cityLight = /* glsl */ `
 #ifndef CITY_LIGHT
 #define CITY_LIGHT
 uniform vec4 nightNow, dayNow, lampAt, beamFrom, beamAim;
+uniform vec2 lampMid;
 uniform sampler2D lampMap;
 const vec3 lampColour = vec3( 1., .77, .52 );
 // The flow of the lamps' light at a place, as strong as what falls on a sheet that faces it.
@@ -64,7 +67,7 @@ vec3 lampFlow( vec3 p ) {
     found = texture2D( lampMap, vec2( at.x, clamp( fract( at.y ), .5 / ${fieldSize}., 1. - .5 / ${fieldSize}. ) * .5 ) );
   }
   if ( near < 1. ) {
-    vec2 at = p.xz / ( ${fieldSize}. * vec2( ${wide.steps.map((s) => s + ".").join()} ) ) + .5;
+    vec2 at = ( p.xz - lampMid ) / ( ${fieldSize}. * vec2( ${wide.steps.map((s) => s + ".").join()} ) ) + .5;
     // The city around the map has its lamps too, though nobody counted them.
     vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .499 ? texture2D( lampMap, vec2( at.x, .5 + at.y * .5 ) ) : vec4( 0., .16, 0., p.y );
     found = mix( far, found, near );

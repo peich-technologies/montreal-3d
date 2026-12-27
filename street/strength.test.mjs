@@ -159,3 +159,11 @@ test("Fences told a square at a time are each told once, in the square of their 
   assert.deepEqual(near(-1, -1), [lines[1]]);
   assert.deepEqual(near(0, 0), []);
 });
+test("what still stands of a broken fence goes with the part of the city it belongs to", () => {
+  const town = obstacles();
+  town.wall([0, -10, 0, 10, frail("wire")], "there");
+  roll(town, car(12));
+  assert.ok(roll(town, car(1, -4, 6)).x < 0, "the rest of it stands");
+  town.leave("there");
+  assert.equal(roll(town, car(1, -4, 6)).vx, 1, "nothing stops a car where it was");
+});

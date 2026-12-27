@@ -4,8 +4,8 @@ import { outline, touches, trace, type Outline, type Touch, type Touches } from 
 import { baysIn, breaksAt, slowedBy, strengths, type Broken, type Frail, type Strength } from "./strength.ts";
 import { paceLost, paceToBreak } from "./timber.ts";
 
-/** A tree among the posts: its number and the thickness of its trunk in centimetres. */
-export type Rooted = { index: number; girth: number };
+/** A tree among the posts: its number, the thickness of its trunk in centimetres and the part of the city it grows in. */
+export type Rooted = { index: number; girth: number; of?: string };
 /** A tree that was hit, how hard, by what, and whether it broke. */
 export type Struck = Rooted & { broken: boolean; hard: number; by: Body };
 /**
@@ -71,6 +71,14 @@ export function obstacles() {
     w[4]?.standing?.() === false ||
     w[6]?.() === false;
   let hits: Struck[] = [];
+  /** What came with each part of the city. */
+  const owned = new Map<unknown, Set<Wall | Post>>();
+  const note = (thing: Wall | Post, owner: unknown) => {
+    if (owner === undefined) return;
+    const all = owned.get(owner);
+    if (all) all.add(thing);
+    else owned.set(owner, new Set([thing]));
+  };
   /** Breaks a tree that a car runs into fast enough. Says how much speed that took. */
   function snap(b: Body, post: Post, x: number, z: number) {
     const [u, v, , tree] = post;
@@ -119,6 +127,7 @@ export function obstacles() {
       if (!stands) continue;
       const rest: Wall = [...p, ...q, frail];
       remnants.push(rest);
+      for (const all of owned.values()) if (all.has(w)) all.add(rest);
       file(walls, rest, boundsOf(rest));
     }
     broken.push({ frail, from, to, at: [x, z], hard, by: { ...b } });
@@ -205,19 +214,45 @@ export function obstacles() {
     return share;
   }
   return {
-    outline(ring: Point[]) {
+    /** `owner` is the part of the city that a thing comes and goes with. */
+    outline(ring: Point[], owner?: unknown) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length];
         if (a[0] === b[0] && a[1] === b[1]) return;
-        this.wall([a[0], a[1], b[0], b[1]]);
+        this.wall([a[0], a[1], b[0], b[1]], owner);
       });
     },
-    wall(w: Wall) {
+    wall(w: Wall, owner?: unknown) {
+      note(w, owner);
       file(walls, w, boundsOf(w));
     },
-    post(p: Post) {
+    post(p: Post, owner?: unknown) {
+      note(p, owner);
       const r = p[2] + margin;
       file(posts, p, [p[0] - r, p[1] - r, p[0] + r, p[1] + r]);
+    },
+    /** Takes away what came with a part of the city. */
+    leave(owner: unknown) {
+      const all = owned.get(owner);
+      if (!all) return;
+      owned.delete(owner);
+      const without = <V extends Wall | Post>(map: Map<number, V[]>) => {
+        for (const [k, here] of map) {
+          const kept = here.filter((thing) => !all.has(thing));
+          if (kept.length === here.length) continue;
+          if (kept.length) map.set(k, kept);
+          else map.delete(k);
+        }
+      };
+      without(walls);
+      without(posts);
+      for (const thing of all) {
+        felled.delete(thing as Post);
+        torn.delete(thing as Wall);
+        // What they share: a wall has it fifth, a post sixth.
+        for (const frail of [thing[4], thing[5]]) torn.delete(frail as Frail);
+      }
+      remnants.splice(0, Infinity, ...remnants.filter((rest) => !all.has(rest)));
     },
     /** Whether a post stands within so many metres of a place. */
     posted: (x: number, z: number, room: number) =>

@@ -1,7 +1,7 @@
 import type { Point } from "../geo.ts";
 import { blind, crossingTime, figureOf, walkLeft } from "./lights.ts";
 import { onWay, type Footway, type Footways, type Onward } from "./footways.ts";
-import { turnBetween } from "./path.ts";
+import { pointAt, turnBetween } from "./path.ts";
 import type { Round } from "./traffic.ts";
 
 export type Move =
@@ -616,6 +616,41 @@ export function walkers(
     gather(circle: readonly Walker[]) {
       for (const w of circle) w.circle = circle;
     },
+    /**
+     * The sidewalks are laid out anew, as when more of the city comes up. Everyone goes on along the
+     * way that is where theirs was. Hands back those who have none any more.
+     */
+    relay(next: Footways, reach: number) {
+      ways = next;
+      const near = new Map<string, Footway>(),
+        file = (way: Footway) => void near.set(placeOf(way), way);
+      const learn = (x: number, z: number) => {
+        for (const way of next.near(x, z, reach)) {
+          file(way);
+          for (const end of way.ends)
+            for (const on of next.from(end)) for (let o: Onward | undefined = on; o; o = o.then) file(o.way);
+        }
+      };
+      const lost: Walker[] = [];
+      for (const w of all) {
+        if (w.stays) continue;
+        w.then = undefined;
+        let way = near.get(placeOf(w.way));
+        if (!way) {
+          learn(w.x, w.z);
+          way = near.get(placeOf(w.way));
+        }
+        if (!way) {
+          lost.push(w);
+          continue;
+        }
+        // It may have been laid from its other end.
+        const [a, b] = [w.way, way].map(({ path }) => pointAt(path, 0));
+        if (Math.hypot(a[0] - b[0], a[1] - b[1]) > way.path.long / 2) w.back = !w.back;
+        w.way = way;
+      }
+      return lost;
+    },
     leave(w: Walker) {
       all.delete(w);
       for (const o of all) if (o.mate === w) all.delete(o);
@@ -642,6 +677,9 @@ export function walkers(
 }
 export type Walkers = ReturnType<typeof walkers>;
 
+/** Tells a way by where it lies, whichever end comes first and whichever other ways there are. */
+const placeOf = ({ path }: Footway) =>
+  [pointAt(path, 0), pointAt(path, path.long)].map((p) => p.map((v) => Math.round(v * 4)).join()).sort().join(" ");
 const partOf = (w: Walker): Round => ({
   x: w.x,
   z: w.z,

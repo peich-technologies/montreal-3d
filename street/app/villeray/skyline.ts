@@ -75,6 +75,8 @@ const turnOf = ways / (2 * Math.PI);
 /** The rooflines around a place: what stands behind them and no higher cannot be seen. */
 export class Skyline {
   private readonly covers = new Map<number, Cover>();
+  /** What each part of the city has on a block, where several share one. */
+  private readonly shares = new Map<number, Map<string, Cover>>();
   /** For each distance and direction, the steepest slope that a building nearer than that covers. */
   private readonly slopes = new Float32Array(rings * ways).fill(-Infinity);
   private readonly eye = [0, 0, 0];
@@ -84,11 +86,23 @@ export class Skyline {
   version = 0;
 
   private readonly key = (i: number, j: number) => i * 4096 + j;
-  /** Takes in the solid part of a block, or forgets it. */
-  keep(i: number, j: number, cover?: Cover) {
+  /** Takes in the solid part that a part of the city has on a block, or forgets it. */
+  keep(i: number, j: number, cover?: Cover, of = "") {
+    const key = this.key(i, j),
+      shares = this.shares.get(key) ?? new Map<string, Cover>();
     this.version++;
-    if (cover) this.covers.set(this.key(i, j), cover);
-    else this.covers.delete(this.key(i, j));
+    if (cover) shares.set(of, cover);
+    else shares.delete(of);
+    this.shares.set(key, shares);
+    const [first, ...more] = shares.values();
+    if (!first) {
+      this.covers.delete(key);
+      this.shares.delete(key);
+    } else this.covers.set(key, more.length ? first.map((top, n) => Math.max(top, ...more.map((other) => other[n]))) : first);
+  }
+  /** Forgets all that a part of the city had. */
+  forget(of: string) {
+    for (const [key, shares] of [...this.shares]) if (shares.has(of)) this.keep(Math.round(key / 4096), key - Math.round(key / 4096) * 4096, undefined, of);
   }
   /** Looks around from a place, `half` radians to each side of the direction `middle`. */
   look(x: number, y: number, z: number, middle = 0, half = Math.PI) {

@@ -54,9 +54,16 @@ def neighbours():
     return [folder for folder in folders.values() if (folder / "homes.bin").exists()]
 
 
+def edges(districts, root=ROOT):
+    """What stands across the edges of built areas, which a build of the site reads (`make-room.mjs`)."""
+    slugs = [d.parent.name if d.parent.name != "public" else next(iter(AREAS)) for d in districts]
+    found = [root / f"runs/areas/{slug}/work/beside.json" for slug in slugs]
+    return [p for p in found if p.exists()]
+
+
 def needed(photos=True):
     """What a build of this area asks for and cannot fetch, and the worked examples for the reader unless `photos` is off."""
-    return [CITY / "faces", CITY / "works", *([EXAMPLES] if photos else []), PHOTO, AREA_RUNS / "around/ortho.npz", *(p for folder in neighbours() for p in current(folder))]
+    return [CITY / "faces", CITY / "works", *([EXAMPLES] if photos else []), PHOTO, AREA_RUNS / "around/ortho.npz", *edges(neighbours()), *(p for folder in neighbours() for p in current(folder))]
 
 
 def whole_city(city=CITY):

@@ -1,7 +1,6 @@
 import * as T from "three";
-import { fileOf } from "./files.ts";
 import { Pictures } from "./pictures.ts";
-import { mottling, mottlingGlsl } from "./mottling.ts";
+import { mottlingGlsl } from "./mottling.ts";
 
 /** The same edge distances as neighbourhood/ground.py, back in metres. */
 export const edgeMetres = "(texel-.50196)*6.0236";
@@ -10,6 +9,8 @@ export const edgeMetres = "(texel-.50196)*6.0236";
 export type Land = {
   // Metres inside a lawn, a street and a roadway. Water is where the first two meet.
   cover: { value: T.Texture };
+  /** The middle of the ground that these pictures cover, and its size. */
+  mapBox: { value: T.Vector4 };
   // The colour of the lawns alone, eight metres to a pixel.
   turf: { value: T.Texture };
   // The natural colours of all the ground, one metre to a pixel.
@@ -22,15 +23,16 @@ export type Land = {
 };
 
 export function land(
+  /** The folder of the area's files. */
+  base: string,
   ground: T.Texture,
-  lawn: T.Texture,
-  grassTint: { value: T.Color },
-  snow: { value: number },
+  { lawn, patchy, grassTint, snow }: { lawn: T.Texture } & Pick<Land, "patchy" | "grassTint" | "snow">,
   refresh: () => void,
+  box: readonly number[],
 ): Land {
   const loader = new Pictures();
   const picture = (name: string) =>
-    loader.load(fileOf(`/district/${name}.webp`), refresh);
+    loader.load(`${base}/district/${name}.webp`, refresh);
   const cover = picture("cover-first");
   cover.anisotropy = 8;
   // Three distances that have little to do with each other: a shared line would move the edges.
@@ -39,10 +41,11 @@ export function land(
   turf.colorSpace = T.SRGBColorSpace;
   return {
     cover: { value: cover },
+    mapBox: { value: new T.Vector4(...box) },
     turf: { value: turf },
     ground: { value: ground },
     lawn: { value: lawn },
-    patchy: { value: mottling() },
+    patchy,
     grassTint,
     snow,
   };
@@ -52,9 +55,10 @@ export function land(
 export const landGlsl = `
 uniform sampler2D cover, turf, lawn, ground;
 uniform vec3 grassTint;
+uniform vec4 mapBox;
 float hash21( vec2 p ) { p = fract( p * vec2( .1031, .1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.13 ); }
 ${mottlingGlsl}
-vec2 mapSpot( vec2 p ) { return p / vec2( 4096., -3584. ) + .5; }
+vec2 mapSpot( vec2 p ) { return ( p - mapBox.xy ) / vec2( mapBox.z, -mapBox.w ) + .5; }
 vec3 coverAt( vec2 p ) { return ( texture2D( cover, mapSpot( p ) ).rgb - .50196 ) * 6.0236; }
 
 vec3 soilColor( vec2 p, float detail ) {
