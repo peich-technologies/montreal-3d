@@ -21,6 +21,14 @@ def year(value):
     return y if 1700 < y <= 2026 else 0
 
 
+def girth(diameter):
+    """The width of a trunk in centimetres, and whether the city measured it. Without a measure it is a young street tree's, as in `district.py`."""
+    width = float(diameter or 0)
+    if not width > 0:
+        return 14, False
+    return int(width) if width.is_integer() else width, True
+
+
 def compile_trees():
     rows = d.layer(
         "trees", "Essence_latin", "Essence_fr", "DHP", "Date_Releve", "Date_Plantation"
@@ -44,9 +52,7 @@ def compile_trees():
     radius = np.hypot(xx, zz) * scale
     records = []
     for i, (_, _, latin, name, diameter, checked, planted) in enumerate(rows):
-        dbh = float(diameter)
-        if dbh.is_integer():
-            dbh = int(dbh)
+        dbh, measured = girth(diameter)
         slim = any(
             k in latin for k in ("Column", "Fastig", "Spire", "Pyramid", "Italica")
         )
@@ -102,6 +108,8 @@ def compile_trees():
                 round(float(h), 1),
                 round(float(min(h * 0.54, r)), 2),
                 int(supported),
+                # An eighth entry says that nobody measured the trunk.
+                *([] if measured else [1]),
             ]
         )
     return dict(species=species, records=records)

@@ -1242,7 +1242,7 @@ export default function Viewer() {
           <h2>{tree.name}</h2>
           <em>{tree.latin}</em>
           <p>
-            Recorded trunk diameter <strong>{tree.diameter} cm</strong>
+            {tree.diameter === undefined ? "Trunk not measured" : <>Recorded trunk diameter <strong>{tree.diameter} cm</strong></>}
             {tree.planted ? " · Planted " + tree.planted : ""}
           </p>
           <div className={s.figures}>
@@ -1265,7 +1265,7 @@ export default function Viewer() {
             .{" "}
             {tree.canopy
               ? "Estimates include the 2015 canopy survey."
-              : "Size estimated from the tree type and trunk diameter."}
+              : `Size estimated from the tree type${tree.diameter === undefined ? "" : " and trunk diameter"}.`}
           </p>
           <div className={s.actions}>
             <button

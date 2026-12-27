@@ -95,6 +95,11 @@ test("The same seed grows the same plant, another seed another one", () => {
   assert.deepEqual(points(1), points(1));
   assert.notDeepEqual(points(1), points(2));
 });
+test("A trunk that nobody measured is not shown as a recorded one", () => {
+  const forest = { species: [["Acer rubrum", "Érable rouge"]], records: [[0, 35, 2020, 1990, 9, 3, 1], [0, 14, 0, 0, 7, 1.9, 0, 1]], beds: [] };
+  assert.equal(treeInfo(forest, 0).diameter, 35);
+  assert.equal(treeInfo(forest, 1).diameter, undefined);
+});
 test("Leaves inside a crown see less of the sky than those at its top", () => {
   const { leaves } = growPlant("norway", "grown", 1).near;
   const { position, light } = leaves.attributes;
