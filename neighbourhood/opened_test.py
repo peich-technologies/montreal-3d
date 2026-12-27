@@ -32,6 +32,11 @@ class Opened(unittest.TestCase):
         found = {self.root / "beside/a.tif", self.root / "work/b.json"}
         self.assertEqual(strangers(found, [self.root / "beside"]), [self.root / "work/b.json"])
 
+    def test_a_link_and_its_file_are_the_same(self):
+        (self.root / "link.json").symlink_to(self.root / "work/there.json")
+        self.assertEqual(strangers({self.root / "link.json"}, [self.root / "work/there.json"]), [])
+        self.assertEqual(strangers({self.root / "work/there.json"}, [self.root / "link.json"]), [])
+
 
 if __name__ == "__main__":
     unittest.main()

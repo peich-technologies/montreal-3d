@@ -26,15 +26,17 @@ ELSEWHERE = ("node_modules", ".venv", ".git", "log")
 
 
 def opened(trace, root):
-    """The files below `root` that a program read, and those that it wrote."""
+    """The files below `root` that a program read, and those that it wrote. Scripts of the viewer run in `street`."""
     reads, writes = set(), set()
     for line in trace.splitlines():
         call = CALL.search(line)
         if not call or "O_DIRECTORY" in line:
             continue
         path = Path(os.path.normpath(root / call[1]))
+        if not path.exists() and (root / "street" / call[1]).exists():
+            path = root / "street" / call[1]
         # A call that another thread interrupts has its answer on a later line.
-        if int(call[3]) < 0 if call[3] else not path.is_file():
+        if path.is_dir() or (int(call[3]) < 0 if call[3] else not path.is_file()):
             continue
         if not path.is_relative_to(root) or path.name.endswith(CODE) or set(path.relative_to(root).parts) & set(ELSEWHERE):
             continue
@@ -44,7 +46,8 @@ def opened(trace, root):
 
 def strangers(paths, declared):
     """Those that are not declared, nor in a folder that is."""
-    return sorted(p for p in paths if not any(p.is_relative_to(d) for d in declared))
+    known = {*declared, *(d.resolve() for d in declared)}
+    return sorted(p for p in paths if not any(q.is_relative_to(d) for d in known for q in (p, p.resolve())))
 
 
 def again(build, step):
@@ -56,8 +59,11 @@ def again(build, step):
         subprocess.run(line, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
         reads, writes = opened(trace.read(), ROOT)
     other = [p.name for p, known in zip(step.writes, build.done[step.name]["files"]) if build_area.digest(p) != known]
-    own = [*step.reads, *step.writes, *build_area.named(step), *writes]
-    return other, strangers(reads, own), [p for p in step.reads if not any(q.is_relative_to(p) for q in reads | writes)]
+    # The list of areas counts by what a step takes from it, and what code imports counts as code.
+    code = [ROOT / "street/app/villeray/areas.json", *build_area.code_files("street/homes.mjs")]
+    own = [*step.reads, *step.writes, *build_area.named(step), *writes, *code]
+    met = {q for p in reads | writes for q in (p, p.resolve())}
+    return other, strangers(reads, own), [p for p in step.reads if not any(q.is_relative_to(d) for q in met for d in (p, p.resolve()))]
 
 
 if __name__ == "__main__":
