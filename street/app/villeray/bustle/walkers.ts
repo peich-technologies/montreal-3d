@@ -29,7 +29,7 @@ export type Walker = {
   /** Whether it goes over the crossing that it is on, instead of still being before the road. */
   goes?: boolean;
   /** Where it waits to cross, how far that is to the right of the way and behind the kerb, and the road before it. */
-  stand?: { x: number; z: number; aside: number; behind: number; heading: number; there: boolean; road: Point[] };
+  stand?: { x: number; z: number; aside: number; behind: number; heading: number; faces: number; there: boolean; road: Point[]; near?: number; stuck?: number; squeezes?: boolean };
   /** Where on the road it does not get on, and for how many seconds. */
   held?: { x: number; z: number; t: number };
   /** How far to the right it walks where it does not cross. */
@@ -200,7 +200,9 @@ export function walkers(
     const road: Point[] = [];
     for (let d = from + 0.8; d < to; d += 2) road.push(onWay(way, d, back));
     const [p, q] = at(aside, behind);
-    return { x: p, z: q, aside, behind, heading, there: false, road };
+    // Where the way bends at the kerb, the other side is not straight ahead of it.
+    const [e, f] = onWay(way, to, back);
+    return { x: p, z: q, aside, behind, heading, faces: Math.atan2(z - f, e - x), there: false, road };
   }
   /** East, south and radius of everything round on the street. */
   let spots = new Float64Array(0);
@@ -321,7 +323,7 @@ export function walkers(
           s = -Math.sin(stand.heading);
         const at = (left: number, behind: number) => ({ x: stand.x + s * left - c * behind, z: stand.z - c * left - s * behind });
         const beside = at(w.abreast, w.behind);
-        w.stand = { ...stand, ...(ways.road(beside.x, beside.z) ? at(0, 0.7) : beside), there: false };
+        w.stand = { ...stand, ...(ways.road(beside.x, beside.z) ? at(0, 0.7) : beside), there: false, near: undefined, stuck: 0, squeezes: false };
       }
     } else if (pace && w.s + onward * dt > long) {
       const next = onwards(w);
@@ -458,9 +460,24 @@ export function walkers(
         stand.there = true;
         w.strays = false;
       } else if (far > 0.4) stand.there = false;
+      if (stand.there || far < (stand.near ?? Infinity) - 0.05) Object.assign(stand, { near: far, stuck: 0 });
+      else stand.stuck = (stand.stuck ?? 0) + dt;
+      if (!stand.there && stand.stuck! > 1.2) {
+        // Nobody stays on the road for that: there they squeeze through in the end.
+        if (ways.road(x, z)) stand.squeezes = true;
+        else {
+          // Others stand before the place. It is as good to wait here, still that far from the line.
+          const c = Math.cos(stand.heading),
+            s = -Math.sin(stand.heading);
+          stand.aside += dx * s - dz * c;
+          stand.behind += dx * c + dz * s;
+          Object.assign(stand, { x, z, there: true });
+          w.strays = false;
+        }
+      }
       if (stand.there) {
         // They face the other side and its signal, and shift now and then.
-        way = stand.heading + Math.sin(clock * 0.31 + w.slot * 2.4) * 0.22;
+        way = stand.faces + Math.sin(clock * 0.31 + w.slot * 2.4) * 0.22;
         turns = 3;
         does = w.rest;
       } else {
@@ -520,7 +537,7 @@ export function walkers(
     w.went = does ? 0 : pace;
     const [mx, mz] = [w.x - ox, w.z - oz],
       fast = dt > 0 ? Math.hypot(mx, mz) / dt : 0;
-    if (!w.goes) w.held = undefined;
+    if (!w.goes && !(w.stand?.squeezes && !w.stand.there)) w.held = undefined;
     else if (w.held && Math.hypot(w.x - w.held.x, w.z - w.held.z) < 1.5) w.held.t += dt;
     else w.held = { x: w.x, z: w.z, t: 0 };
     // The feet point where the body really goes.

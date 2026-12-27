@@ -540,8 +540,9 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       }
     }
   }
-  const mapped = life.axes.filter(([, , , a, , , , , bikes]) => bikes && a !== null).length;
-  assert.ok(paths > mapped / 3, `${paths} beside ${mapped} streets`);
+  // Painted ones run beside the parked cars. Those with posts or a kerb of their own lie at the side of the road.
+  const guarded = read("streets").routes.filter((r) => r.kind === "protected").length;
+  assert.ok(paths > 0.8 * guarded && paths > 10, `${paths} at the kerb, ${guarded} protected routes`);
 });
 
 test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {

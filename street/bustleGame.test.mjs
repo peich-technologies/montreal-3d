@@ -124,6 +124,13 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
     }
   }
   assert.ok(led > 100 && held / led > 0.8, `${held} of ${led}`);
+  // Of fifty people a few may stand and talk, or none for once. In a handful of visits some do.
+  for (let seed = 22; seed < 26; seed++) {
+    const { all } = lively(seed);
+    all.start(...corner);
+    all.advance(1 / 30, ...corner, undefined, unseen);
+    for (const { move } of all.figures()) kinds.add(move);
+  }
   for (const move of ["walk", "idle", "talk", "ride"]) assert.ok(kinds.has(move), move);
 });
 

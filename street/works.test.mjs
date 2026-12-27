@@ -167,6 +167,23 @@ test("works beside a kerbed island end there, and close that side to cars", () =
   assert.deepEqual([lined(5.8).walk, lined(5.8).far], ["", "closed"]);
 });
 
+test("works on one roadway of a boulevard leave the other one alone, where only paint lies between them", () => {
+  // Two roadways of 8 m, 9 m apart, and each was measured to the far kerb of both.
+  const pair = [
+    [[[0, 0], [100, 0]], 4, 13, undefined, undefined, 1, 1, undefined, undefined],
+    [[[100, -9], [0, -9]], 4, 13, undefined, undefined, 1, 1, undefined, undefined],
+  ];
+  const called = [{ name: names[0].name, lines: pair.map(([points]) => points) }];
+  for (const z of [2, -2]) {
+    const [site] = sitesOf(listed({ z, impacts: [{ width: 12, lane: "both" }] }), pair, called, () => true).sites;
+    assert.equal(site.axis, 0);
+    assert.deepEqual([site.right, site.left], [4, 4.5]);
+    for (const d of [site.inner, site.outer]) assert.ok(offOf(site, d) >= -4.5, `${offOf(site, d)}`);
+  }
+  // A street with one roadway keeps its width.
+  assert.deepEqual([put({}).sites[0].right, put({}).sites[0].left], [5, 5]);
+});
+
 test("a site stands on the side of the street where the record has its point", () => {
   const [[right], [left]] = [put({}), put({ z: -4 })].map((r) => r.sites);
   assert.deepEqual([right.axis, right.side, left.side], [0, 1, -1]);
@@ -327,7 +344,9 @@ const kept = async (snowy) => ({ date: snowy ? "2026-02-01" : "2025-08-08", perm
 
 test("the present season asks the city, and only about the works that are on the map", async () => {
   const { get, asked } = answers([permit, { ...permit, id: "far", longitude: "-73.9" }, { ...permit, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
-  const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
+  // As if this map lay around the permit, wherever the area is.
+  const [east] = placed(Number(permit.longitude), Number(permit.latitude), area.origin);
+  const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x - east) < 2000, never, { day: "2026-12-22", get });
   assert.ok(live);
   assert.deepEqual(listed.permits.map((p) => [p.id, p.impacts.length]), [["OCC-1", 1]]);
   assert.deepEqual(asked[1].id_request, ["a1"]);
