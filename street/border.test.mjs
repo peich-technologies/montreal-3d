@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { away, borders, halfWay, middle, net, onStreets, sharedEdge, tips, together, within } from "./border.mjs";
+import { groupFor, walkingOnly } from "./app/villeray/bustle/lights.ts";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
@@ -69,6 +70,11 @@ for (const { between } of found)
     const lost = ways.filter((way) => !facingThem(way, poles).includes(true));
     // A way over Jean-Talon beside Saint-Denis, 35 m from its lights, has no place for a post.
     assert.ok(lost.length <= 2, lost.map(({ from, to }) => [...from, ...to].map(Math.round).join()).join("  "));
+    // A post with nothing but a walking signal has lights to go with, and streets that cross take turns.
+    const own = life.signals.filter((s) => walkingOnly(s) && near(s, 40));
+    assert.deepEqual(own.filter((s) => ![...town.turns.values()].some(({ signals }) => signals.includes(s))), []);
+    const together = [...town.turns].filter(([n, turn]) => near(town.nodes[n], 40) && town.arms[n].some((a) => town.arms[n].some((b) => Math.abs(Math.cos(a.heading - b.heading)) < 0.3 && groupFor(turn, a.heading) === groupFor(turn, b.heading))));
+    assert.deepEqual(together.map(([n]) => town.nodes[n]), [], "streets that cross go together");
     // No car stands in another one, or at a lamp, a signal or a hydrant.
     const cars = life.cars.filter((c) => near(c, 24));
     const touching = cars.flatMap((c, i) => [

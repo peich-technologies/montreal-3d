@@ -101,20 +101,23 @@ test("drivers let people cross who wait at a painted crossing without a light, a
 });
 
 test("everyone sets out with the white figure of their own crossing", () => {
-  const was = new Map();
   let out = 0,
     wrong = 0;
-  stroll(700, 33, (people, cars) => {
-    for (const w of people.all) {
-      const before = was.get(w);
-      const { turn, group } = w.way.across ?? {};
-      if (turn && w.goes && !before?.goes) {
-        out++;
-        if (figureOf(turn, 1 - group, cars.clock) !== "walk") wrong++;
+  // Where a visit begins among few lights, it takes more than one to see enough people cross.
+  for (let seed = 33; out <= 25 && seed < 36; seed++) {
+    const was = new Map();
+    stroll(700, seed, (people, cars) => {
+      for (const w of people.all) {
+        const before = was.get(w);
+        const { turn, group } = w.way.across ?? {};
+        if (turn && w.goes && !before?.goes) {
+          out++;
+          if (figureOf(turn, 1 - group, cars.clock) !== "walk") wrong++;
+        }
+        was.set(w, { goes: w.goes });
       }
-      was.set(w, { goes: w.goes });
-    }
-  });
+    });
+  }
   assert.ok(out > 25, `${out} set out`);
   assert.equal(wrong, 0);
 });

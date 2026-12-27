@@ -102,6 +102,8 @@ const strides: ReadonlySet<Move> = new Set(["walk", "run", "back", "bruised"]);
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** People on the sidewalks. They mind the lights, and jump aside for a car. */
+/** Metres from their place at which someone is there. */
+const arrived = 0.12;
 export function walkers(
   ways: Footways,
   luck: () => number = Math.random,
@@ -160,6 +162,9 @@ export function walkers(
       return t < 0 || t > (lit ? 1.2 : 3.2 + (long / 1.4) * 0.6) || at < -0.25 || at > 1.25;
     });
   }
+  /** Whether a place is on the road or a hand from it. Nobody stands on their place to the centimetre. */
+  const wet = ([x, z]: Point) =>
+    [[0, 0], [arrived, 0], [-arrived, 0], [0, arrived], [0, -arrived]].some(([a, b]) => ways.road(x + a, z + b));
   /** A free place behind the kerb for someone who has to wait, and for those with them. */
   function standFor(w: Walker, line: number): NonNullable<Walker["stand"]> {
     const { way, back } = w;
@@ -176,7 +181,7 @@ export function walkers(
     const others = [...all].filter((o) => o !== w && o.mate !== w && Math.hypot(o.x - x, o.z - z) < 5);
     const fits = (aside: number, behind: number) => {
       const [p, q] = at(aside, behind);
-      if (wide ? !ways.stands(p, q) : ways.road(p, q)) return false;
+      if (wet([p, q]) || (wide && !ways.stands(p, q))) return false;
       return others.every((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q) > 0.68);
     };
     const places = (wide ? [0, 0.75, 1.5] : [0, 0.6]).flatMap((behind) =>
@@ -193,7 +198,7 @@ export function walkers(
       return Math.min(...others.map((o) => Math.hypot((o.stand ?? o).x - p, (o.stand ?? o).z - q)));
     };
     // Never on the road, though, but further back if need be.
-    const dry = [...places, ...[2.2, 3, 4].map((behind) => ({ aside: 0, behind, cost: 9 }))].filter((p) => !ways.road(...at(p.aside, p.behind)));
+    const dry = [...places, ...[2.2, 3, 4].map((behind) => ({ aside: 0, behind, cost: 9 }))].filter((p) => !wet(at(p.aside, p.behind)));
     const { aside, behind } =
       places.find((p) => fits(p.aside, p.behind) && mates.every((o) => Math.abs(p.aside - o.abreast) < 1.5 && fits(p.aside - o.abreast, p.behind + o.behind))) ??
       (dry.length ? dry : places).reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
@@ -456,16 +461,18 @@ export function walkers(
       const dx = stand.x - x,
         dz = stand.z - z,
         far = Math.hypot(dx, dz);
-      if (far < 0.12) {
+      if (far < arrived) {
         stand.there = true;
         w.strays = false;
-      } else if (far > 0.4) stand.there = false;
+      } else if (far > 0.4 || (stand.there && ways.road(x, z))) stand.there = false;
       if (stand.there || far < (stand.near ?? Infinity) - 0.05) Object.assign(stand, { near: far, stuck: 0 });
       else stand.stuck = (stand.stuck ?? 0) + dt;
       if (!stand.there && stand.stuck! > 1.2) {
         // Nobody stays on the road for that: there they squeeze through in the end.
-        if (ways.road(x, z)) stand.squeezes = true;
-        else {
+        if (wet([x, z])) {
+          stand.squeezes = true;
+          w.held ??= { x, z, t: 3 };
+        } else {
           // Others stand before the place. It is as good to wait here, still that far from the line.
           const c = Math.cos(stand.heading),
             s = -Math.sin(stand.heading);

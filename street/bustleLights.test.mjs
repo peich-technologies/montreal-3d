@@ -67,17 +67,20 @@ test("people wait behind the kerb in a loose group that faces the signal, and se
 });
 
 test("whoever cannot reach their place because others stand before it waits where they are, and faces the signal", () => {
-  const lost = [];
+  const lost = [],
+    wet = [];
   for (const way of crossings().filter(({ across, path }) => across.turn && path.long < 16 && across.kerbs[0] > 1)) {
     const { turn, group } = way.across;
     const people = walkers(feet, dice(9));
     let clock = 0;
     while (walkLeft(turn, 1 - group, clock) > 0 || walkLeft(turn, 1 - group, clock - 0.2) === 0) clock += 0.1;
     const five = Array.from({ length: 5 }, (_, i) => people.add(i, i, way, -i * 0.8, false));
-    for (let t = 0; t < 14; t += 1 / 30) people.advance(1 / 30, (clock += 1 / 30), [], []);
+    for (let t = 0; t < 18; t += 1 / 30) people.advance(1 / 30, (clock += 1 / 30), [], []);
+    for (const w of five) if (!w.goes && w.stand?.there && roadway(w.x, w.z)) wet.push([w.x, w.z].map(Math.round).join());
     for (const w of five) if (!w.goes && w.stand && (w.move === "walk" || Math.cos(w.heading - w.stand.faces) < 0.9)) lost.push([w.x, w.z].map(Math.round).join());
   }
   assert.deepEqual(lost, []);
+  assert.deepEqual(wet, [], "on the road");
 });
 
 test("nobody waits on the road, however full the corner is", () => {
