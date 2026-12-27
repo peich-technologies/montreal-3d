@@ -15,7 +15,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **What changed for every area.**
 
-- The city lists 130 public trees without a trunk width and 383 with a width of zero. `forest` stopped at the first one. They get 14 cm, as in `district.py`, and the card of such a tree says that nobody measured it.
+- The city lists 132 public trees without a trunk width and 383 with a width of zero. `forest` stopped at the first one. They get 14 cm, as in `district.py`, and the card of such a tree says that nobody measured it.
 - The sheet of sign faces was filled in rows. Part 2 has 208 faces, which cover 88% of the sheet and still found no room. Each now goes to the free place nearest to the top ([`layout.mjs`](street/layout.mjs)). The sheet of part 2 is 98% full.
 - A note about the cycle lane on one carriageway of Saint-Denis lent its side as well as its form. On 22 blocks where the city lists both directions, one lane was laid and the traffic was pushed over the middle. A lane now lies on the side of its own riders.
 - Trees of a median stayed in the traffic when the lanes left a strip too narrow for a trunk. 13 trees stood in lanes, none now.
