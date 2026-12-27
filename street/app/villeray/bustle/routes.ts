@@ -29,9 +29,13 @@ export const suits = (size: Halves, lane: Lane, served: Set<Lane>) =>
 
 /** Radians from which a turn leads back along the lane that it came from, into whoever waits behind. */
 const hairpin = 2.2;
+/** Metres of a street without another way out from which as many turn into it as into any other. Fewer live on a shorter one. */
+const quiet = 400;
+/** How much of the usual traffic a street draws: little where it ends and everyone has to come back. */
+const draws = ({ turns, drive }: Lane) => (turns.every(({ turn }) => Math.abs(turn) > 2.6) ? Math.min(1, drive.long / quiet) : 1);
 /** How gladly someone takes a turn: straight on and along main streets, above all in a truck. Nobody turns back round a sharp corner who can go on. */
 export const liking = ({ turn, into }: Turning, size: Halves) => {
   if (Math.abs(turn) > hairpin) return 0;
   const straight = Math.abs(turn) < 0.5;
-  return isLarge(size) ? (straight ? 8 : 1) * (into.main ? 10 : 0.2) : (straight ? 3 : 1) * (into.main ? 1.8 : 1);
+  return draws(into) ** (isLarge(size) ? 2 : 1) * (isLarge(size) ? (straight ? 8 : 1) * (into.main ? 10 : 0.2) : (straight ? 3 : 1) * (into.main ? 1.8 : 1));
 };

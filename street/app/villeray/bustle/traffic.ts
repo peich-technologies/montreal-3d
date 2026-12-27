@@ -85,6 +85,10 @@ const wayOf = (turning: Turning, kind: Kind) =>
 const placeOf = ({ drive }: Lane) =>
   [pointAt(drive, 0), pointAt(drive, drive.long)].flat().map((v) => Math.round(v * 4)).join();
 
+/** Seconds at the line after which others let someone in, how slowly they go then, and how many seconds they wait for it. */
+const patience = 15,
+  creeping = 4,
+  courtesy = 5;
 const halt = { kind: "stop" } as const;
 /** What holds at the end of a lane now: a dark crossing is a stop for all. */
 const ruleOf = ({ rule }: Lane) => (rule.kind === "light" && blind(rule.turn) ? halt : rule);
@@ -185,6 +189,10 @@ export function traffic(
         )
           return false;
     const rule = ruleOf(t.from);
+    // Where the traffic creeps, someone lets in whoever has stood at the side for a while, and does not wait long for it.
+    if (rule.kind === "free" && m.pace < creeping && m.halted < courtesy)
+      for (const who of waiting.get(t.node) ?? [])
+        if (who !== m && who.halted > patience && who.next && t.crossed.has(who.next) && ruleOf(who.leg.lane!).kind !== "free") return false;
     for (const other of t.crossed) {
       const theirs = ruleOf(other.from);
       const first =
@@ -201,6 +209,7 @@ export function traffic(
         if (who === m || who.next !== other || who.leg.lane !== other.from)
           continue;
         const far = toLine(who);
+        if (m.halted > patience && who.pace < creeping) continue;
         if (who.stuck < 3 && far < Math.max(3, who.pace * 4.5)) return false;
       }
     }

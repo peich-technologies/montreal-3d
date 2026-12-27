@@ -216,25 +216,28 @@ test("a car of the traffic waits for someone at its door, and its driver walks a
 
 test("dogs walk on the ground beside whoever leads them, without sliding", () => {
   const pack = castFrom(unzipped("dogs.bin"));
-  const { all } = lively(6),
-    trot = kennel(pack);
-  all.start(...corner);
   const seen = [];
-  for (let t = 0; t < 30; t += 1 / 60) {
-    all.advance(1 / 60, ...corner, undefined, unseen);
-    const walkers = new Map(all.figures().map((f) => [f.slot, f]));
-    for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
-      const at = person.own.places(person.pose),
-        owner = walkers.get(from);
-      // The ends of the four legs, in the street.
-      const c = Math.cos(person.heading),
-        s = Math.sin(person.heading);
-      const feet = [9, 12, 17, 20].map((k) => {
-        const [u, h, v] = [0, 1, 2].map((j) => at[k * 3 + j] * person.tall);
-        return [person.x + u * c + v * s, h, person.z + v * c - u * s];
-      });
-      if (t > 3) assert.ok(Math.hypot(person.x - owner.x, person.z - owner.z) < 2.2, "keeps to its owner");
-      seen.push({ from, t, feet, x: person.x, z: person.z });
+  // Who takes a dog along is a matter of luck, so where one visit shows fewer than two, more visits follow.
+  for (let seed = 6; seed < 12 && new Set(seen.map(({ from }) => from)).size < 2; seed++) {
+    const { all } = lively(seed),
+      trot = kennel(pack);
+    all.start(...corner);
+    for (let t = 0; t < 30; t += 1 / 60) {
+      all.advance(1 / 60, ...corner, undefined, unseen);
+      const walkers = new Map(all.figures().map((f) => [f.slot, f]));
+      for (const { from, person } of trot.advance(all.dogs(), 1 / 60)) {
+        const at = person.own.places(person.pose),
+          owner = walkers.get(from);
+        // The ends of the four legs, in the street.
+        const c = Math.cos(person.heading),
+          s = Math.sin(person.heading);
+        const feet = [9, 12, 17, 20].map((k) => {
+          const [u, h, v] = [0, 1, 2].map((j) => at[k * 3 + j] * person.tall);
+          return [person.x + u * c + v * s, h, person.z + v * c - u * s];
+        });
+        if (t > 3) assert.ok(Math.hypot(person.x - owner.x, person.z - owner.z) < 2.2, "keeps to its owner");
+        seen.push({ from: `${seed} ${from}`, t, feet, x: person.x, z: person.z });
+      }
     }
   }
   assert.ok(new Set(seen.map(({ from }) => from)).size > 1);

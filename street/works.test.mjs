@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { peopleModels } from "./app/villeray/bustle/peopleModels.ts";
 import { crews } from "./app/villeray/works/crew.ts";
 import { snowyDay, today, worksFor } from "./app/villeray/works/feed.ts";
+import { pointAt } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { Vector3 } from "three";
 import * as shapes from "./app/villeray/works/shapes.ts";
@@ -414,6 +415,15 @@ test("cars steer around works that leave room", () => {
   const { points } = lanes.find((l) => l.id === 0).drive;
   assert.ok(points.every(([x, z]) => !takes(x, z, 1)));
   assert.ok(points.some(([, z]) => z < -1.5));
+});
+
+test("on a wide street the lanes on the side of the works find the way past them too", () => {
+  // One way, 14 m from kerb to kerb, and the works leave 3.7 m on the left.
+  const wide = [[[[0, 0], [250, 0]], 8.7, 5.3, 7, 243, 1, 1, [-0.9, 3.7], undefined]];
+  const takes = (x, z, room) => x > 110 - room && x < 140 + room && z > -1.6 - room;
+  const { lanes } = streets({ axes: wide, signals: [], stops: [] }, takes, closing({ takes, at: () => true }));
+  assert.equal(lanes.length, 2);
+  for (const { drive } of lanes) for (let s = 0; s < drive.long; s += 1) assert.ok(!takes(...pointAt(drive, s), 0.5), String(pointAt(drive, s)));
 });
 
 test("the crews hold the tool of their job, and step out of the way of a car", () => {

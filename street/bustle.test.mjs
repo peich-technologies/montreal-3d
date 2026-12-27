@@ -157,6 +157,47 @@ test("whoever has the right to go but stands behind another one lets that one go
   }
 });
 
+test("whoever turns out of a street with two lanes the same way does so from the lane on that side", () => {
+  // A boulevard's one-way half with two lanes comes up to a crossing and goes on behind it.
+  const plan = (more) => streets({ axes: [[[[0, 100], [0, 0]], 5.6, 15, undefined, undefined, 1, 1], [[[-100, 0], [0, 0]], 5, 5, undefined, undefined, 0, 0], ...more], signals: [], stops: [] });
+  const right = [[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0],
+    on = [[[0, 0], [0, -100]], 5.6, 15, undefined, undefined, 1, 1];
+  const coming = ({ lanes }) => lanes.filter(({ drive }) => pointAt(drive, 0)[1] > 50).sort((a, b) => pointAt(a.drive, 0)[0] - pointAt(b.drive, 0)[0]);
+  const ways = (lane) => [...new Set(lane.turns.map(({ turn }) => Math.round(turn / (Math.PI / 2))))].sort();
+  const [l, r] = coming(plan([right, on]));
+  assert.deepEqual([ways(l), ways(r)], [[0, 1], [-1, 0]]);
+  assert.ok(!l.turns.some((t) => r.turns.some((o) => t.crossed.has(o) && Math.abs(t.turn) > 0.4)), "nobody turns across the lane beside");
+  // Where the street ends at the crossing, each lane keeps its side, and where only one way is left both take it.
+  assert.deepEqual(coming(plan([right])).map(ways), [[1], [-1]]);
+  assert.deepEqual(coming(plan([[[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0]].slice(1))).map(ways), [[1], [1]]);
+});
+
+test("few turn into a short street that ends there, so that it does not fill up and hold the crossing", () => {
+  // A street of 70 m behind the lights ends at the gate of a factory, and the others go on.
+  const { lanes } = streets({ axes: [[[[0, 300], [0, 0]], 5, 5, undefined, undefined, 0, 0], [[[0, 0], [0, -70]], 5, 5, undefined, undefined, 0, 0], [[[0, 0], [500, 0]], 5, 5, undefined, undefined, 0, 0]], signals: [], stops: [] });
+  const from = lanes.find(({ drive }) => pointAt(drive, 0)[1] > 250);
+  const [blind, on] = [-1, 1].map((k) => from.turns.find(({ into }) => (k < 0 ? pointAt(into.drive, 20)[1] < -10 : pointAt(into.drive, 20)[0] > 10)));
+  for (const size of [car, bicycle, [5, 1.2]]) assert.ok(liking(blind, size) < liking(on, size), `${liking(blind, size)} and ${liking(on, size)}`);
+  assert.ok(liking(blind, car) > 0, "some live there");
+});
+
+test("no lane begins or ends on the roadway of the street that it meets", () => {
+  // The two halves of a boulevard leave a wide street from one place. The kerbs of one half say nothing there, so its record begins 1 m out.
+  const axes = [
+    [[[-200, 0], [0, 0]], 9.5, 9, undefined, 190, 1, 0], [[[0, 0], [200, 0]], 9.5, 9, 10, undefined, 1, 0],
+    [[[0, 0], [-7, 12], [-7, 200]], 6, 15, 1, 190, 1, 1], [[[7, 200], [7, 12], [0, 0]], 6, 15, 1, 187, 1, 1],
+    [[[7, 200], [100, 200]], 5.5, 5.5, 7, 90, 0, 0],
+  ];
+  const { lanes, nodes, parts } = streets({ axes, signals: [], stops: [] });
+  const middle = nodes.findIndex(([x, z]) => Math.hypot(x, z) < 1);
+  for (const { from, to, drive } of lanes) {
+    if (from === middle) assert.ok(Math.max(...pointAt(drive, 0).map(Math.abs)) > 8, `begins at ${pointAt(drive, 0)}`);
+    if (to === middle) assert.ok(Math.max(...pointAt(drive, drive.long).map(Math.abs)) > 8, `ends at ${pointAt(drive, drive.long)}`);
+  }
+  // A side street reaches up to the half that it meets, whose other kerb lies beyond the median.
+  assert.equal(parts[4][0], 7);
+});
+
 test("nobody drives through a red light or past a stop sign", () => {
   const was = new Map();
   let red = 0,

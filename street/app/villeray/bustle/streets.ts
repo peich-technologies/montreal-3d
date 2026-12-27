@@ -168,7 +168,7 @@ function cross(a: Path, b: Path) {
 }
 
 const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2],
-  farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3];
+  farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3, -5, 5, -5.7, 5.7, -6.4, 6.4, -7.1, 7.1, -7.8, 7.8];
 /** Lines that keep clear of what stands beside a street, for the next time its lanes are laid. */
 export function keptLines() {
   const kept = new WeakMap<object, { beside: string; lines: Map<string, Path> }>();
@@ -251,14 +251,38 @@ export function* laidStreets(
     }
     return most ? most + 4.5 : 0;
   };
-  const parts = axes.map((row, i) =>
-    clearPart(row, [
-      roomAt(ends[i][0], i, 0),
-      roomAt(ends[i][1], i, 1),
-    ]),
-  );
+  /** How far the kerbs of the crossing streets lie along an arm, on its own side of each. */
+  const kerbAt = (node: number, axis: number, end: 0 | 1) => {
+    const me = arms[node].find((a) => a.axis === axis && a.end === end)!;
+    if (arms[node].length < 3) return 0;
+    return Math.max(
+      0,
+      ...arms[node].map((other) => {
+        const slant = Math.sin(me.heading - other.heading);
+        if (other === me || Math.abs(slant) < 0.35) return 0;
+        const [, right, left] = axes[other.axis];
+        // Seen along the arm, a way out to the left of it is to the right of an axis that comes in there.
+        return (slant > 0 === (other.end === 0) ? left : right) / Math.abs(slant);
+      }),
+    );
+  };
+  const parts = axes.map((row, i) => {
+    const [points, right, left, a, b, ...more] = row,
+      long = lengthOf(points),
+      // Where no kerb told it, the record of a street begins in the middle of the crossing.
+      clear = (known: number, end: 0 | 1) => {
+        const kerb = Math.min(kerbAt(ends[i][end], i, end), long * 0.45);
+        return known < kerb - 1 ? kerb : known;
+      };
+    return clearPart(
+      [points, right, left, a == null ? a : clear(a, 0), b == null ? b : long - clear(long - b, 1), ...more],
+      [roomAt(ends[i][0], i, 0), roomAt(ends[i][1], i, 1)],
+    );
+  });
 
   let lanes: Lane[] = [];
+  /** The street and the way of each lane, and how far to the right it lies there. */
+  const place = new Map<Lane, { street: string; right: number }>();
   const shut = new Set<Lane>();
   for (const [i, row] of axes.entries()) {
     yield;
@@ -300,6 +324,7 @@ export function* laidStreets(
         lane.rule = { kind: "light", turn, group: groupFor(turn, heading) };
       else if (halts) lane.rule = { kind: "stop" };
       lanes.push(lane);
+      place.set(lane, { street: i + "," + way, right: way * off });
       if (works?.shut(i, way)) shut.add(lane);
     };
     const back = Math.floor(rows.length / 2);
@@ -362,14 +387,26 @@ export function* laidStreets(
       from.turns = [...best.values()];
       across.push(...from.turns);
     }
-    for (const t of across) {
+    // Beside another lane that goes the same way, nobody turns across it: that turn is for the lane on its side.
+    const proper = arriving[n].flatMap((from) => {
+      const { street, right } = place.get(from)!;
+      const beside = arriving[n].filter((other) => other !== from && place.get(other)!.street === street);
+      const own = from.turns.filter(
+        ({ turn, into }) =>
+          Math.abs(turn) < 0.4 ||
+          !beside.some((other) => (right - place.get(other)!.right) * turn > 0 && across.some((o) => o.from === other && place.get(o.into)!.street === place.get(into)!.street)),
+      );
+      return own.length ? own : from.turns;
+    });
+    for (const from of arriving[n]) from.turns = proper.filter((t) => t.from === from);
+    for (const t of proper) {
       t.id = turnings.length;
       turnings.push(t);
     }
     if (arms[n].length < 3) continue;
-    for (const [i, a] of across.entries()) {
+    for (const [i, a] of proper.entries()) {
       yield;
-      for (const b of across.slice(i + 1)) {
+      for (const b of proper.slice(i + 1)) {
         if (a.from === b.from || !cross(a.drive, b.drive)) continue;
         a.crossed.add(b);
         b.crossed.add(a);
