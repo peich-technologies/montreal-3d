@@ -58,6 +58,17 @@ export function middle(ring) {
   return Math.abs(twice) < 1e-6 ? { at: ring[0], size: 0 } : { at: [u + x / (3 * twice), v + z / (3 * twice)], size: Math.abs(twice / 2) };
 }
 
+const across = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
+/** The lines of painted crossings, each with the middle of the crossing that it is a part of. `share.py` keeps a crossing whole. */
+export const stripes = (crossings, move) =>
+  crossings.flatMap(({ lines }) => {
+    const middles = lines.map(across),
+      of = move([0, 1].map((k) => sum(middles.map((p) => p[k])) / middles.length));
+    return middles.map((p) => ({ at: move(p), of }));
+  });
+/** The rows whose place, or that of the thing they are a part of, is where it should not be. */
+export const strayed = (rows, wrong) => rows.filter(({ at, of }) => wrong(of ?? at));
+
 const symbols = [2, 6, 7, 8, 9];
 /** Everything that stands in the files of an area, with its place in the metres of the first one. */
 function things(area, folder) {
@@ -73,7 +84,6 @@ function things(area, folder) {
     wayside = read("signs/wayside");
   const points = (rows, at = (r) => r.slice(0, 2)) => rows.map((r) => ({ at: move(at(r)) }));
   const rings = (rows, of = (r) => r) => rows.map((r) => { const { at, size } = middle(of(r)); return { at: move(at), size }; });
-  const line = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
   const lists = {
     buildings: rings(map.buildings, (b) => b.rings[0]),
     "road pieces": rings(map.road, (r) => r[0]),
@@ -82,16 +92,16 @@ function things(area, folder) {
     trees: points(map.trees),
     benches: points(map.benches),
     ...Object.fromEntries(["cars", "lamps", "stops", "signals", "plates", "hydrants", "buses", "racks", "post", "bins", "poles", "drains", "holes", "bollards", "bikeSigns"].map((n) => [n, points(life[n])])),
-    paint: life.paint.map((r) => ({ at: move(symbols.includes(r[5]) ? r.slice(0, 2) : line(r)) })),
+    paint: life.paint.map((r) => ({ at: move(symbols.includes(r[5]) ? r.slice(0, 2) : across(r)) })),
     islands: rings(life.islands, (r) => r[0]),
     lots: rings(life.lots),
     lanes: rings(life.alleys, (r) => r[3]),
     axes: life.axes.map((a) => ({ at: move(halfWay(a[0])), line: a[0].map(move) })),
     crosswalks: life.crosswalks.map((r) => ({ at: move(halfWay(r)) })),
     "parking signs": points(streets.poles, (p) => [p.x, p.z]),
-    "painted crossings": points(streets.crossings.flatMap((c) => c.lines), line),
+    "painted crossings": stripes(streets.crossings, move),
     "bicycle routes": streets.routes.map((r) => ({ at: move(halfWay(r.points)) })),
-    fences: points(lanes.fences, line),
+    fences: points(lanes.fences, across),
     "things in lanes": points(lanes.things),
     "flower beds": points(forest.beds),
     "yard trees": points(read("greenery/yard-trees"), ([x, z]) => [x / 10, z / 10]),
@@ -230,7 +240,7 @@ export async function measure(p, q) {
     const both = a.filter(({ at, size }) => other(at, same[kind] ?? 0.3).some((r) => size === undefined || Math.abs(size - r.size) < 0.02 * size + 0.1));
     if (both.length) report.twice[kind] = both.map(({ at }) => at);
     // The published outline of a quarter is simplified by up to 14 cm.
-    const lost = [[a, q], [b, p]].flatMap(([rows, side]) => rows.filter(({ at }) => holds(side, at) && !near(at, 1.2)));
+    const lost = [[a, q], [b, p]].flatMap(([rows, side]) => strayed(rows, (at) => holds(side, at) && !near(at, 1.2)));
     if (lost.length && !ofLots.includes(kind)) report.astray[kind] = lost.map(({ at }) => at);
     report.beside[kind] = [a, b].map((rows) => rows.filter(({ at }) => near(at)).length);
   }
