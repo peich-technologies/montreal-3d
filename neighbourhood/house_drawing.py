@@ -923,7 +923,7 @@ def draw(house, reading, level=None):
         dress(plan, low_finish(finish, lower[name]) if name in lower else finish, height, surfaces)
 
     closer = [reading.get("stairs"), *reading.get("other_stairs", ())]
-    left = []
+    left, yields = [], house.get("yields", {})
     for i, s in enumerate(climbs(outside, frame.scale)):
         level = height(s["level"])
 
@@ -972,6 +972,16 @@ def draw(house, reading, level=None):
             stair = {}
             plan.setdefault("otherStairs", []).append(stair)
         stair["accessDeck"] = landing[:3]
+        next_door = yields.get(next(n for n, v in enumerate(reading["upper_stairs"]) if v is s))
+        if next_door:
+            # The home next door draws this stair. The balcony reaches the lot line and stands open there.
+            l, _, r, _ = plans[name]["wall"]
+            if next_door == "left" and landing[0] - l < SHARED:
+                landing[0] = min(landing[0], l)
+            elif next_door == "right" and r - landing[1] < SHARED:
+                landing[1] = max(landing[1], r)
+            stair["accessDeck"], stair["access"] = landing[:3], next_door
+            continue
         close = closer[i] if i < len(closer) else alike(s, closer[0], min(start - landing[0], landing[1] - start) > APART)
         if close:
             wall = next(w for w in house["walls"] if w[0] == name)

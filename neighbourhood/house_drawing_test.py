@@ -65,6 +65,15 @@ class HouseDrawingTest(unittest.TestCase):
             plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(balconies=[deck], upper_stairs=[stair]))
             self.assertEqual(plans["f1"]["flight"][2][-1][2], foot)
 
+    def test_a_stair_drawn_next_door_leaves_this_balcony_open_towards_it(self):
+        stair = dict(head_x=px(0.2), level=py(3.2), foot_x=px(0), shape="straight", foot_direction="toward_street")
+        read = reading(balconies=[platform(0.6, 4, 3.2, 1.2)], upper_stairs=[stair])
+        plan = hd.draw({**HOUSE, "yields": {0: "left"}}, read)[0]["f1"]
+        self.assertNotIn("flight", plan)
+        self.assertEqual((plan["access"], plan["accessDeck"][0]), ("left", 200))
+        self.assertIsNone(construct(plan, 8.0)["flight"])
+        self.assertIn("flight", hd.draw(HOUSE, read)[0]["f1"])
+
     def test_a_front_far_from_the_mapped_width_keeps_the_photo_size_and_says_how_far(self):
         narrow = reading(openings=[opening("w", "window", "window", 1, 2, 1, 2.2)])
         narrow["edges"] = {**narrow["edges"], "right": px(5)}

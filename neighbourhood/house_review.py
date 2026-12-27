@@ -53,16 +53,16 @@ def cut(row, notes):
     return result
 
 
-def elevations(root, readings, lanes={}, shared={}, usual={}):
+def elevations(root, readings, lanes={}, shared={}, usual={}, yields={}):
     """Draw every house of a street, with its cameras in their true `lanes`.
 
     `shared` names the lot lines where the stair next door comes down too, `usual` how much wider the map
-    makes the neighbours. Returns the plans, the notes and each wall as drawn."""
+    makes the neighbours and `yields` the stairs of a home that the one next door draws. Returns the plans, the notes and each wall as drawn."""
     rows = json.loads((root / "input.json").read_bytes())
     plans, notes, shapes = {}, {}, {}
     groups = houses(rows)
     homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
-    homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1)}, lanes.get(k, 1)) for k, h in homes.items()}
+    homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1), "yields": yields.get(k, {})}, lanes.get(k, 1)) for k, h in homes.items()}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():
         if homes[key].get("flat"):

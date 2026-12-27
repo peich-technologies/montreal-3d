@@ -76,6 +76,35 @@ class ClimbTest(unittest.TestCase):
         self.assertEqual(made["access"], [200, 290])
         self.assertLess(made["flight"][2][-1][0], 600)
 
+    def test_stair_along_the_wall_that_heads_for_the_far_end_runs_before_the_balcony(self):
+        # Found on 6212-6214 Casgrain: it left the left end and headed right, and was drawn past the right end.
+        for leaves, side, start, x in (("left_end", "right", 290, 5.0), ("right_end", "left", 510, 1.5)):
+            s = stair(**seen(x, 1.8, self.eye), course="along", side=side, leaves=leaves, sure=False)
+            made = house_climb.climb(DECK, start, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE)
+            self.assertEqual(made["access"], [start - 45, start + 45])
+            route = made["flight"][2]
+            self.assertGreaterEqual(min(z for *_, z in route), 120 + house_climb.SPAN / 2)
+            self.assertGreater((route[-1][0] - route[0][0]) * (1 if side == "right" else -1), 0)
+
+    def test_stair_from_a_long_gallery_leaves_where_it_was_seen(self):
+        # Found on 6500-6520 Christophe-Colomb: four metres are less than a quarter of its gallery.
+        gallery = [200, 2500, 500, 1.2, "access"]
+        s = stair(**seen(21.0, 3.2, self.eye), leaves="front")
+        made = house_climb.climb(gallery, 2100, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 480, FREE)
+        self.assertEqual(made["access"], [2055, 2145])
+
+    def test_one_stair_read_by_two_homes_belongs_to_the_one_whose_balcony_it_reaches(self):
+        def spot(key, name, head, reach, **more):
+            return dict(key=key, name=name, index=0, head=head, level=3.2, street=(0.0, 1.0), side="left", reach=reach) | more
+
+        p, q = spot("p", "1 a", (10.0, 2.0), 0.4), spot("q", "3 a", (10.1, 2.1), 0.0, side="right")
+        self.assertEqual(house_climb.twice([p, q]), {"p": {0: ("3 a", "left")}})
+        self.assertEqual(house_climb.twice([p, spot("q", "3 a", (10.8, 2.0), 0.0)]), {})
+        self.assertEqual(house_climb.twice([p, spot("q", "3 a", (10.0, 2.0), 0.0, level=6.0)]), {})
+        self.assertEqual(house_climb.twice([p, spot("q", "3 a", (10.0, 2.0), 0.0, street=(0.0, -1.0))]), {})
+        # A home read twice is no neighbour of itself.
+        self.assertEqual(house_climb.twice([p, spot("q", "1 a", (10.0, 2.0), 0.0)]), {})
+
     def test_stair_keeps_to_the_end_where_the_yard_is_too_short_to_run_before_the_balcony(self):
         s = stair(**seen(7.5, 0.9, self.eye), course="along", leaves="front")
         made = house_climb.climb(DECK, 400, s, *house_climb.footing(s, Ruler(), self.eye, self.wall), 170, FREE)
