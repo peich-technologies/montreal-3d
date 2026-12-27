@@ -11,6 +11,7 @@ import {
   facades,
   frontHeight,
   height,
+  inside,
   roofY,
   shellHoles,
   type District,
@@ -40,10 +41,12 @@ import { pavementHeight, sidewalkRise } from "./slabs.ts";
 import { typicalDrawings, type Typicals } from "./typical.ts";
 import {
   Dresser,
+  onRoof,
   rearTone,
   useOf,
   wallTone,
   weathered,
+  type Door,
   type Wall,
 } from "./walls.ts";
 
@@ -68,18 +71,46 @@ const fresh = (): Set => ({
   far: new Panels(),
 });
 
+type Line = { a: Point; b: Point };
 /** Finds how far from a wall the nearest street front of any home stands before it: 10 m where there is none. */
-export function frontsBefore(buildings: Roof[]) {
+export const frontsBefore = (buildings: Roof[]) => linesBefore(buildings.flatMap((b) => (b.modelled ? [] : facades(b))));
+
+/** The same for back lanes, on which nothing stands that hangs on a home. A wall may reach into one, and then there is no room at all. */
+export function lanesBefore(lanes: Point[][]) {
+  // Short pieces, since a line is looked up by its middle.
+  const before = linesBefore(
+    lanes.flatMap((ring) =>
+      ring.flatMap((a, i): Line[] => {
+        const b = ring[(i + 1) % ring.length],
+          n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8)),
+          at = (k: number): Point => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+        return Array.from({ length: n }, (_, k) => ({ a: at(k), b: at(k + 1) }));
+      }),
+    ),
+    true,
+  );
+  const boxes = lanes.map((ring) => [0, 1].flatMap((k) => [Math.min(...ring.map((p) => p[k])), Math.max(...ring.map((p) => p[k]))]));
+  return (p: Point, q: Point, out: Point) => {
+    for (const t of [0.05, 0.5, 0.95]) {
+      const [x, z] = [0, 1].map((k) => p[k] + (q[k] - p[k]) * t + out[k] * 0.06);
+      if (lanes.some((ring, i) => x > boxes[i][0] && x < boxes[i][1] && z > boxes[i][2] && z < boxes[i][3] && inside([x, z], [ring]))) return 0;
+    }
+    return before(p, q, out);
+  };
+}
+
+/** `corners` also counts a line that only comes up beside the end of the wall. */
+function linesBefore(lines: Line[], corners = false) {
   const cell = 16,
     far = 10,
-    squares = new Map<number, Face[]>();
+    squares = new Map<number, Line[]>();
   const key = (x: number, z: number) => Math.floor(x / cell) * 4096 + Math.floor(z / cell);
-  for (const b of buildings)
-    if (!b.modelled)
-      for (const f of facades(b)) {
-        const at = key((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2);
-        squares.set(at, [...(squares.get(at) ?? []), f]);
-      }
+  for (const f of lines) {
+    const at = key((f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2);
+    const known = squares.get(at);
+    if (known) known.push(f);
+    else squares.set(at, [f]);
+  }
   return (p: Point, q: Point, out: Point) => {
     const run = Math.hypot(q[0] - p[0], q[1] - p[1]),
       way = [(q[0] - p[0]) / run, (q[1] - p[1]) / run];
@@ -94,10 +125,11 @@ export function frontsBefore(buildings: Roof[]) {
             (x - p[0]) * out[0] + (z - p[1]) * out[1],
           ]);
           // A front around the corner looks away from what stands before this wall.
-          if (Math.max(v1, v2) < 0.3 && Math.min(u1, u2) < 0.15) continue;
-          if (Math.max(v1, v2) < 0.3 && Math.max(u1, u2) > run - 0.15) continue;
+          if (!corners && Math.max(v1, v2) < 0.3 && (Math.min(u1, u2) < 0.15 || Math.max(u1, u2) > run - 0.15)) continue;
           const at = (u: number) => (u2 === u1 ? undefined : (u - u1) / (u2 - u1));
-          const cuts = [0, 1, at(0), at(run)].filter((t): t is number => t !== undefined && t >= 0 && t <= 1);
+          // Where it goes through the line of the wall itself, there is no room at all.
+          const through = v1 < 0 !== v2 < 0 ? v1 / (v1 - v2) : undefined;
+          const cuts = [0, 1, at(0), at(run), through].filter((t): t is number => t !== undefined && t >= 0 && t <= 1);
           for (const t of cuts) {
             const u = u1 + (u2 - u1) * t,
               v = v1 + (v2 - v1) * t;
@@ -240,16 +272,20 @@ export function masonry(
   }
 
   /** How far open ground goes before a wall until the first street front that a home shows there. */
-  let nearFronts: ReturnType<typeof frontsBefore> | undefined;
+  let nearFronts: ReturnType<typeof frontsBefore> | undefined,
+    nearLanes: ReturnType<typeof lanesBefore> | undefined;
+  /** How far a gallery can come out from a wall: up to the front of another home, or the lane that others drive through. */
+  const toLane = (p: Point, q: Point, out: Point) => (nearLanes ??= lanesBefore(data.lanes ?? []))(p, q, out),
+    openGround = (p: Point, q: Point, out: Point) => Math.min((nearFronts ??= frontsBefore(data.buildings))(p, q, out), toLane(p, q, out));
 
-  function dress(i: number, set: Set, things: Thing[]) {
+  function dress(i: number, set: Set, things: Thing[], doors: Door[]) {
     const b = data.buildings[i];
     const y = height(data.heights, ...b.center);
     const use = useOf(b),
       usual = wallTone(b, 0),
       faces = facades(b),
       beside = brickOf(b);
-    const make = new Dresser(set.panels, things);
+    const make = new Dresser(set.panels, things, doors);
     const units = (records[b.id]?.u ?? []).map((u) =>
       region([unitRing(u, b.center)]),
     );
@@ -365,8 +401,9 @@ export function masonry(
               [0.7, 1.3, 1.9, 2.6, 3.5, 5, 7].find(
                 (n) => beyond(n) > foot + 1.4,
               ) ?? 10,
-              back || use === "tower" ? (nearFronts ??= frontsBefore(data.buildings))(p, q, out) : 10,
+              back || use === "tower" ? openGround(p, q, out) : 10,
             ),
+            lane: use === "works" ? toLane(p, q, out) : undefined,
           };
           if (use === "shed") {
             // Garages open on the lane behind them.
@@ -439,7 +476,7 @@ export function masonry(
             clear: -Infinity,
             ...look,
             seed: b.id * 131 + k * 7 + j,
-            room: 3,
+            room: onRoof,
           },
           j === widest,
           use === "home",
@@ -472,7 +509,7 @@ export function masonry(
             : wallTone({ ...b, use: f.use }, 1).color,
         surface: plan ? 1 : usual.surface,
         seed: b.id * 7 + Math.round(f.a[0] * 3 + f.a[1]),
-        room: Math.max(0, f.setback),
+        room: Math.max(0, Math.min(f.setback, toLane(f.a, f.b, out))),
       };
       if (drawing) {
         if (met.has(drawing)) continue;
@@ -580,9 +617,10 @@ export function masonry(
     above = heights(solids);
     stagger(solids);
     const set = fresh(),
-      things: Thing[] = [];
-    for (const i of places.get(key)!) dress(i, set, things);
-    return { set, things };
+      things: Thing[] = [],
+      doors: Door[] = [];
+    for (const i of places.get(key)!) dress(i, set, things, doors);
+    return { set, things, doors };
   }
   return {
     places: [...places.keys()],
@@ -602,6 +640,11 @@ export function masonry(
     },
     /** Only what hangs on the walls and stands on the roofs, for those who draw nothing. */
     things: (key: string) => dressed(key).things,
+    /** The same with the doors in the walls, which something has to lead to. */
+    backs(key: string) {
+      const { things, doors } = dressed(key);
+      return { things, doors };
+    },
     /** The city's own records, without anything read from photographs. */
     municipal() {
       const set = fresh();

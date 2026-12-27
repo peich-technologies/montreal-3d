@@ -37,4 +37,6 @@ const scaled = {
   ...looked, touched: bySize(looked.touched), crownsInWalls: bySize(looked.crownsInWalls), withoutFigure: bySize(looked.withoutFigure), lanesInWorks: bySize(looked.lanesInWorks),
   pairs: Object.fromEntries(Object.entries(looked.pairs).map(([pair, most]) => [pair, bySize(most)])),
 };
-export const leftovers = pilot ? first : others[area.slug] ? looked : scaled;
+/** Homes whose own front stair or porch reaches over the edge of a back lane, most by less than a hand. The drawings read from photos keep what the photo shows. */
+const frontsInLanes = pilot ? 25 : area.slug === "petite-patrie" ? 0 : bySize(4);
+export const leftovers = { ...(pilot ? first : others[area.slug] ? looked : scaled), frontsInLanes };

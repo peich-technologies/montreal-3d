@@ -155,8 +155,13 @@ export function withWalkingSignals(life, plan, listed) {
   const town = streets(own);
   const feet = footways(own, town, paved, (x, z) => !taken(x, z, 0.35), undefined, road);
   // The city lists which crossings have signals for people on foot. The others keep their traffic lights alone.
-  const ways = crossingsAtLights(feet, life.axes).filter(({ to }) => listed.some((at) => apart(at, to) < 60));
+  // But every traffic light shows a figure, and at a skewed corner the only one in sight may be that of the other street.
   const poles = polesOf(town.turns);
+  const misled = (way) => {
+    const seen = facingThem(way, poles);
+    return seen.length > 0 && !seen.includes(true);
+  };
+  const ways = crossingsAtLights(feet, life.axes).filter((way) => listed.some((at) => apart(at, way.to) < 60) || misled(way));
   /** The lights that a post there goes with. */
   const turnBy = (at) => {
     let least = 32,
