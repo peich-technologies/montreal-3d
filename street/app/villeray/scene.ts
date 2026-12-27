@@ -994,7 +994,7 @@ export async function start(
       if (paths === below.paths) paths.grass.follow(camera, y(camera.position.x, camera.position.z));
       else paths.grass.visible = false;
     }
-    for (const wall of walls.values()) wall.view(camera, walking, r, render.domElement.height / render.getPixelRatio());
+    for (const wall of walls.values()) wall.view(camera, walking);
     const turned = sight.update(camera, walking && shown.municipal);
     unscreened ||= turned;
     if (turned) city?.look(sight, camera.far);

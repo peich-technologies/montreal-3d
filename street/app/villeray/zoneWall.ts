@@ -9,8 +9,6 @@ const tall = 15,
   spill = 3.2,
   // Metres from the eye at which nothing of it is left at street level.
   limit = 720,
-  // Pixels from the middle of the line to where its light ends, on the map.
-  line = 9,
   // Milliseconds for which the light goes on rising after the last move.
   lull = 24_000;
 
@@ -114,7 +112,7 @@ export const wallShape = (...how: Parameters<typeof raisedWall>) => atOnce(raise
 
 /**
  * A wall of blue light along the outline of a zone, in one drawing. It is bright at its foot and
- * close by, and gone from further inside. On the map it is a line with a low rim.
+ * close by, and gone from further inside. From above the city goes on without a line across it.
  */
 export function* zoneWall(
   zone: ZoneOutline,
@@ -124,11 +122,6 @@ export function* zoneWall(
 ) {
   const uniforms = {
     clock: { value: 0 },
-    high: { value: tall },
-    // 0 in the street, 1 far above it.
-    map: { value: 0 },
-    // Metres that a pixel covers a metre away.
-    pixel: { value: 0.001 },
     // Where someone last went through, and for how many seconds the light has run from there.
     hit: { value: new T.Vector4(0, 0, 0, 9) },
     // The car, or whoever walks, for whom the light parts.
@@ -148,7 +141,7 @@ export function* zoneWall(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -8,
     vertexShader: `
-      uniform float high, map, pixel;
+      const float high = ${tall.toFixed(1)}, wide = ${spill.toFixed(1)};
       attribute vec4 ends, outs; attribute vec2 run; attribute vec3 lowA, lowB;
       varying vec3 spot; varying vec2 on; varying float side; flat varying vec2 facing; flat varying float lies;
       void main() {
@@ -157,17 +150,16 @@ export function* zoneWall(
         lies = step( position.z, -.5 );
         facing = normalize( vec2( b.y - a.y, a.x - b.x ) );
         vec3 low = mix( lowA, lowB, position.x );
-        float away = distance( cameraPosition, vec3( at.x, low.y, at.y ) );
-        float wide = mix( ${spill.toFixed(1)}, max( .4, away * pixel * ${line.toFixed(1)} ), map );
         float up = max( 0., position.z ) * high;
         on = vec2( mix( run.x, run.y, position.x ), up );
-        spot = vec3( at.x + out_.x * side * wide, ( side < -.5 ? low.x : side > .5 ? low.z : low.y ) + up + mix( ${(sidewalkRise + 0.03).toFixed(3)}, .3 + wide * .12, map ) * lies, at.y + out_.y * side * wide );
+        spot = vec3( at.x + out_.x * side * wide, ( side < -.5 ? low.x : side > .5 ? low.z : low.y ) + up + ${(sidewalkRise + 0.03).toFixed(3)} * lies, at.y + out_.y * side * wide );
         gl_Position = projectionMatrix * viewMatrix * vec4( spot, 1. );
         // Stretches too far away to be seen are not drawn at all.
-        if ( map < .01 && distance( cameraPosition.xz, ( a + b ) * .5 ) > ${(limit + 12).toFixed(1)} ) gl_Position = vec4( 2., 2., 2., 1. );
+        if ( distance( cameraPosition.xz, ( a + b ) * .5 ) > ${(limit + 12).toFixed(1)} ) gl_Position = vec4( 2., 2., 2., 1. );
       }`,
     fragmentShader: `
-      uniform float clock, high, map; uniform vec4 hit; uniform vec3 guest;
+      const float high = ${tall.toFixed(1)};
+      uniform float clock; uniform vec4 hit; uniform vec3 guest;
       varying vec3 spot; varying vec2 on; varying float side; flat varying vec2 facing; flat varying float lies;
       float dice( vec2 p ) { p = fract( p * vec2( .1031, .1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
       float soft( vec2 p ) {
@@ -178,18 +170,15 @@ export function* zoneWall(
       void main() {
         vec3 look = spot - cameraPosition;
         float away = length( look ), px = max( fwidth( on.x ), fwidth( on.y ) );
-        float seen = mix( ( exp( -away / 75. ) + .14 * exp( -away / 260. ) ) * smoothstep( ${limit.toFixed(1)}, ${(limit * 0.6).toFixed(1)}, away ), 1., map );
+        float seen = ( exp( -away / 75. ) + .14 * exp( -away / 260. ) ) * smoothstep( ${limit.toFixed(1)}, ${(limit * 0.6).toFixed(1)}, away );
         // Folds of a curtain that rise slowly.
         float fold = soft( vec2( on.x * .22, on.y * .1 - clock * .22 ) );
         ${phone ? "" : "fold = fold * .68 + .32 * soft( vec2( on.x * .9 + 7., on.y * .24 - clock * .55 ) );"}
         float light;
         if ( lies > .5 ) {
           float off = abs( side );
-          // On the ground its light fades to nothing. On the map the same strip is a thin line.
-          float pool = exp( -off * 4.2 ) * ( 1. - off ) * ( .8 + .5 * fold );
-          float px_ = off * ${line.toFixed(1)};
-          float thin = 1.9 * exp( -px_ * px_ * .55 ) + .42 * exp( -px_ * .5 ) * ( 1. - off );
-          light = mix( pool, thin, map );
+          // On the ground its light fades to nothing.
+          light = exp( -off * 4.2 ) * ( 1. - off ) * ( .8 + .5 * fold );
         } else {
           float up = on.y / high, left = 1. - up;
           light = .85 * exp( -on.y * .95 ) + left * left * ( .1 + .5 * fold * fold );
@@ -206,7 +195,6 @@ export function* zoneWall(
           // Edge on, one looks through more of it.
           float across = abs( dot( normalize( look.xz ), facing ) );
           light *= 1. + .55 * smoothstep( .5, .05, across );
-          light *= mix( 1., .55, map );
         }
         light *= seen;
         // A ring runs out from where someone went through.
@@ -234,16 +222,9 @@ export function* zoneWall(
   const pulsing = () => uniforms.hit.value.w < 1.8;
   let touched = 0;
   return Object.assign(mesh, {
-    /** Shows it as seen from here: in the street, or on the map from so many metres. */
-    view(camera: T.PerspectiveCamera, street: boolean, range: number, rows: number) {
-      const far = street ? 0 : T.MathUtils.smoothstep(range, 25, 200);
-      const { x, z } = camera.position;
-      mesh.visible = far > 0 || zone.away(x, z) > -limit;
-      uniforms.map.value = far;
-      uniforms.high.value = T.MathUtils.lerp(tall, T.MathUtils.clamp(range * 0.018, 6, 48), far);
-      uniforms.pixel.value = (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2))) / rows;
-      // From high up the roofs beside it would cut into the line.
-      material.depthTest = street || range < 900;
+    /** Shows it to someone in the street who is close enough, and to nobody above the city. */
+    view({ position }: T.Camera, street: boolean) {
+      mesh.visible = street && zone.away(position.x, position.z) > -limit;
     },
     /**
      * Lets the light rise along with a picture that moves, and for a while after for someone who

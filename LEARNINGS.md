@@ -73,6 +73,20 @@ All 67 files are the same byte for byte. The tests make the same assertions and 
 
 **Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
 
+## 2026-12-26 | What are the pure black patches on the ground, seen from above?
+
+**Question.** Black shapes like buildings lay in the parking lot near Jean-Talon and Saint-Denis, along Papineau and elsewhere. Which surface is it, and is it one fault?
+
+**Method.** A browser flew over both areas in 33 steps, 750 m up, and a program listed every connected patch of pure black pixels with the fuel station nearest to it. The code before the repair was swept by day at 1440 px, the repaired code by day, in winter and at night, at 1440 and 390 px. At night a white light from everywhere was added, so only a surface that cannot take light stayed black.
+
+**Outcome.** 23 of the 33 views had such patches, all of them at fuel stations. The simple canopy and shop drawn for the distance closed their roofs with bent sheets that had two corners in one place. Such a corner has no direction, and the graphics chip then paints the triangle black. The roofs also faced the ground. `Kit.lid` now draws a level surface from any outline, with every corner facing up. At night a second fault showed: walls of buildings beyond the detail that are shorter than 70 cm divided the light of their windows by nothing. Their bays now keep some width. After both repairs one of the 198 views still had 7 black pixels, a bare tree in the shade.
+
+The blue wall round the detailed part is now drawn only for someone in the street or at the wheel. From above no line crosses the city.
+
+**Limitations.** The program sees only pure black of six pixels or more. From high up at night the ground around an area is still darker than the rest of the city, with a straight edge along the rectangle of its map.
+
+**Next test.** Let the two grounds take the same light at night, and compare them across that edge.
+
 <a id="one-continuous-city"></a>
 ## 2026-12-26 | Can two neighbourhoods stand in one scene without a veil, on the memory of a phone?
 
