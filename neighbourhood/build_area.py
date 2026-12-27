@@ -36,6 +36,8 @@ from neighbourhood.drawn import CREDITS, DRAWN, carried, credits, earlier, undra
 GEO = ["geopandas", "rasterio", "scipy", "opencv-python-headless"]
 STREET = WORK / "street"
 AROUND = AREA_RUNS / "around"
+# How many processes may work at once.
+JOBS = int(os.environ.get("BUILD_JOBS") or os.cpu_count())
 DISTRICT, GREENERY = PUBLIC / "district", PUBLIC / "greenery"
 LANDMARKS = area.PARKS / "landmarks-osm.json"
 # GeoPackage notes when a layer was written. With a day that stands still, the same layers are the same file.
@@ -247,12 +249,13 @@ def call(command, folder=ROOT, env=None, log=WORK / "log"):
         raise SystemExit("\n".join([f"{name} stopped. The end of {log / f'{name}.log'}:", *(line[:300] for line in tail)]))
 
 
-def python(module, *arguments, geo=False):
-    """How to run a module here, or beside geopandas, which the project's Python lacks."""
+def python(module, *arguments, geo=False, hands=1):
+    """How to run a module here with so many processes, or beside geopandas, which the project's Python lacks."""
     line = ["-m", f"neighbourhood.{module}", *map(str, arguments)]
+    shared = os.environ | {"HANDS": str(hands)}
     if not geo:
-        return lambda: call([sys.executable, *line])
-    alone = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        return lambda: call([sys.executable, *line], env=shared)
+    alone = {k: v for k, v in shared.items() if k != "PYTHONPATH"}
     beside = [part for name in GEO for part in ("--with", name)]
     return lambda: call(["uv", "run", "--no-project", *beside, "python", *line], env=alone)
 
@@ -311,9 +314,10 @@ def steps():
     found = []
     town_only = {district: undrawn}
 
-    def step(name, reads, writes, act=None, arguments=(), geo=False, script=None, views={}):
+    def step(name, reads, writes, act=None, arguments=(), geo=False, script=None, views={}, hands=1):
+        hands = min(hands, JOBS)
         script = script or f"neighbourhood/{name}.py"
-        run = act or (node(script.split("/", 1)[1], *arguments) if script.endswith(".mjs") else python(Path(script).stem, *arguments, geo=geo))
+        run = act or (node(script.split("/", 1)[1], *arguments) if script.endswith(".mjs") else python(Path(script).stem, *arguments, geo=geo, hands=hands))
         code = hashlib.sha256(inspect.getsource(act).encode()).hexdigest() if act else version(script, *arguments)
         found.append(Step(name, run, code, reads, writes, views))
 
@@ -343,7 +347,7 @@ def steps():
     step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
     step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"], views=town_only)
     step("share", [seam.QUARTERS, seam.PARTS, listed, life, district, streets, forest, yard_trees, wayside], [life, district, streets, forest, yard_trees, wayside, across])
-    step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled})
+    step("roofs", [district, life, roll, PHOTO, surface, ground], [roofs], views={district: walled}, hands=3)
     step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes], views=town_only)
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only)
     step("forecourts", [district, aerial], [yards])
