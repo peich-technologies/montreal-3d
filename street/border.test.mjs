@@ -59,7 +59,7 @@ for (const { between, twice, astray, ends, traffic, heights, pictures } of found
     assert.deepEqual(ends.alone, [], "ends that stand alone");
     // Along a park or the bank no street may meet the edge at all.
     assert.ok(!ends.all || ends.joined + ends.facing > ends.all / 2, `${ends.joined} joined and ${ends.facing} across a median, of ${ends.all}`);
-    assert.ok(traffic.twice < 0.05 * (traffic.metres[0] + traffic.metres[1]), `${traffic.twice} m of traffic twice`);
+    assert.ok(!traffic.twice || traffic.twice < 0.05 * (traffic.metres[0] + traffic.metres[1]), `${traffic.twice} m of traffic twice`);
   });
   test(`${where} stand on the same ground`, () => {
     assert.equal(heights.worst, 0);

@@ -11,7 +11,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Inputs.** The archives of 27 December with the files of the city, the 2018 orthophoto, the dated BIXI lists and the built files of Villeray, Parc-Extension and two parts of Saint-Michel. No Mapillary key, no photo, no reading. Ubuntu 24.04, 4 cores, 16 GB. Code: branch `ahuntsic`, from ffd1864.
 
-**Outcome.** @@OUTCOME@@
+**Outcome.** All five build, make their site and hold most rules. Part 3 holds all of them, parts 5, 2 and 1 break one each and part 4 two. Between the five, and towards both parts of Saint-Michel, nothing is in two files, nothing is on the wrong side and the ground is the same at every node. The steps of the first builds add up to 680 to 915 seconds, 242 to 495 of them in `gather`, which downloads. `main` was merged once, at 8aba6d9, and everything was built again after it.
 
 **What the river did.** Nothing. The quarters end at the bank, so in no part does a home, a car, a tree or a pole stand in the water that OpenStreetMap draws. Only 0.2 hectares of water lie within the quarters, as slivers along the shore. The outline there is so narrow that its simplified ring crosses itself, and the step `zone` stopped at that.
 
@@ -36,6 +36,9 @@ Use this log to decide which results transfer to another street. Keep detailed m
 - Two corners less than two metres apart name each street once, and a plate that would lie over another turns the other way.
 - Traffic. Where the two halves of a boulevard leave one crossing, a lane began in the middle of it, so cars met inside a lane, where nobody gives way. 86 of 374 arms in part 5 were like that and 160 of 1,137 in Villeray. From two lanes side by side, each turned to either side across the other. A dead end of 70 m drew as many cars as any street, filled up and closed the crossing. Whoever stood at a stop sign beside a creeping street was never let in.
 - Two halves of a boulevard whose lights share one clock counted as two lights, and people stood on bare road between them. Without an island they cross in one go.
+- A car that was stopped shortly before a crossing looked for its lane 7 m ahead, found none there and stood for ever.
+- One server of OpenStreetMap asked to be left alone for twelve hours, and the build stayed away from all three that long. Each has its own time now, which the next step knows too.
+- Unknown ground past the rim of an area's own grid counted as known, so two areas filled it differently. A forecourt is paved under the whole canopy.
 - On a street 14 m wide, lanes look up to 7.8 m to the side for the way past works, not 4.3.
 
 | Seconds that vehicles stood beyond 75 s, six runs of seven minutes each | Before | Now |
@@ -49,7 +52,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Counterexamples.** To let a bicycle that waits to turn go before the cars made things worse, as it often stands behind the very car that waits for it. To end lanes at the kerb only where a street crosses, and not where one ends, brought 2,609 s of jams back in Saint-Michel 1.
 
-**Still wrong.** @@STILL@@
+**Still wrong.** At two skew crossroads people are longer on the road than the light gives them: 4.0% of the time against the signal in part 5 (at -314,-663) and 3.3% in part 1 (at 289,937), 2% allowed. Works on one half of boulevard Henri-Bourassa cut 42 of 447 lanes of part 2 off, and 29 of 392 in part 4, because the short links over the median are missing. In part 4, 27 of 98 signal posts are only for walkers. The lights at -2066,-507 (in the metres of Villeray) are 260 m from the nearest on the city's list. Seen from above the bank is cut in steps of 8 m, the grid of the ground. The parks along the river have hardly any trees, as the city lists none there.
 
 **Limits.** No picture was compared with a photo. No traffic signs from photos. The map has one height for every place. So the bridge of boulevard des Laurentides over boulevard Gouin and the river (547,-964 in part 4) lies at the level of Gouin and drops 3.5 m, and a turnaround above the underpass of Henri-Bourassa (240,850) dips into the cut. The raised expressways, the river, the railways and Laval come from the light tiles of the island, whose files are not in the archives, so none of them was seen here. That layer now has decks of its own for every bridge ([one lit city](#one-lit-city)). They fit over the new cuts. On boulevard Gouin the deck and the firm ground lie at about the same height and may flicker: look there first.
 
