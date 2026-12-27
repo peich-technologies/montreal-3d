@@ -215,7 +215,7 @@ test("traffic drives around a car that was left in its lane", () => {
     for (const r of m.rounds)
       for (const p of parts)
         least = Math.min(least, Math.hypot(r.x - p.x, r.z - p.z) - 1.8);
-    sharpest = Math.max(sharpest, Math.abs(m.heading - last));
+    sharpest = Math.max(sharpest, Math.abs(Math.atan2(Math.sin(m.heading - last), Math.cos(m.heading - last))));
     last = m.heading;
     past ||= m.leg.lane === lane && m.s > 66;
   }
@@ -252,6 +252,10 @@ test("a car that was pushed aside finds back to its lane", () => {
   assert.ok(sharpest < 0.12, `turned ${sharpest} at once`);
   assert.equal(all.rejoin(m, x, z, headingAt(lane.drive, 34) + 3), false);
 });
+
+/** Whether the crossroads of these places is in this area's own files. Along the edge half of it is in the neighbour's, and `border.test.mjs` looks there. */
+const edge = edgesOf(area.slug);
+const ours = (...places) => places.every(([x, z]) => edge.every(([u, v]) => Math.hypot(u - x, v - z) > 40));
 
 const plan = JSON.parse(gunzipSync(readFileSync(new URL("district/district.bin", files))));
 const { covers, drivenTown } = await import("./app/villeray/driving/town.ts");
@@ -302,7 +306,17 @@ test("the sidewalks around a place are laid out one at a time", () => {
   let parts = 0,
     step = work.next();
   for (; !step.done; step = work.next()) parts++;
-  assert.ok(parts > 6, parts + " parts");
+  // A pause for either side of every street that comes near.
+  const close = life.axes.filter(([points]) => {
+    const line = path(points);
+    for (let s = 0; s <= line.long; s += 25) {
+      const [x, z] = pointAt(line, s);
+      if (Math.hypot(x - block[0], z - block[1]) <= 95) return true;
+    }
+    return false;
+  });
+  assert.ok(close.length > 2, close.length + " streets");
+  assert.equal(parts, 2 * close.length);
   assert.deepEqual(step.value, feet.near(...block, 95));
 });
 test("sidewalks are walked beside the road and around what stands there", () => {
@@ -762,10 +776,6 @@ const litPlaces = [...town.turns.keys()]
       }
   });
 
-/** Whether the crossroads of these places is in this area's own files. Along the edge half of it is in the neighbour's, and `border.test.mjs` looks there. */
-const edge = edgesOf(area.slug);
-const ours = (...places) => places.every(([x, z]) => edge.every(([u, v]) => Math.hypot(u - x, v - z) > 40));
-
 /** Crossings of one leg, from one corner to another. */
 const crossings = () =>
   [...new Set(life.axes.flatMap((_, axis) => [0, 1, 2, 3].flatMap((k) => feet.from(axis * 4 + k).filter(({ way, then }) => way.across && !then).map(({ way }) => way))))].filter(({ path }) => ours(path.points[0], path.points.at(-1)));
@@ -1113,7 +1123,7 @@ test("nobody appears where someone looks", () => {
       now.set(n, [x, z]);
       const p = last.get(n);
       const far = Math.hypot(x - corner[0], z - corner[1]);
-      if (t > 1 && x > 172 && far < 225 && (!p || Math.hypot(p[0] - x, p[1] - z) > 2))
+      if (t > 1 && x > corner[0] + 7 && far < 225 && (!p || Math.hypot(p[0] - x, p[1] - z) > 2))
         popped++;
     }
     last = now;
@@ -1218,7 +1228,9 @@ test("buses begin where they have a stop, and what is large keeps to the main st
     served = atOnce(busLanes(town.lanes, life.buses));
   assert.ok(served.size > 20 && served.size < 200, `${served.size} lanes with a stop`);
   const main = [...served].filter((l) => l.main).length;
-  assert.ok(main > served.size * 0.6, `${main} of ${served.size} along main streets`);
+  // Elsewhere whole lines run along side streets, as in Parc-Extension, but still more along main ones than chance would have it.
+  const usual = pilot ? 0.6 : Math.min(0.6, town.lanes.filter((l) => l.main).length / town.lanes.length);
+  assert.ok(main > served.size * usual, `${main} of ${served.size} along main streets`);
   for (const lane of town.lanes) {
     assert.equal(suits(bus, lane, served), served.has(lane));
     assert.equal(suits(truck, lane, served), lane.main);

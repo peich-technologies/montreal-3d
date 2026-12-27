@@ -32,8 +32,11 @@ test("a fence stops before a tree and where the steps of a stair come through it
   const frame = code.frontageFrame(d, 0);
   const at = (u, v) => [frame.elements[0] * u + frame.elements[8] * v, frame.elements[2] * u + frame.elements[10] * v];
   const walk = [[[at(-9, 2), at(9, 2), at(9, 4), at(-9, 4)]]];
-  const runs = (kind) => code.yardRuns([kind, -4.5, 4.5, 1, "#333333"], d, frame, { walk, road: [], trees: [[...at(3, 1.9), 0, 0]] }, () => 0)
+  const runs = (kind, tree = [3, 1.9]) => code.yardRuns([kind, -4.5, 4.5, 1, "#333333"], d, frame, { walk, road: [], trees: [[...at(...tree), 0, 0]] }, () => 0)
     .map((run) => run.map(([u]) => +u.toFixed(2)));
   assert.deepEqual(runs("hedge"), [[-4.5, -1.1], [1.1, 4.5]]);
   assert.deepEqual(runs("iron_fence"), [[-4.5, -1.1], [1.1, 2.6], [3.4, 4.5]]);
+  assert.deepEqual(runs("iron_fence", [4.7, 1.9]), [[-4.5, -1.1], [1.1, 4.3]], "a trunk just past the end reaches in");
+  assert.deepEqual(runs("low_wall", [3, 1.35]), [[-4.5, -1.1], [1.1, 2.6], [3.4, 4.5]], "a thick trunk half a metre behind the line touches it");
+  assert.deepEqual(runs("low_wall", [3, 1.1]), [[-4.5, -1.1], [1.1, 4.5]]);
 });
