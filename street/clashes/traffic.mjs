@@ -36,19 +36,25 @@ export function laid(life, lists) {
   return code.streets(life, taken);
 }
 
-/** Every thing that a vehicle touches on its way: which vehicle, what, how deep, and where. */
-export function onTheWay(own = placed()) {
-  const here = world(),
-    map = { ...here, life: joined(here.life) },
-    lists = { ...own, life: joined(own.life) },
+/** What stays where it is along every way, whatever is parked there: the homes, the streets and the walls. */
+export function roadside(here = world()) {
+  const map = { ...here, life: joined(here.life) },
     space = new Space();
   space.put((solids) => {
     map.shown.forEach((d, i) => front(solids, d, `home ${i}`, map));
     map.lent.forEach((d, i) => front(solids, d, `lent ${i}`, map));
     street(solids, map);
-    drawPlaced(solids, { ...lists, yardTrees: [], beds: [], lanes: { fences: [], things: [] } }, map);
   });
-  const inside = walls(map);
+  return { map, space, inside: walls(map) };
+}
+
+/**
+ * Every thing that a vehicle touches on its way: which vehicle, what, how deep, and where. Whoever asks
+ * several times about the same map hands in its `roadside`.
+ */
+export function onTheWay(own = placed(), { map, space, inside } = roadside()) {
+  const lists = { ...own, life: joined(own.life) };
+  const parked = space.put((solids) => drawPlaced(solids, { ...lists, yardTrees: [], beds: [], lanes: { fences: [], things: [] } }, map));
   const network = laid(map.life, lists),
     served = code.atOnce(code.busLanes(network.lanes, map.life.buses));
   const found = new Map();
@@ -100,5 +106,6 @@ export function onTheWay(own = placed()) {
       });
     }
   }
+  space.take(parked);
   return [...found.values()].sort((a, b) => b.deep - a.deep);
 }

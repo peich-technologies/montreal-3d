@@ -15,7 +15,7 @@ else if (areas.some((other) => other !== area && existsSync(new URL(`public${oth
 const { besideWalls } = await import("./clashes/crowns.mjs"),
   { room } = await import("./clashes/room.mjs"),
   { placed } = await import("./clashes/things.mjs"),
-  { onTheWay } = await import("./clashes/traffic.mjs"),
+  { onTheWay, roadside } = await import("./clashes/traffic.mjs"),
   { read, world } = await import("./clashes/world.mjs");
 
 const map = world(),
@@ -23,8 +23,9 @@ const map = world(),
 const { lists, told } = room(map, placed());
 // A long truck or a bus swings wide in a turn. Whoever parked in its way is gone, and a bin with them.
 // Without them the lanes lie a little differently, so the traffic drives once more.
+const side = roadside(map);
 for (let round = 0; round < 4; round++) {
-  const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (["car", "bin"].includes(kind) ? [name.split(" ").at(-1)] : [])));
+  const hit = new Set(onTheWay(lists, side).flatMap(({ kind, name }) => (["car", "bin"].includes(kind) ? [name.split(" ").at(-1)] : [])));
   if (!hit.size) break;
   for (const kind of ["cars", "bins"]) {
     const before = lists.life[kind];

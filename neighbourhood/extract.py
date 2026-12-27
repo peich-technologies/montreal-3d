@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 import zipfile
+from functools import cache
 from pathlib import Path
 
 import geopandas as gp
@@ -118,20 +119,18 @@ def cut(path, boundary):
         return cells, place, src.crs
 
 
+@cache
 def triangles(path):
     """Corners of the terrain as (east, north, height), and the three corners of every triangle."""
-    ids, points, faces = [], [], []
-    with zipfile.ZipFile(path) as pack, pack.open(pack.namelist()[0]) as f:
-        for line in f:
-            if b"<P " in line:
-                ident, *values = re.findall(rb"-?[\d.]+", line)
-                ids.append(int(ident))
-                points.append([float(v) for v in values])
-            elif b"<F>" in line:
-                faces.append([int(v) for v in re.findall(rb"\d+", line)])
-    where = np.zeros(max(ids) + 1, int)
+    with zipfile.ZipFile(path) as pack:
+        text = pack.read(pack.namelist()[0])
+    numbers = lambda found, kind: np.fromstring(b" ".join(found), kind, sep=" ")
+    ids = numbers(re.findall(rb'<P id="(\d+)">', text), int)
+    points = numbers(re.findall(rb'<P id="\d+">([^<]*)<', text), float).reshape(-1, 3)
+    faces = numbers(re.findall(rb"<F>([^<]*)<", text), int).reshape(-1, 3)
+    where = np.zeros(ids.max() + 1, int)
     where[ids] = np.arange(len(ids))
-    return np.array(points)[:, [1, 0, 2]], where[np.array(faces)]
+    return points[:, [1, 0, 2]], where[faces]
 
 
 def draped(points, faces, shape, place):

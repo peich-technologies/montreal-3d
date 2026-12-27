@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-from neighbourhood import area
+from neighbourhood import area, hands
 from neighbourhood.zone import AROUND, DISTRICT, OUT as ZONE, city, polygon, raised, read
 
 OUT = area.PUBLIC / "around/streets.bin"
@@ -55,8 +55,10 @@ def streets(rows, width):
 def paving(found, taken, area):
     """The sidewalks and roadways of these streets within `area`, clear of what is `taken`."""
     found = [s for s in found if s[2].intersects(area)]
-    roads = sh.union_all([line.buffer(wide / 2, quad_segs=4) for _, _, line, wide in found])
-    walked = sh.union_all([line.buffer(wide / 2 + WALK, quad_segs=4) for kind, _, line, wide in found if kind in SIDEWALKS])
+    roads, walked = hands.together(sh.union_all, [
+        [line.buffer(wide / 2, quad_segs=4) for _, _, line, wide in found],
+        [line.buffer(wide / 2 + WALK, quad_segs=4) for kind, _, line, wide in found if kind in SIDEWALKS],
+    ])  # fmt: skip
     # Corners of a block are round, as wheels turn there.
     roads = roads.buffer(3, quad_segs=3).buffer(-3, quad_segs=3)
     room = area.difference(taken)
@@ -118,9 +120,12 @@ def build(work):
 
     data, beyond = read(DISTRICT), read(AROUND)
     zone = sh.Polygon(json.loads(ZONE.read_text())["outline"])
-    own = sh.union_all([polygon(r) for kind in ("road", "junction", "walk") for r in data[kind]]).buffer(0.1)
-    homes = sh.union_all([b.buffer(0.2) for b in (*city(beyond), *(polygon(b["rings"]) for b in data["buildings"]))])
-    decks = sh.union_all(list(raised(beyond)))
+    own, homes, decks = hands.together(sh.union_all, [
+        [polygon(r) for kind in ("road", "junction", "walk") for r in data[kind]],
+        [b.buffer(0.2) for b in (*city(beyond), *(polygon(b["rings"]) for b in data["buildings"]))],
+        list(raised(beyond)),
+    ])  # fmt: skip
+    own = own.buffer(0.1)
     found = list(streets(ways(work / "roads.json", 1), width))
     area = rectangle(REACH).difference(zone)
     walks, roads = paving(found, sh.union_all([own, homes, decks]), area)

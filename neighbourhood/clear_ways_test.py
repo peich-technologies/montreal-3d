@@ -56,6 +56,17 @@ class ClearWaysTests(unittest.TestCase):
         district, life = town(walk=[*town()[0]["walk"], band(-60, 60, 14, 14.4)])
         self.assertEqual(c.unwalked(district, life), [2])
 
+    def test_the_quick_look_at_a_width_agrees_with_the_exact_circle(self):
+        luck, answers = np.random.default_rng(3), set()
+        for wide in np.r_[np.linspace(0.3, 1.6, 40), 0.88, 0.9, 0.92]:
+            # A bent strip whose edges are not quite straight, and one with a wider end.
+            line = np.c_[np.arange(0, 12, 3), luck.uniform(-1, 1, 4)]
+            for shape in (sh.LineString(line).buffer(wide / 2, cap_style="flat"), sh.box(0, 0, 9, wide).union(sh.box(9, 0, 9 + 2 * wide, 1.4 * wide))):
+                exact = 2 * sh.maximum_inscribed_circle(shape, tolerance=0.02).length < c.KERB
+                self.assertEqual(c.narrow(shape), exact)
+                answers.add(exact)
+        self.assertEqual(answers, {True, False})
+
     def zebra(self, along, a, b, wide=0.6):
         """Stripes across the street from one side to the other."""
         count = round((b - a) / 1.2) + 1

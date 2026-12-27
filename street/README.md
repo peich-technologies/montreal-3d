@@ -157,7 +157,7 @@ Press Drive to take the nearest parked car. W, A, S and D or the arrow keys driv
 
 `app/villeray/signPosts.ts` hangs the street signs. `python -m neighbourhood.street_signs FOLDER` writes `public/signs/wayside.bin` (road signs seen in photos, lines at bus stops), then `node sign-faces.mjs FOLDER` draws every face on `public/signs/faces.webp`. Run the second again when a street name, a stop or a bus line changes; `node --test signs.test.mjs` says when a face is missing.
 
-While someone plays, `app/villeray/bustle` fills the streets around them with traffic, cyclists and people. `node --test bustle.test.mjs` watches them for some minutes. Every car can be pushed and dented, and crashes break its parts until it no longer runs (`node --test faults.test.mjs`); the pause card repairs the one being driven, and all are whole again when the game ends. `node --test crash.test.mjs` checks the crashes. `neighbourhood/people_bake.py` and `people_sheet.sh` make `public/people` from the Rocketbox avatars.
+While someone plays, `app/villeray/bustle` fills the streets around them with traffic, cyclists and people. `npm test bustle bustleLights bustleWalks bustleGame` watches them for some minutes. Every car can be pushed and dented, and crashes break its parts until it no longer runs (`node --test faults.test.mjs`); the pause card repairs the one being driven, and all are whole again when the game ends. `node --test crash.test.mjs` checks the crashes. `neighbourhood/people_bake.py` and `people_sheet.sh` make `public/people` from the Rocketbox avatars.
 
 [Start a walk at Parc Jarry in autumn](https://montreal3d.com/?q=pique+nique+jarry&view=street&season=autumn). Use the season icon beside Search to change the scene without moving the camera. Links accept `season=spring`, `summer` (default), `autumn` or `winter`. The colours, sun angle and snow cover are artistic presets. The separate guided walk has fixed materials. Run `node seasons-walk.cjs https://montreal3d.com` from the street directory to check all four views and the façade tour.
 
@@ -178,7 +178,7 @@ Run `node forest-walk.cjs https://montreal3d.com` from street with the browser s
 node clashes.mjs                      # how many pairs overlap, by class
 node clashes.mjs "car x gallery" 5    # five examples of one class, with links
 node clashes.mjs traffic              # what a car, a truck and a bus touch in every lane and turn
-node --test clashes.test.mjs          # fails when a class grows past its ceiling
+npm test clashes clashesDriven clashesGrown   # fails when a class grows past its ceiling
 ```
 
 The audit in `clashes/` turns the published map into boxes and bars (homes with their stairs, balconies and plants, the galleries behind them, trees, posts, wires, fences, cars, bins, park furniture, awnings, fuel stations, landmarks, street works) and lists every pair deeper in each other than `allowed` in `clashes/audit.mjs` lets them be. It reads what `homes.mjs` wrote, so run that first. It measures from the ground and needs no browser. Crowns against walls and the swept path of moving traffic have tests of their own. Shop terraces and snow banks ask the page's lists for room when they are placed (`stands.test.mjs`), and the parts inside a car model are not checked except for the seat of its driver (`onfoot.test.mjs`).

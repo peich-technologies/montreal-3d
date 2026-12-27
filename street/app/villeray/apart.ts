@@ -122,20 +122,26 @@ export function apart<S extends Slab>(slabs: S[]) {
 const parting = 0.0012;
 type House = { rings: Point[][]; proud?: number };
 /** Whether a corner of one outline lies within the other or on its edge. */
-const meets = (one: Point[], other: Point[]) =>
-  one.some(([x, z]) => {
+const meets = (one: Point[], other: Point[]) => {
+  for (let k = 0; k < one.length; k++) {
+    const x = one[k][0],
+      z = one[k][1];
     let within = false;
     for (let i = 0; i < other.length; i++) {
-      const [ax, az] = other[i],
-        [bx, bz] = other[(i + 1) % other.length];
-      const dx = bx - ax,
-        dz = bz - az;
+      const from = other[i],
+        to = other[i + 1 < other.length ? i + 1 : 0],
+        ax = from[0],
+        az = from[1],
+        dx = to[0] - ax,
+        dz = to[1] - az;
       const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
       if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 0.08) return true;
-      if (az > z !== bz > z && x < ax + (dx * (z - az)) / dz) within = !within;
+      if (az > z !== to[1] > z && x < ax + (dx * (z - az)) / dz) within = !within;
     }
-    return within;
-  });
+    if (within) return true;
+  }
+  return false;
+};
 /**
  * Says of every house how far its walls stand out of the outline the city drew, and its roof above
  * its height: a little more or less than those of the houses it touches. Those that already know keep to it.

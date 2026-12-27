@@ -20,6 +20,7 @@ from rasterio.enums import Resampling
 from rasterio.warp import reproject
 from scipy.ndimage import distance_transform_edt
 
+from neighbourhood import hands
 from neighbourhood.area import E, MAP, N, PUBLIC, local
 from neighbourhood.district import layer
 
@@ -111,7 +112,7 @@ def prepare(data, photograph):
     ground = grid(data / "ground.tif")
     height = grid(data / "canopy.tif") - ground
     height = np.where(np.isfinite(height) & (height < 28), height, 0).astype("f")
-    photo = np.stack([grid(photograph, i, Resampling.average) for i in (1, 2, 3)])
+    photo = np.stack(hands.together(lambda band: grid(photograph, band, Resampling.average), (1, 2, 3)))
     green = cv2.GaussianBlur(leafy(photo).astype("f"), (0, 0), 1.4) > 0.3
     inside = paint([[p[0]] if isinstance(p[0][0], list) else [p] for p in district["boundary"]]) > 0
     inside = cv2.dilate(inside.astype(np.uint8), np.ones((41, 41))) > 0

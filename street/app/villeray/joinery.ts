@@ -373,13 +373,18 @@ const pastTrunk = 0.4,
   byTrunk = 0.55;
 /** Where a tree of the city grows in the line of a fence that stands at `out(u)`. */
 function trunks(trees: District["trees"], frame: T.Matrix4, half: number, out: (u: number) => number) {
-  const e = frame.elements;
-  return trees.flatMap(([x, z]): Point[] => {
-    const [dx, dz] = [x - e[12], z - e[14]],
-      u = e[0] * dx + e[2] * dz,
-      v = e[8] * dx + e[10] * dz;
-    return Math.abs(u) < half + pastTrunk && v > 0 && v < 14 && Math.abs(v - out(u)) < byTrunk ? [[u - pastTrunk, u + pastTrunk]] : [];
-  });
+  const e = frame.elements,
+    found: Point[] = [];
+  // Thousands of trees for every fence, so nothing is made for those that stand elsewhere.
+  for (const tree of trees) {
+    const dx = tree[0] - e[12],
+      dz = tree[1] - e[14],
+      u = e[0] * dx + e[2] * dz;
+    if (!(Math.abs(u) < half + pastTrunk)) continue;
+    const v = e[8] * dx + e[10] * dz;
+    if (v > 0 && v < 14 && Math.abs(v - out(u)) < byTrunk) found.push([u - pastTrunk, u + pastTrunk]);
+  }
+  return found;
 }
 
 /** Both ends of each piece of a fence, wall or hedge along the sidewalk, on the ground. */

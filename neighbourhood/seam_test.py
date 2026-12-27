@@ -36,6 +36,14 @@ class Rule(unittest.TestCase):
         with as_area("one"):
             self.assertEqual(list(seam.owner([sh.Point(-5, 50), sh.box(-20, 0, -10, 10)])), [0, 0])
 
+    def test_the_nearest_quarter_is_the_first_of_the_shortest_distances(self):
+        spots = sh.points(np.random.default_rng(2).uniform(-300, 500, (40, 30, 2)))
+        spots[0, :3] = sh.points([(100, 50), (100, 100), (250, 100)])
+        with as_area("one"):
+            plain = np.stack([sh.distance(q, spots) for q in QUARTERS]).argmin(0)
+            np.testing.assert_array_equal(seam.nearest(spots), plain)
+            self.assertEqual(seam.nearest(sh.points(np.zeros((0, 2)))).tolist(), [])
+
     def test_every_place_belongs_to_exactly_one_area(self):
         spots = np.random.default_rng(1).uniform(-20, 220, (500, 2)) * [1, -1]
         kept = []

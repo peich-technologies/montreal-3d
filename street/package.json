@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node homes.mjs && node make-room.mjs && node first-ground.mjs && node plots.mjs && node beyond.mjs && next build && rm -rf out/areas && node columns.mjs out",
-    "test": "node --test *.test.mjs"
+    "test": "node tests.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

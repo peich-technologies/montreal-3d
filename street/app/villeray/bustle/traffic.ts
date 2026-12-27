@@ -104,6 +104,13 @@ export function traffic(
   let clock = luck() * 40;
   const near: Round[] = [],
     rounds: Round[] = [];
+  /** East, south and radius of each of them, which are quick to look through. */
+  let spots = new Float64Array(0);
+  const spot = (k: number) => {
+    spots[3 * k] = rounds[k].x;
+    spots[3 * k + 1] = rounds[k].z;
+    spots[3 * k + 2] = rounds[k].radius;
+  };
 
   const hold = (t: Turning, m: Mover) => {
     if (!holders.has(t)) holders.set(t, new Set());
@@ -253,9 +260,13 @@ export function traffic(
       s = -Math.sin(m.heading);
     const beside = Math.abs((m.leg.turning ?? m.next)?.turn ?? 0) > 0.4 ? -0.9 : 0.5;
     near.length = 0;
-    for (const r of rounds) {
-      const reach = far / 2 + r.radius + 4;
-      if (r.of === m || (m.over !== undefined && r.of === m.over) || (r.x - cx) ** 2 + (r.z - cz) ** 2 > reach * reach) continue;
+    for (let k = 0; k < rounds.length; k++) {
+      const reach = far / 2 + spots[3 * k + 2] + 4,
+        dx = spots[3 * k] - cx,
+        dz = spots[3 * k + 1] - cz;
+      if (dx * dx + dz * dz > reach * reach) continue;
+      const r = rounds[k];
+      if (r.of === m || (m.over !== undefined && r.of === m.over)) continue;
       // What stands right beside is no longer in the way, unless this one turns across it.
       if ((r.x - m.x) * c + (r.z - m.z) * s > m.long * beside) near.push(r);
     }
@@ -583,8 +594,17 @@ export function traffic(
       rounds.length = 0;
       for (const r of others) rounds.push(r);
       for (const m of movers) for (const r of m.rounds) rounds.push(r);
+      if (spots.length < 3 * rounds.length) spots = new Float64Array(6 * rounds.length);
+      for (let k = 0; k < rounds.length; k++) spot(k);
       const gone: Mover[] = [];
-      for (const m of movers) if (!step(m, dt, rounds)) gone.push(m);
+      let k = others.length;
+      for (const m of movers) {
+        const own = m.rounds.length;
+        if (!step(m, dt, rounds)) gone.push(m);
+        // The next one meets it where it is now.
+        for (let n = 0; n < own; n++) spot(k + n);
+        k += own;
+      }
       gone.forEach(leave);
       return gone;
     },

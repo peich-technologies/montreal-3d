@@ -15,6 +15,7 @@ import sys
 import zipfile
 
 import numpy as np
+import pandas as pd
 from pyproj import Transformer
 
 from neighbourhood import area
@@ -171,17 +172,20 @@ def bus_lines(archive, buses, local):
     pack = zipfile.ZipFile(archive)
     rows = lambda name: csv.DictReader(io.TextIOWrapper(pack.open(name), "utf-8-sig"))
     stops = {r["stop_id"]: np.array(local(float(r["stop_lon"]), float(r["stop_lat"]))) for r in rows("stops.txt")}
-    near = {}
+    near, places = {}, np.array(list(stops.values()))
     for x, z, *_ in buses:
-        far, stop = min((float(np.hypot(*(p - (x, z)))), k) for k, p in stops.items())
+        away = np.hypot(*(places - (x, z)).T)
+        far, stop = min((float(d), k) for d, k in zip(away, stops) if d == away.min())
         if far < 15:
             near[(x, z)] = stop
     trips = {r["trip_id"]: (r["route_id"], r["trip_headsign"].split(" ")[0]) for r in rows("trips.txt")}
     calls = {stop: {} for stop in near.values()}
-    for r in rows("stop_times.txt"):
-        if r["stop_id"] in calls:
-            call = trips[r["trip_id"]]
-            calls[r["stop_id"]][call] = calls[r["stop_id"]].get(call, 0) + 1
+    # Six million rows, of which a few thousand are at these stops.
+    for part in pd.read_csv(pack.open("stop_times.txt"), usecols=["trip_id", "stop_id"], dtype=str, keep_default_na=False, encoding="utf-8-sig", chunksize=1_000_000):
+        part = part[part["stop_id"].isin(list(calls))]
+        for trip, stop in zip(part["trip_id"], part["stop_id"]):
+            call = trips[trip]
+            calls[stop][call] = calls[stop].get(call, 0) + 1
     out = []
     for (x, z), stop in near.items():
         # A handful of trips is a detour, not a line on the plate.

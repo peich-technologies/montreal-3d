@@ -2,6 +2,7 @@
 import { files } from "../here.mjs";
 import * as T from "three";
 import { readFileSync } from "node:fs";
+import { edgesOf, sunkIn } from "./outline.mjs";
 import { shared, code, read } from "./world.mjs";
 
 const { frontageFrame, strides, yardRuns, yardRun, firstContact } = code;
@@ -89,11 +90,9 @@ export function front(solids, d, owner, { data, ground, step }) {
 
 /** The galleries and stairs behind the homes, and whatever else hangs on their walls or stands on their roofs. */
 export function rears(solids, { data, bound, plans }) {
-  const { places, full } = code.masonry(data, read("district/roofs"), new Map(), bound, plans, false);
+  const { places, things: thingsOf } = code.masonry(data, read("district/roofs"), new Map(), bound, plans, false);
   for (const key of places) {
-    const { group, things } = full(key);
-    group.traverse((mesh) => mesh.geometry?.dispose());
-    for (const { kind, x, y, z, turn, size, street } of things) {
+    for (const { kind, x, y, z, turn, size, street } of thingsOf(key)) {
       if (street || !["deck", "rail", "post", "flight"].includes(kind)) continue;
       const [w, h, d] = size,
         [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -271,11 +270,15 @@ export function street(solids, world) {
     }
 }
 
+let models;
 /** How long, wide and tall each model of a car is. */
 export function carsOf() {
+  return (models ??= measured());
+}
+function measured() {
   const raw = shared("cars/models");
-  const models = code.carModels.carModels(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
-  return models.map(({ name, size, shape }) => ({ name, long: size[0], wide: shape.wide * 2, tall: size[2] }));
+  const all = code.carModels.carModels(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+  return all.map(({ name, size, shape }) => ({ name, long: size[0], wide: shape.wide * 2, tall: size[2] }));
 }
 
 /** The buildings as outlines with a foot and a top, found by place. */
@@ -300,6 +303,7 @@ export function walls({ data, bound, ground, step }) {
   for (const v of volumes) {
     const xs = v.rings[0].map((p) => p[0]),
       zs = v.rings[0].map((p) => p[1]);
+    v.edges = edgesOf(v.rings);
     v.span = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++)
       for (let j = Math.floor(Math.min(...zs) / cell); j <= Math.floor(Math.max(...zs) / cell); j++) {
@@ -313,27 +317,11 @@ export function walls({ data, bound, ground, step }) {
     let best = { deep: 0, id: undefined };
     for (const v of squares.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell)) ?? []) {
       if (y > v.top || x < v.span[0] || x > v.span[1] || z < v.span[2] || z > v.span[3]) continue;
-      const deep = depth([x, z], v.rings);
+      const deep = sunkIn(v.edges, x, z);
       if (deep > best.deep) best = { deep, id: v.id };
     }
     return best;
   };
-}
-
-/** Metres from a point to the nearest edge of the rings, negative outside them. */
-export function depth([x, z], rings) {
-  let least = Infinity,
-    within = false;
-  for (const ring of rings)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [a, b] = ring[j],
-        [c, d] = ring[i];
-      const run = (c - a) ** 2 + (d - b) ** 2 || 1;
-      const t = Math.min(1, Math.max(0, ((x - a) * (c - a) + (z - b) * (d - b)) / run));
-      least = Math.min(least, Math.hypot(a + (c - a) * t - x, b + (d - b) * t - z));
-      if (b > z !== d > z && x < ((c - a) * (z - b)) / (d - b) + a) within = !within;
-    }
-  return within ? least : -least;
 }
 
 const fuelSizes = { pump: [1.1, 2, 0.6], bin: [0.45, 1.1, 0.45], bollard: [0.16, 0.95, 0.16], ice: [0.8, 1.9, 1.6], cage: [0.7, 1.7, 1.4], air: [0.5, 1.5, 0.5], sign: [0.3, 6.5, 2.2] };

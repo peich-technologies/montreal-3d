@@ -24,6 +24,9 @@ const missing = (error) => {
 export const read = async (path) =>
   JSON.parse(await readFile(new URL(path.slice(area.base.length + 1), files), "utf8").catch(missing)) ?? undefined;
 
-const problems = [];
-await settleIn(await factsOf(area, (path) => read(path).catch((error) => (problems.push(`${path}: ${error.message}`), undefined))));
+const problems = [],
+  // A step of a build names in FACTS what it may know, so that nothing depends on what an earlier build left behind.
+  told = process.env.FACTS?.split(" "),
+  knows = (path) => !told || told.some((name) => path.endsWith(`/${name}.json`));
+await settleIn(await factsOf(area, async (path) => knows(path) && read(path).catch((error) => (problems.push(`${path}: ${error.message}`), undefined))));
 if (problems.length) throw Error(problems.join("\n"));

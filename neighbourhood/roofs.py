@@ -20,7 +20,7 @@ import shapely as sh
 import shapely.ops
 from shapely.affinity import affine_transform, translate
 
-from neighbourhood import area
+from neighbourhood import area, hands
 from neighbourhood.area import E, N, WORK
 from neighbourhood.elevation import layer as records
 from neighbourhood.roof_levels import cuts, partition
@@ -283,8 +283,12 @@ def rooms(footprint, homes, fronts, residential, surface, geo, part, corner, tal
         r, c = rasterio.transform.rowcol(geo, x + E, N - z)
         return surface[r, c] if 0 <= r < surface.shape[0] and 0 <= c < surface.shape[1] else np.nan
 
-    h = np.array([[height(x, z) for x in xs] for z in zs])
     gx, gz = np.meshgrid(xs, zs)
+    r, c = rasterio.transform.rowcol(geo, gx.ravel() + E, N - gz.ravel())
+    inside = (r >= 0) & (r < surface.shape[0]) & (c >= 0) & (c < surface.shape[1])
+    h = np.full(gx.size, np.nan, surface.dtype)
+    h[inside] = surface[r[inside], c[inside]]
+    h = h.reshape(gx.shape)
     core = sh.contains_xy(footprint.buffer(-1.2), gx, gz) & np.isfinite(h)
     if core.sum() < 60:
         return []
@@ -324,90 +328,106 @@ def axis(shape):
     return float(np.angle(v) / 4)
 
 
-def build(photo, out):
-    data = json.loads(gzip.decompress((PUBLIC / "district.bin").read_bytes()))
-    src = rasterio.open(photo)
+def prepare(photo):
+    """What every roof is read against, once in each process."""
+    global READING
     with sqlite3.connect(f"file:{WORK}/lots/assessments.gpkg?mode=ro", uri=True) as db:
         flip = [1, 0, 0, -1, -E, N]
-        lots = [affine_transform(g, flip) for g, _ in records(db, "assessments", "fid")]
-    tree = sh.STRtree(lots)
+        lots = sh.STRtree([affine_transform(g, flip) for g, _ in records(db, "assessments", "fid")])
     with rasterio.open(area.DATA / "surface.tif") as f, rasterio.open(area.DATA / "ground.tif") as g:
         surface = f.read(1, masked=True).filled(np.nan) - g.read(1, masked=True).filled(np.nan)
         geo = f.transform
     life = json.loads(gzip.decompress((PUBLIC / "streetlife.bin").read_bytes()))
     lanes = sh.STRtree([sh.Polygon(a[3]).buffer(0) for a in life["alleys"]])
-    result, tally = {}, Counter()
-    leans = []
-    for b in data["buildings"]:
-        g = sh.Polygon(b["rings"][0], b["rings"][1:]).buffer(0)
-        if g.is_empty:
-            continue
-        near = [lots[i] for i in tree.query(g, predicate="intersects")]
-        parts = partition(g, cuts(g, near)) if not b.get("pitch") and g.area > 60 else [g]
-        parts = [p for p in parts if p.geom_type == "Polygon" and p.area > 1]
-        gx0, gz0, gx1, gz1 = g.bounds
-        part, corner = photograph(src, gx0 - 8, gz0 - 8, gx1 + 8, gz1 + 8)
-        seen = part is not None
-        units = []
-        turn = axis(g)
+    READING = rasterio.open(photo), lots, surface, geo, lanes
+    if hands.many() > 1:
+        # The processes share the processor already.
+        cv.setNumThreads(1)
+
+
+def read(b):
+    """One roof: its number, what the viewer draws of it, how its picture leans, and a count of what was found."""
+    src, lots, surface, geo, lanes = READING
+    tally, leaning = Counter(), None
+    g = sh.Polygon(b["rings"][0], b["rings"][1:]).buffer(0)
+    if g.is_empty:
+        return None
+    near = [lots.geometries[i] for i in lots.query(g, predicate="intersects")]
+    parts = partition(g, cuts(g, near)) if not b.get("pitch") and g.area > 60 else [g]
+    parts = [p for p in parts if p.geom_type == "Polygon" and p.area > 1]
+    gx0, gz0, gx1, gz1 = g.bounds
+    part, corner = photograph(src, gx0 - 8, gz0 - 8, gx1 + 8, gz1 + 8)
+    seen = part is not None
+    units = []
+    turn = axis(g)
+    if seen:
+        coords = [sh.get_coordinates(p.exterior) for p in parts]
+        lines = [(a, c) for ring in coords for a, c in zip(ring, ring[1:])]
+        usual = LEAN * min(b["h"], 20)
+        move, _ = lean(cv.GaussianBlur(part @ GREY, (0, 0), 1), lines, *corner, usual)
+        leaning = [*g.centroid.coords[0], b["h"], *move]
+        metal = coping(part, corner, translate(g, *move))
+    for p in parts:
+        unit = {"r": np.rint((sh.get_coordinates(p.exterior)[:-1] - b["center"]) * 20).astype(int).ravel().tolist()}
+        tone, share, things = None, 0, []
         if seen:
-            coords = [sh.get_coordinates(p.exterior) for p in parts]
-            lines = [(a, c) for ring in coords for a, c in zip(ring, ring[1:])]
-            usual = LEAN * min(b["h"], 20)
-            move, _ = lean(cv.GaussianBlur(part @ GREY, (0, 0), 1), lines, *corner, usual)
-            leans.append([*g.centroid.coords[0], b["h"], *move])
-            metal = coping(part, corner, translate(g, *move))
-        for p in parts:
-            unit = {"r": np.rint((sh.get_coordinates(p.exterior)[:-1] - b["center"]) * 20).astype(int).ravel().tolist()}
-            tone, share, things = None, 0, []
-            if seen:
-                shown = translate(p, *move)
-                inside = clip(shown.buffer(-1.1 if p.area > 60 else -0.5), *corner, part.shape[:2])
-                tone, share = colour(part[inside])
-            if tone is not None:
-                level = float(tone @ GREY)
-                unit["c"] = encoded(albedo(tone))
-                unit["m"] = MATERIALS.index(material(tone, bool(b.get("pitch"))))
-                if share > 0.3 and not b.get("pitch") and p.area > 45:
-                    unit["p"] = [
-                        [encoded(albedo(c)), *np.rint((sh.get_coordinates(q.exterior)[:-1] - move - b["center"]) * 20).astype(int).ravel().tolist()]
-                        for c, q in patches(part, clip(shown.buffer(-0.6), *corner, part.shape[:2]), tone, corner, p.area)
-                    ]
-                    tally["patch"] += len(unit["p"])
-                    if not unit["p"]:
-                        del unit["p"]
-                if share > 0.55 and not b.get("pitch") and p.area > 45:
-                    raw = objects(part, clip(shown.buffer(-0.75), *corner, part.shape[:2]), level, p.area < 700)
-                    if raw is not None:
-                        unit["seen"] = 1
-                        for o in raw:
-                            name = kind(o, level, p.area)
-                            if name is None:
-                                continue
-                            at = corner + (o["at"] + 0.5) * PIXEL - move - b["center"]
-                            things.append([KINDS.index(name), *np.rint(at * 20).astype(int).tolist(), round(o["p"] * 10), round(o["q"] * 10)])
-                            tally[name] += 1
-            tally["read" if tone is not None else "unread"] += 1
-            if things:
-                unit["o"] = things
-            units.append(unit)
-        entry = {"a": round(turn, 3), "u": units}
-        if seen and metal is not None:
-            entry["k"] = encoded(albedo(metal))
-        if seen and g.area > 350 and not b.get("pitch"):
-            fronts = [(f["a"], f["b"]) for f in b["faces"]]
-            large = rooms(g, parts, fronts, b["use"] == "residential", surface, geo, part, corner, tally)
-            if large:
-                # Middle, sides, turn, rise above the roof, and the level of that roof above the ground.
-                entry["rooms"] = [
-                    [round(x - b["center"][0], 1), round(z - b["center"][1], 1), round(w, 1), round(d, 1), round(t, 3), round(h, 1), round(low, 1)]
-                    for x, z, w, d, t, h, low in large
+            shown = translate(p, *move)
+            inside = clip(shown.buffer(-1.1 if p.area > 60 else -0.5), *corner, part.shape[:2])
+            tone, share = colour(part[inside])
+        if tone is not None:
+            level = float(tone @ GREY)
+            unit["c"] = encoded(albedo(tone))
+            unit["m"] = MATERIALS.index(material(tone, bool(b.get("pitch"))))
+            if share > 0.3 and not b.get("pitch") and p.area > 45:
+                unit["p"] = [
+                    [encoded(albedo(c)), *np.rint((sh.get_coordinates(q.exterior)[:-1] - move - b["center"]) * 20).astype(int).ravel().tolist()]
+                    for c, q in patches(part, clip(shown.buffer(-0.6), *corner, part.shape[:2]), tone, corner, p.area)
                 ]
-        if b["h"] < 4.3 and g.area < 90:
-            way = towards(g, lanes)
-            if way is not None:
-                entry["g"] = round(way, 2)
-        result[b["id"]] = entry
+                tally["patch"] += len(unit["p"])
+                if not unit["p"]:
+                    del unit["p"]
+            if share > 0.55 and not b.get("pitch") and p.area > 45:
+                raw = objects(part, clip(shown.buffer(-0.75), *corner, part.shape[:2]), level, p.area < 700)
+                if raw is not None:
+                    unit["seen"] = 1
+                    for o in raw:
+                        name = kind(o, level, p.area)
+                        if name is None:
+                            continue
+                        at = corner + (o["at"] + 0.5) * PIXEL - move - b["center"]
+                        things.append([KINDS.index(name), *np.rint(at * 20).astype(int).tolist(), round(o["p"] * 10), round(o["q"] * 10)])
+                        tally[name] += 1
+        tally["read" if tone is not None else "unread"] += 1
+        if things:
+            unit["o"] = things
+        units.append(unit)
+    entry = {"a": round(turn, 3), "u": units}
+    if seen and metal is not None:
+        entry["k"] = encoded(albedo(metal))
+    if seen and g.area > 350 and not b.get("pitch"):
+        fronts = [(f["a"], f["b"]) for f in b["faces"]]
+        large = rooms(g, parts, fronts, b["use"] == "residential", surface, geo, part, corner, tally)
+        if large:
+            # Middle, sides, turn, rise above the roof, and the level of that roof above the ground.
+            entry["rooms"] = [
+                [round(x - b["center"][0], 1), round(z - b["center"][1], 1), round(w, 1), round(d, 1), round(t, 3), round(h, 1), round(low, 1)]
+                for x, z, w, d, t, h, low in large
+            ]
+    if b["h"] < 4.3 and g.area < 90:
+        way = towards(g, lanes)
+        if way is not None:
+            entry["g"] = round(way, 2)
+    return b["id"], entry, leaning, tally
+
+
+def build(photo, out):
+    data = json.loads(gzip.decompress((PUBLIC / "district.bin").read_bytes()))
+    result, tally, leans = {}, Counter(), []
+    for ident, entry, leaning, seen in filter(None, hands.each(read, data["buildings"], prepare, photo)):
+        result[ident] = entry
+        tally.update(seen)
+        if leaning:
+            leans.append(leaning)
     text = json.dumps(result, separators=(",", ":"))
     out.write_bytes(gzip.compress(text.encode(), 9, mtime=0))
     print(dict(tally), len(result), out.stat().st_size)

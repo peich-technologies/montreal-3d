@@ -202,6 +202,8 @@ export function walkers(
     const [p, q] = at(aside, behind);
     return { x: p, z: q, aside, behind, heading, there: false, road };
   }
+  /** East, south and radius of everything round on the street. */
+  let spots = new Float64Array(0);
   /**
    * How far to the right someone on the road walks to get around the cars that stand there, and
    * whether they are far enough aside to go on.
@@ -215,12 +217,14 @@ export function walkers(
     const taken: [from: number, to: number][] = [];
     let near = false;
     for (const r of rounds) {
-      // People step aside for each other, and nobody walks around what moves.
-      if (r.radius < 0.4 || r.asks || Math.hypot(r.vx, r.vz) > 0.5) continue;
+      // People step aside for each other.
+      if (r.radius < 0.4 || r.asks) continue;
       const ahead = (r.x - x) * c + (r.z - z) * s,
         aside = (r.z - z) * c - (r.x - x) * s,
         room = r.radius + 0.36;
       if (ahead < -room || ahead > room + 1.8 || Math.abs(aside) > widest + room) continue;
+      // Nobody walks around what moves.
+      if (Math.hypot(r.vx, r.vz) > 0.5) continue;
       taken.push([aside - room, aside + room]);
       if (ahead < room + 0.25 && Math.abs(aside - w.side) < room - 0.05) near = true;
     }
@@ -482,10 +486,14 @@ export function walkers(
     }
     const astray = !w.alarm && Math.hypot(w.dx, w.dz) > 0.7;
     // Nobody walks through a car or through someone else.
-    for (const r of rounds) {
-      const dx = home[0] + w.dx - r.x,
-        dz = home[1] + w.dz - r.z,
-        // Between two that stand close, someone on the road turns sideways and squeezes through.
+    for (let k = 0; k < rounds.length; k++) {
+      const dx = home[0] + w.dx - spots[3 * k],
+        dz = home[1] + w.dz - spots[3 * k + 1],
+        most = spots[3 * k + 2] + 0.3;
+      // Nearly everything is farther away than anyone ever needs.
+      if (dx * dx + dz * dz >= most * most) continue;
+      const r = rounds[k];
+      const // Between two that stand close, someone on the road turns sideways and squeezes through.
         room = r.radius + 0.3 - (Math.hypot(r.vx, r.vz) > 0.5 ? 0 : Math.max(0, Math.min(r.radius + 0.3, ((w.held?.t ?? 0) - 5) * 0.3))),
         square = dx * dx + dz * dz;
       if (square >= room * room || r.of === w || !square) continue;
@@ -654,6 +662,13 @@ export function walkers(
     advance(dt: number, clock: number, street: Round[], threats: Round[]) {
       const circles = new Set([...all].flatMap(({ circle }) => (circle ? [circle] : [])));
       const rounds = [...street, ...[...all].map(partOf), ...[...circles].map(roundOf)];
+      // Nothing on the street moves while the walkers do. Their places by themselves are quick to look through.
+      if (spots.length < 3 * rounds.length) spots = new Float64Array(6 * rounds.length);
+      for (let k = 0; k < rounds.length; k++) {
+        spots[3 * k] = rounds[k].x;
+        spots[3 * k + 1] = rounds[k].z;
+        spots[3 * k + 2] = rounds[k].radius;
+      }
       for (const w of all) w.misses = false;
       for (const { mate, x, z } of all) if (mate && Math.hypot(x - mate.x, z - mate.z) > together) mate.misses = true;
       for (const w of all) if (!w.down) step(w, dt, clock, rounds, threats);

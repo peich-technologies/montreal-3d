@@ -112,6 +112,14 @@ def single_lanes(axes, islands):
     return narrowed
 
 
+def narrow(shape):
+    """Whether pavement is nowhere wider than a kerb."""
+    # Where something is left after more than half a kerb went off all around, no exact circle is needed to know.
+    if not shape.buffer(-KERB / 2 - 0.1).is_empty:
+        return False
+    return 2 * sh.maximum_inscribed_circle(shape, tolerance=0.02).length < KERB
+
+
 def unwalked(district, life):
     """Numbers of the sidewalk outlines along which nobody walks: on islands, and mere kerbs.
 
@@ -130,10 +138,9 @@ def unwalked(district, life):
         if not g.intersects(frame.exterior) and not len(homes.query(g, predicate="contains"))
     ]
     tree = sh.STRtree(islands)
-    kerb = lambda w: 2 * sh.maximum_inscribed_circle(w, tolerance=0.02).length < KERB
     return [
         i for i, w in enumerate(walks)
-        if w.area and kerb(w) or sum(w.intersection(islands[j]).area for j in tree.query(w, predicate="intersects")) > max(w.area, 0.01) / 2
+        if w.area and narrow(w) or sum(w.intersection(islands[j]).area for j in tree.query(w, predicate="intersects")) > max(w.area, 0.01) / 2
     ]
 
 
@@ -187,9 +194,11 @@ def painted_crosswalks(life, signs):
     return lines
 
 
-def crosswalks(district, life, signs):
-    """Where people cross at a painted crosswalk: from pavement to pavement, with halts on islands."""
-    out = set(unwalked(district, life))
+def crosswalks(district, life, signs, out=None):
+    """Where people cross at a painted crosswalk: from pavement to pavement, with halts on islands.
+
+    `out` are the numbers of the `unwalked` sidewalks, where they are known already."""
+    out = set(unwalked(district, life) if out is None else out)
     islands = whole(life["islands"])
     asphalt = union(district["road"] + district["junction"] + life["gaps"]).buffer(0.05).buffer(-0.05).difference(islands)
     pavement = union([r for i, r in enumerate(district["walk"]) if i not in out]).difference(islands)
@@ -590,7 +599,7 @@ def correct(district, life, signs, forest, yard, records):
     report["poles"] = dict(moved=tally(w for _, w, _ in clear_poles(life["poles"], ways)))
     life["unwalked"] = unwalked(district, life)
     report["unwalked"] = len(life["unwalked"])
-    life["crosswalks"] = crosswalks(district, life, signs)
+    life["crosswalks"] = crosswalks(district, life, signs, life["unwalked"])
     report["crosswalks"] = len(life["crosswalks"])
     return report
 

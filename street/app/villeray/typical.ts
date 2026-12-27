@@ -264,6 +264,10 @@ export function match(
   let best: Model | undefined,
     least = Infinity;
   for (const m of options) {
+    // Nearly all are left out below for their width or height, which the plain ratio tells sooner than its logarithm.
+    const across = width / m.width,
+      up = height / m.drawing.height;
+    if (across < 0.83 || across > 1.2 || up < 0.81 || up > 1.23) continue;
     const wide = Math.abs(Math.log(width / m.width)),
       tall = Math.abs(Math.log(height / m.drawing.height));
     if (wide > 0.18 || tall > 0.2 || m.reach > face.setback - 0.1) continue;

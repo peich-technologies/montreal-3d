@@ -15,7 +15,7 @@ import numpy as np
 import rasterio
 import shapely as sh
 
-from neighbourhood import area
+from neighbourhood import area, hands
 from neighbourhood.area import E, N
 from neighbourhood.avenue_access import elevation
 
@@ -131,8 +131,12 @@ def settle(building):
             face["h"] = min(roofs, key=lambda roof: roof[0].distance(behind))[1]
 
 
+def divided(building_and_levels):
+    return volumes(*building_and_levels)
+
+
 def measure(district, survey, drawn):
-    changed = 0
+    changed, uneven = 0, []
     for building in district["buildings"]:
         building.pop("homes", None)
         for face in building["faces"]:
@@ -162,8 +166,10 @@ def measure(district, survey, drawn):
                     face["h"] = h
             levels[address] = [(f, h) for f in faces]
         if own:
-            building["homes"] = volumes(building, levels)
-            settle(building)
+            uneven.append((building, levels))
+    for (building, _), homes in zip(uneven, hands.each(divided, uneven)):
+        building["homes"] = homes
+        settle(building)
     return changed
 
 

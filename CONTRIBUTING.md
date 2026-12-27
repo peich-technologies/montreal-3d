@@ -51,6 +51,8 @@ AREA=outremont .venv/bin/python -m neighbourhood.build_area           # all of t
 
 The first run downloads about 1 GB from donnees.montreal.ca, the STM, OpenStreetMap and others. It asks the city for one file every ten seconds, so give it an hour in the background and leave that pace alone (it took 35 minutes on a Mac mini, download included). A step runs again only when its code or its input changed. Every step writes a log in `runs/areas/outremont/work/log/`.
 
+Steps that do not wait for each other run at the same time. On a computer that has other work to do, give the build less: `BUILD_JOBS=2` for two processes instead of all, `BUILD_MEMORY=8` for eight gigabytes instead of twelve. If you change what a step reads or writes, say so in `neighbourhood/build_area.py`. On Linux, `AREA=outremont .venv/bin/python -m neighbourhood.opened` lists what a step opens without saying so.
+
 Look at it:
 
 ```sh
@@ -101,7 +103,7 @@ The first three rows look like faults of the map. The others probably count on V
 
 Also different here: the city lists 3 public trees, so nearly all trees come from the crowns of the 2015 laser survey. The slope of the mountain is steeper than anything in Villeray. 2,807 of the 3,063 homes have a photo that may show them, nearly all from panoramas of 2023 to 2025. Nobody has checked yet whether a tree or a car stands between.
 
-`npm test` in `street` runs everything. In a fresh clone `trial.test.mjs` and one test about "measured and filled bays" fail because they read private files of the pilot street.
+`npm test` in `street` runs everything, several files at once (`TEST_JOBS=2 npm test` for fewer). `npm test clashes zone` runs two files. In a fresh clone `trial.test.mjs` and one test about "measured and filled bays" fail because they read private files of the pilot street.
 
 The Python tests run one file at a time: `.venv/bin/python -m unittest neighbourhood.seam_test`. Those of the pilot street read private downloads and end with `No such file` in a fresh clone. For a file that you change, compare the result before and after.
 
