@@ -78,10 +78,15 @@ def bays(shape, away=None, step=0.4):
     heights = np.zeros(len(xs), int)
     for j, row in enumerate(grid):
         heights = np.where(row, heights + 1, 0)
+        # What a rectangle can score at most that begins at each column, a hair more than exactly.
+        most = heights * (len(xs) - np.arange(len(xs))) * step**2 * (1 if away is None else 1 + 25 / 60) * (1 + 1e-9)
+        tall = list(heights)
         for i in range(len(xs)):
+            if most[i] <= best[0]:
+                continue
             least = 10**9
             for k in range(i, len(xs)):
-                least = min(least, heights[k])
+                least = min(least, tall[k])
                 if not least:
                     break
                 wide, deep = (k - i + 1) * step, least * step

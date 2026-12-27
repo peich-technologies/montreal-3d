@@ -96,5 +96,40 @@ class Published(unittest.TestCase):
             self.assertTrue(130 < s["prices"][0] < 220, s["address"])
 
 
+class Largest(unittest.TestCase):
+    """The rectangle of a canopy, against a look at every one that fits."""
+
+    def plainly(self, shape, away, step=0.4):
+        turn = fuel.bearing(shape)
+        level = affinity.rotate(shape, -turn, origin=(0, 0), use_radians=True).buffer(0.25, join_style="mitre")
+        x0, z0, x1, z1 = level.bounds
+        xs, zs = np.arange(x0, x1, step), np.arange(z0, z1, step)
+        free = sh.contains_xy(level, *np.meshgrid(xs + step / 2, zs + step / 2))
+        best = -1, None
+        for j in range(len(zs)):
+            for i in range(len(xs)):
+                for k in range(i, len(xs)):
+                    up = 0
+                    while up <= j and free[j - up, i : k + 1].all():
+                        up += 1
+                    if not up:
+                        break
+                    wide, deep = (k - i + 1) * step, up * step
+                    score = wide * deep
+                    if away is not None and score > best[0] * 0.8:
+                        spot = affinity.rotate(sh.Point(x0 + (i + k + 1) / 2 * step, z0 + (j + 1 - up / 2) * step), turn, origin=(0, 0), use_radians=True)
+                        score *= 1 + min(spot.distance(away), 25) / 60
+                    if score > best[0]:
+                        best = score, sorted((wide, deep))
+        return best[1]
+
+    def test_no_rectangle_that_is_passed_over_was_larger(self):
+        for turn in (0, 23, 71):
+            for away in (None, sh.Point(9, 0), sh.Point(-3, 12)):
+                shape = affinity.rotate(sh.box(0, 0, 9, 4).union(sh.box(3, 3, 5, 8)), turn, origin=(0, 0))
+                _, _, long, wide = fuel.bays(shape, away)
+                np.testing.assert_allclose([wide, long], self.plainly(shape, away))
+
+
 if __name__ == "__main__":
     unittest.main()
