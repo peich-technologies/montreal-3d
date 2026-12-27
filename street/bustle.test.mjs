@@ -270,7 +270,8 @@ test("the sidewalks around a place are laid out one at a time", () => {
 test("the ways on from a corner are worked out a sidewalk at a time", () => {
   let asked = 0;
   const own = footways(life, town, (x, z) => (asked++, paved(x, z)), (x, z) => !post(x, z, 0.35), undefined, roadway);
-  const ids = feet.near(...block, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
+  // Beside lights, where more sidewalks meet than among the homes of a quiet area.
+  const ids = feet.near(...corner, 95).flatMap(({ ends }) => ends).filter((id) => id >= 0);
   let most = 0,
     whole = 0;
   for (const id of ids) {

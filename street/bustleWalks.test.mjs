@@ -70,7 +70,7 @@ test("people cross with the light, and cars let them", () => {
         for (const r of m.rounds)
           if (m.pace > 0.3 && Math.hypot(r.x - w.x, r.z - w.z) < r.radius + 0.1) hit++;
     }
-  });
+  }, corner);
   if (process.env.SHOW) console.log({ hit, crossed: crossed.size, still: still / looks, jump });
   assert.ok(crossed.size > 15, `${crossed.size} crossings used`);
   assert.equal(hit, 0);

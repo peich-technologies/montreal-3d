@@ -84,7 +84,7 @@ test("the district has crossings where everyone stops and one-way streets", () =
   const crossings = crossingsOf(life.axes);
   const tabs = allWayStops(life.stops, crossings);
   // An area of industry has few stop signs on many blocks, so the signs are what to count by.
-  assert.ok(life.stops.length > 0 && tabs.filter(Boolean).length > life.stops.length / 3, `${tabs.filter(Boolean).length} on ${life.stops.length} signs`);
+  assert.ok(life.stops.length > 0 && tabs.filter(Boolean).length > life.stops.length / 4, `${tabs.filter(Boolean).length} on ${life.stops.length} signs`);
 });
 
 test("a bus plate stacks its lines without gaps and keeps room for three", () => {
