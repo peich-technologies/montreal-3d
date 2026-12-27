@@ -39,6 +39,9 @@ function nearest<R extends readonly (number | string)[]>(rows: readonly R[], x: 
   return best;
 }
 
+/** Metres within which two posts with the same names mark one corner, and the cosine from which two plates lie over each other. */
+const oneCorner = 2,
+  sameWay = Math.cos(0.35);
 /**
  * Works out what hangs where, from what stands on the streets. A crossing on the edge of the map has
  * streets and stops of the next one.
@@ -55,7 +58,7 @@ export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "la
   }
   // A post with only a walking signal is too short for the names of the streets.
   const lights = life.signals.filter((signal) => !walkingOnly(signal));
-  const names = life.plates.map(([x, z, a, turnA, b, turnB]): NamePost => {
+  const all = life.plates.map(([x, z, a, turnA, b, turnB]): NamePost => {
     // Plates hang on what the corner has: a signal, the post of a stop sign, a lamp.
     const signal = nearest<Row>(lights, x, z, 2.6),
       stop = signal ? undefined : nearest<Row>(life.stops, x, z, 2.2),
@@ -67,8 +70,15 @@ export function signPlan(life: Pick<Outfit, "names" | "plates" | "signals" | "la
       const ahead = !crossing || (crossing.at[0] - spot[0]) * Math.cos(turn) - (crossing.at[1] - spot[1]) * Math.sin(turn) > 0;
       return { name: life.names[name], out: ahead ? turn : turn + Math.PI, way: crossing && oneWayAt(crossing, turn) };
     });
+    // Streets that go nearly the same way, such as the two halves of one, would hang in one plane.
+    const [first, second] = flags;
+    if (Math.cos(first.out - second.out) > sameWay) second.out += Math.PI;
     return { at: [spot[0], spot[1]], on: signal ? "signal" : lamp ? "lamp" : "own", flags };
   });
+  // Where a crossing is drawn as two, both have a plate for the corner that they share.
+  const names = all.filter(
+    (post, i) => !all.slice(0, i).some(({ at, flags }) => Math.hypot(at[0] - post.at[0], at[1] - post.at[1]) < oneCorner && post.flags.every(({ name }) => flags.some((f) => f.name === name))),
+  );
   return {
     names,
     tabs,
