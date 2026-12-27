@@ -111,7 +111,8 @@ function things(area, folder) {
     "fuel stations": points(note("fuelStations").stations, (r) => [r.x, r.z]),
     "street works": points(note("summer").permits, (r) => [r.x, r.z]),
   };
-  return { area, folder, lists, shift: [dx, dz], heights: map.heights, quarter: map.boundary.map((r) => r.map(move)) };
+  const roadway = [...map.road, ...map.junction].map((r) => r.map((ring) => ring.map(move)));
+  return { area, folder, lists, roadway, shift: [dx, dz], heights: map.heights, quarter: map.boundary.map((r) => r.map(move)) };
 }
 
 /** The streets, people's ways and trees of all areas on this machine as one map, in the metres of the first area. */
@@ -242,11 +243,19 @@ const same = { cars: 1.5, bins: 0.4, paint: 0.05, "painted crossings": 0.3, plat
 const ofLots = ["fences", "things in lanes"];
 
 /** Both ends of every street of an area. */
-export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side })));
+export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at, end) => ({ at, side, line, end })));
 /** The ends of streets from which none of these areas goes on. Three of them can meet at one crossing. */
 export function loose(ends, areas) {
   const meet = net(areas.flatMap(endsOf));
   return ends.filter(({ at }) => meet(at, 0.021).length < 2);
+}
+
+/** Whether the pavement goes on past an end of a street. Where it does not, at a railway for one, the street really ends. */
+export function pavedOn(line, atStart, paved) {
+  const [a, b] = atStart ? [line[0], line[1]] : [line.at(-1), line.at(-2)],
+    long = apart(a, b) || 1,
+    ahead = (far) => a.map((v, k) => v + ((v - b[k]) * far) / long);
+  return [6, 9, 12].some((far) => paved(...ahead(far)));
 }
 
 /** What does not fit between two areas, among all that are on this machine. */
@@ -271,11 +280,12 @@ export async function measure(p, q, all = [p, q]) {
   const ends = [p, q].flatMap(endsOf);
   const close = ends.filter(({ at }) => near(at, 20));
   const meet = net(ends);
+  const paved = covers(all.flatMap(({ roadway = [] }) => roadway));
   const apartFrom = net(outside(edge, p, q).map((at) => ({ at })));
   report.ends = {
     all: close.length,
     // Where the edge itself ends, its street leaves both areas, for a third one that goes on with it or that may not be here.
-    alone: loose(close, all).filter(({ at }) => !apartFrom(at, 24).length).map(({ at }) => at),
+    alone: loose(close, all).filter(({ at, line, end }) => !apartFrom(at, 24).length && pavedOn(line, !end, paved)).map(({ at }) => at),
     beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
     joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
     // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.

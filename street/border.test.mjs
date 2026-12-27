@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, endsOf, halfWay, loose, middle, net, onStreets, outside, sharedEdge, strayed, stripes, together, within } from "./border.mjs";
+import { away, borders, endsOf, halfWay, loose, middle, net, onStreets, outside, pavedOn, sharedEdge, strayed, stripes, together, within } from "./border.mjs";
 import { groupFor, walkingOnly } from "./app/villeray/bustle/lights.ts";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
@@ -43,6 +43,13 @@ test("a street that goes on in a third area does not end where the edge of two o
   assert.deepEqual(loose(all, [p, q, r]).map(({ at }) => at), [[0, 0], [50, 60]]);
 });
 
+test("a street that ends where its pavement does ends in truth, and one on pavement lacks its other part", () => {
+  const road = (x) => x > -50 && x < 62;
+  assert.ok(!pavedOn([[0, 0], [60, 0]], false, road), "a dead end before the tracks");
+  assert.ok(pavedOn([[0, 0], [40, 0]], false, road), "a missing link in a crossroads");
+  assert.ok(pavedOn([[0, 0], [60, 0]], true, road));
+});
+
 for (const { between, twice, astray, ends, traffic, heights, pictures } of found) {
   const where = between.join(" and ");
   test(`nothing is in the files of both ${where}`, () => assert.deepEqual(counts(twice), {}));
@@ -50,7 +57,8 @@ for (const { between, twice, astray, ends, traffic, heights, pictures } of found
   test(`streets go on from ${where}`, () => {
     assert.deepEqual(ends.beside, []);
     assert.deepEqual(ends.alone, [], "ends that stand alone");
-    assert.ok(ends.joined + ends.facing > ends.all / 2, `${ends.joined} joined and ${ends.facing} across a median, of ${ends.all}`);
+    // Along a park or the bank no street may meet the edge at all.
+    assert.ok(!ends.all || ends.joined + ends.facing > ends.all / 2, `${ends.joined} joined and ${ends.facing} across a median, of ${ends.all}`);
     assert.ok(traffic.twice < 0.05 * (traffic.metres[0] + traffic.metres[1]), `${traffic.twice} m of traffic twice`);
   });
   test(`${where} stand on the same ground`, () => {

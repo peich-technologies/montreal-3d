@@ -51,9 +51,9 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Still wrong.** @@STILL@@
 
-**Limits.** No picture was compared with a photo. No traffic signs from photos. The map has one height for every place. So the bridge of boulevard des Laurentides over boulevard Gouin and the river (547,-964 in part 4) lies at the level of Gouin and drops 3.5 m, and a turnaround above the underpass of Henri-Bourassa (240,850) dips into the cut. The raised expressways, the river and Laval come from the light tiles of the island, which are not in the archives, so they were not seen here.
+**Limits.** No picture was compared with a photo. No traffic signs from photos. The map has one height for every place. So the bridge of boulevard des Laurentides over boulevard Gouin and the river (547,-964 in part 4) lies at the level of Gouin and drops 3.5 m, and a turnaround above the underpass of Henri-Bourassa (240,850) dips into the cut. The raised expressways, the river, the railways and Laval come from the light tiles of the island, whose files are not in the archives, so none of them was seen here. That layer now has decks of its own for every bridge ([one lit city](#one-lit-city)). They fit over the new cuts. On boulevard Gouin the deck and the firm ground lie at about the same height and may flicker: look there first.
 
-**Next test.** Draw decks of their own for bridges over streets, with the railway above the cuts. Build Villeray, La Petite-Patrie and Parc-Extension again and count the streets steeper than 12%: Parc-Extension has ten and Villeray six.
+**Next test.** With the tiles of the island on the same machine, look at the six places of the table and at the two of the limits. Build Villeray, La Petite-Patrie and Parc-Extension again and count the streets steeper than 12%: Parc-Extension has ten and Villeray six.
 
 <a id="photos-on-a-cloud-machine"></a>
 ## 2026-12-27 | Can a machine without a graphics chip straighten street photos?

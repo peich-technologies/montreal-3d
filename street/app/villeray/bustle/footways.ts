@@ -301,7 +301,17 @@ export function footways(
           true,
         );
       });
-      found = { ways, armed };
+      // Where the lights of two pieces always show the same and no island lies between, nobody halts.
+      const joined: Footway[] = [];
+      for (const next of ways) {
+        const before = joined.at(-1),
+          [one, other] = [before?.across, next.across!];
+        if (before && one?.turn && other.turn && together(one.turn, one.group, other.turn, other.group) && road(...next.path.points[0])) {
+          const whole = path([...before.path.points, ...next.path.points.slice(1)]);
+          joined[joined.length - 1] = { path: whole, ends: [before.ends[0], next.ends[1]], across: { ...one, kerbs: kerbsOf(whole) } };
+        } else joined.push(next);
+      }
+      found = { ways: joined, armed };
     }
     painted.set(n, found);
     return found;

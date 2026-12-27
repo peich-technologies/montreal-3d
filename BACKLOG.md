@@ -167,7 +167,7 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
 - [ ] [Join the halves of a crossroads](LEARNINGS.md#saint-michel) where a short link without kerbs is left out, so that no lane ends there. Build all areas again and count before and after.
 - [ ] Give the lights that the city does not list, on Pie-IX and along Crémazie, their walking signals from another source.
-- [ ] [Draw decks of their own for bridges](LEARNINGS.md#ahuntsic) where a street passes below one: boulevard des Laurentides over boulevard Gouin, and what lies above the underpasses of Sauvé, De Salaberry, Henri-Bourassa and Crémazie. Until then a bridge over a street lies on the ground and a railway above an underpass is missing.
+- [ ] [Look at the bridges of Ahuntsic with the island's decks above them](LEARNINGS.md#ahuntsic): the underpasses of Sauvé, De Salaberry, Henri-Bourassa and Crémazie, boulevard Gouin over expressway 19, and boulevard des Laurentides over boulevard Gouin, where a street passes below a bridge and both still lie on the ground.
 - [ ] Build Villeray and Parc-Extension again for their bridges and underpasses: 6 and 10 stretches of street are steeper than 12%.
 
 ## Later · Utilities and street details
