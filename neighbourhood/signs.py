@@ -14,6 +14,7 @@ from rasterio.warp import transform
 from shapely.ops import nearest_points
 
 from neighbourhood import city, seam
+from neighbourhood.area import PILOT
 from neighbourhood.district import WORK, in_view, layer, local
 
 DATASET = "stationnement-sur-rue-signalisation-courant"
@@ -142,7 +143,7 @@ def transport():
         "poles": build(),
         "routes": json.loads((WORK / "cycling/routes.json").read_text()),
         "crossings": json.loads(source.read_text()) if source.exists() else [],
-        "names": json.loads(names.read_text()) if names.exists() else [],
+        "names": json.loads(names.read_text()) if PILOT and names.exists() else [],
         "date": survey()[1][:10],
     }
 

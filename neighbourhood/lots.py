@@ -80,7 +80,7 @@ def sources(gpkg, folder):
     if not source.exists():
         save(source, fetch_addresses(bounds))
     parcels = folder / "assessments.gpkg"
-    if not parcels.exists():
+    if not (area.PILOT and parcels.exists()):
         archive = city.fetch("unites-evaluation-fonciere", "uniteevaluationfonciere.zip")
         columns = [
             "CIVIQUE_DE",

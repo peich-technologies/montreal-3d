@@ -11,7 +11,7 @@ import shapely as sh
 import rasterio
 from rasterio.windows import Window
 
-from neighbourhood.area import PHOTO
+from neighbourhood.area import PHOTO, PILOT
 from neighbourhood.district import E, N, in_view, WORK, local
 
 DEST = WORK / "markings"
@@ -52,7 +52,7 @@ def crop(entries):
     DEST.mkdir(parents=True, exist_ok=True)
     with rasterio.open(PHOTO) as src:
         for e in entries:
-            if photo(e).exists():
+            if PILOT and photo(e).exists():
                 continue
             # Beyond the photo there is nothing to see, and no bars are found on black.
             window = Window(e["col"], e["row"], SIZE, SIZE)

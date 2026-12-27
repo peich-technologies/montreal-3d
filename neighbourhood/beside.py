@@ -15,7 +15,7 @@ import shapely as sh
 from rasterio import features
 from rasterio.windows import Window, from_bounds, transform
 
-from neighbourhood import seam
+from neighbourhood import hands, seam
 from neighbourhood.area import AREAS, BESIDE
 from neighbourhood.city import fetch, fetch_borough
 from neighbourhood.seam import FIRST
@@ -58,6 +58,10 @@ def grids(slug, strip):
     return surface[part].astype("f"), ground, place, crs
 
 
+def ground_of(slug_and_strip):
+    return grids(*slug_and_strip)
+
+
 def build():
     BESIDE.mkdir(parents=True, exist_ok=True)
     for old in BESIDE.iterdir():
@@ -72,11 +76,10 @@ def build():
     part.replace(BESIDE / "map.gpkg")
     # Along the edge the area's own grids too, cut the way its neighbours cut them.
     sight = sh.union_all([strip, seam.own().intersection(strip.buffer(RIM))])
-    for slug, quarter in zip(seam.SLUGS, seam.quarters()):
-        if sh.intersection(quarter, sight).area > 0:
-            surface, ground, place, crs = grids(slug, sight)
-            save_grid(BESIDE / f"surface-{slug}.tif", surface, place, crs)
-            save_grid(BESIDE / f"ground-{slug}.tif", ground, place, crs)
+    met = [(slug, sight) for slug, quarter in zip(seam.SLUGS, seam.quarters()) if sh.intersection(quarter, sight).area > 0]
+    for (slug, _), (surface, ground, place, crs) in zip(met, hands.each(ground_of, met)):
+        save_grid(BESIDE / f"surface-{slug}.tif", surface, place, crs)
+        save_grid(BESIDE / f"ground-{slug}.tif", ground, place, crs)
     return {k: len(v) for k, v in layers.items()}
 
 

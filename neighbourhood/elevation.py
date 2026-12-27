@@ -15,7 +15,7 @@ from rasterio.warp import transform as reproject
 from rasterio.windows import Window
 import shapely as sh
 
-from neighbourhood.area import DATA, E, MAP, N, PHOTO, WORK
+from neighbourhood.area import DATA, E, MAP, N, PHOTO, PILOT, WORK
 
 DEST = WORK / "elevation"
 
@@ -452,6 +452,7 @@ def build(dest):
 
 if __name__ == "__main__":
     DEST.mkdir(parents=True, exist_ok=True)
-    if not (DEST / "aerial.tif").exists():
+    # Villeray keeps the one that it was drawn from.
+    if not (PILOT and (DEST / "aerial.tif").exists()):
         extract_aerial(DEST / "aerial.tif")
     build(DEST)
