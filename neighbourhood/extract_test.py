@@ -5,11 +5,12 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import geopandas as gp
 import numpy as np
 import shapely as sh
 from rasterio.transform import from_origin
 
-from neighbourhood.extract import NONE, draped, measured, repaired, triangles
+from neighbourhood.extract import NONE, apart, draped, measured, repaired, triangles
 
 PLACE = from_origin(100, 200, 1, 1)
 
@@ -51,6 +52,13 @@ class Grids(unittest.TestCase):
         mended = repaired(crossed)
         self.assertEqual(mended.geom_type, "Polygon")
         self.assertAlmostEqual(mended.area, 100)
+
+    def test_a_roof_in_two_pieces_becomes_two(self):
+        two = sh.MultiPolygon([sh.box(0, 0, 4, 3), sh.box(6, 0, 10, 3)])
+        rows = gp.GeoDataFrame({"fid_source": [1, 2]}, geometry=[sh.box(20, 0, 30, 9), two], crs=2950)
+        found = apart(rows)
+        self.assertEqual([g.geom_type for g in found.geometry], ["Polygon"] * 3)
+        self.assertEqual((list(found.index), list(found["fid_source"])), ([0, 1, 2], [1, 2, 2]))
 
     def test_cells_without_ground_do_not_count(self):
         ground = np.full((20, 20), NONE, "f")

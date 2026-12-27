@@ -79,6 +79,11 @@ def whole(rows, area):
     return rows[rows.intersects(area)].reset_index(drop=True)
 
 
+def apart(rows):
+    """Every piece of a shape as a row of its own. One roof in two pieces would make all others of the file multiple shapes too."""
+    return rows.explode(index_parts=False).reset_index(drop=True)
+
+
 def near(path, boundary):
     """The rows of a file around the boundary."""
     import pyogrio
@@ -202,7 +207,7 @@ def build(name, out, filename):
         path = inside(fetch(dataset, file)) + (f"/{member}" if member else "")
         layers[layer] = whole(near(path, boundary), area)
     layers["trees"] = whole(trees(boundary), area)
-    roofs = whole(near(inside(fetch(*BUILDINGS)) + "/CARTO-BAT-TOIT.shp", boundary), area)
+    roofs = apart(whole(near(inside(fetch(*BUILDINGS)) + "/CARTO-BAT-TOIT.shp", boundary), area))
     roofs["samples"], roofs["height_m"] = measured(roofs.geometry, surface, ground, place)
     layers["roofs"] = roofs
 

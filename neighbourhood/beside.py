@@ -19,7 +19,7 @@ from neighbourhood import hands, seam
 from neighbourhood.area import AREAS, BESIDE
 from neighbourhood.city import fetch, fetch_borough
 from neighbourhood.seam import FIRST
-from neighbourhood.extract import BUILDINGS, METRIC, NONE, OUTLINES, cut, draped, inside, near, outline, picture, save_grid, trees, triangles, whole
+from neighbourhood.extract import apart, BUILDINGS, METRIC, NONE, OUTLINES, cut, draped, inside, near, outline, picture, save_grid, trees, triangles, whole
 
 # Metres of the area's own ground along the edge that are cut again.
 RIM = 30
@@ -37,6 +37,7 @@ def outlines(strip, own):
         rows.index.name = "fid"
         found[name] = rows
     # Homes are measured by the build of their own area. Here they only take their room.
+    found["roofs"] = apart(found["roofs"])
     found["roofs"]["height_m"] = np.nan
     return found
 
