@@ -227,7 +227,16 @@ const same = { cars: 1.5, bins: 0.4, paint: 0.05, "painted crossings": 0.3, plat
 /** What goes with the lot it stands on, wherever its own middle is. */
 const ofLots = ["fences", "things in lanes"];
 
-export async function measure(p, q) {
+/** Both ends of every street of an area. */
+export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side })));
+/** The ends of streets from which none of these areas goes on. Three of them can meet at one crossing. */
+export function loose(ends, areas) {
+  const meet = net(areas.flatMap(endsOf));
+  return ends.filter(({ at }) => meet(at, 0.021).length < 2);
+}
+
+/** What does not fit between two areas, among all that are on this machine. */
+export async function measure(p, q, all = [p, q]) {
   const edge = sharedEdge(p, q);
   if (edge.length < 20) return undefined;
   const line = net(edge.map((at) => ({ at }))),
@@ -245,12 +254,12 @@ export async function measure(p, q) {
     report.beside[kind] = [a, b].map((rows) => rows.filter(({ at }) => near(at)).length);
   }
   // Every street that ends beside the edge goes on from there, at a crossroads or as itself.
-  const ends = [p, q].flatMap((side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side }))));
+  const ends = [p, q].flatMap(endsOf);
   const close = ends.filter(({ at }) => near(at, 20));
   const meet = net(ends);
   report.ends = {
     all: close.length,
-    alone: close.filter(({ at }) => meet(at, 0.021).length < 2).map(({ at }) => at),
+    alone: loose(close, all).map(({ at }) => at),
     beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
     joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
   };
@@ -294,7 +303,7 @@ export async function borders(from = {}) {
     found = [];
   for (const [i, p] of open.entries())
     for (const q of open.slice(i + 1)) {
-      const report = await measure(p, q);
+      const report = await measure(p, q, open);
       if (report) found.push({ between: [p.area.slug, q.area.slug], ...report });
     }
   return found;
