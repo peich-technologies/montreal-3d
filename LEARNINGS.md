@@ -9,9 +9,23 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Question.** Le Plateau-Mont-Royal is cut in two parts that share a long edge. Can one cloud session build both from open data alone, without a stop, so that the edge between them is clean?
 
-**Inputs.** The archives of 26 December for both parts, with the city's files, the 2018 orthophoto and the built areas beside them. No Mapillary key, no photo, no reading. Code: branch `plateau`, from 529b019.
+**Inputs.** The archives of 26 December for both parts, with the city's files, the 2018 orthophoto and the built areas beside them. No Mapillary key, no photo, no reading. Code: branch `plateau`, from 529b019, with the fast build of `main` from 1e46f72 on.
 
-**Outcome.** The build is running.
+**Outcome.** Both parts stand, and the edge between them is clean: nothing in both files, nothing on the wrong side, no difference in height. It did not go without a stop. Two steps ended with an error, and the machine started afresh once in the middle of a download. A finished step was never lost. Part 1 took 393 s with the fast build and its downloads in place. Part 2 took about 12 minutes with a `gather` of two and a half to four minutes, which mostly waits for OpenStreetMap.
+
+**What changed for every area.**
+
+- The city lists 130 public trees without a trunk width and 383 with a width of zero. `forest` stopped at the first one. They get 14 cm, as in `district.py`, and the card of such a tree says that nobody measured it.
+- The sheet of sign faces was filled in rows. Part 2 has 208 faces, which cover 88% of the sheet and still found no room. Each now goes to the free place nearest to the top ([`layout.mjs`](street/layout.mjs)). The sheet of part 2 is 98% full.
+- A note about the cycle lane on one carriageway of Saint-Denis lent its side as well as its form. On 22 blocks where the city lists both directions, one lane was laid and the traffic was pushed over the middle. A lane now lies on the side of its own riders.
+- Trees of a median stayed in the traffic when the lanes left a strip too narrow for a trunk. 13 trees stood in lanes, none now.
+- The rule about cycle lanes counted painted and shared streets, which have none. It now asks for a lane on more than 80% of the streets with a protected route.
+
+**Counterexample.** The 13 trees grow on real medians of Saint-Denis. At these places the map still draws no median, as the two lanes run through its middle, and the trees were moved to the side of the road. No rule notices that.
+
+**Limits.** No picture was compared with a photo. The dates and the edges with Outremont, Rosemont and Ville-Marie were not looked at, as these are not built. One area with more kinds of signs than part 2 will fill the sheet again.
+
+**Next test.** Let the lanes of a two-way street go round a planted median, and build Rosemont, which touches part 1, from the merged code.
 
 <a id="fast-build"></a>
 ## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?
