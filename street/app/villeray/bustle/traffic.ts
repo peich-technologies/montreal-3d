@@ -563,22 +563,28 @@ export function traffic(
       for (const lane of lanes) {
         const line = lineOf(lane, m.kind);
         const { s, off } = nearestOn(line, x, z);
-        const on = s + 7 + off * 1.5;
-        if (off > least || on > line.long - 4) continue;
+        // Close before a crossing it goes on to the line, if it stands more or less in the lane.
+        const wanted = s + 7 + off * 1.5,
+          on = wanted > line.long - 4 && off < 0.8 ? Math.min(wanted, line.long - 0.2) : wanted;
+        if (off > least || on > line.long - 0.1 || (off >= 0.8 && on > line.long - 4)) continue;
         if (Math.abs(turnBetween(heading, headingAt(line, on))) > 1.1) continue;
         least = off;
         best = { lane, s: on };
       }
       if (!best) return false;
-      const line = lineOf(best.lane, m.kind);
-      m.leg = {
-        path: bend([x, z], heading, pointAt(line, best.s), headingAt(line, best.s)),
-        back: [best.lane, best.s],
-      };
-      m.before = undefined;
+      const line = lineOf(best.lane, m.kind),
+        here = nearestOn(line, x, z);
       m.next = undefined;
       m.committed = false;
       m.s = m.pace = m.stuck = m.halted = 0;
+      // Right at the line there is no way back to the lane, but it is in it.
+      if (best.s > line.long - 4) enter(m, { path: line, lane: best.lane }, here.s);
+      else
+        m.leg = {
+          path: bend([x, z], heading, pointAt(line, best.s), headingAt(line, best.s)),
+          back: [best.lane, best.s],
+        };
+      m.before = undefined;
       pose(m);
       movers.add(m);
       return true;

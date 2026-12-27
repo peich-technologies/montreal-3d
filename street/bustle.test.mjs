@@ -289,6 +289,21 @@ test("a car that was pushed aside finds back to its lane", () => {
   assert.equal(all.rejoin(m, x, z, headingAt(lane.drive, 34) + 3), false);
 });
 
+test("a car that was stopped shortly before a crossing goes on into it", () => {
+  const plan = streets({ axes: [[[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0], [[[100, 0], [200, 0]], 5, 5, undefined, undefined, 0, 0], [[[100, 0], [100, 90]], 5, 5, undefined, undefined, 0, 0]], signals: [], stops: [] });
+  const lane = plan.lanes.find(({ drive, to }) => pointAt(drive, 0)[0] < 5 && plan.arms[to].length === 3);
+  for (const before of [2.5, 4, 7, 10]) {
+    const all = traffic(plan, dice(2)),
+      m = all.add("car", 0, car, lane, lane.drive.long - before, 0),
+      [x, z] = [m.x, m.z];
+    all.leave(m);
+    assert.ok(all.rejoin(m, x, z, m.heading), `${before} m before the line`);
+    assert.ok(Math.hypot(m.x - x, m.z - z) < 0.6, `jumps ${Math.hypot(m.x - x, m.z - z)} m`);
+    for (let t = 0; t < 25; t += 1 / 30) all.advance(1 / 30, []);
+    assert.ok(Math.hypot(m.x - x, m.z - z) > 15, "drives on");
+  }
+});
+
 test("the sidewalks around a place are laid out one at a time", () => {
   const own = footways(life, town, paved, (x, z) => !post(x, z, 0.35), undefined, roadway);
   const work = own.laid(...block, 95);
