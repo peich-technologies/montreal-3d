@@ -335,7 +335,7 @@ def steps():
     step("shops", [outlines], [first[2]])
     step("publish", first + [DRAWN] * DRAWN.exists(), [district, streets, shops, facades], act=publish)
     step("street_names", [MAP, streets], [streets], geo=True)
-    step("home_heights", [district, facades, surface, ground], [district])
+    step("home_heights", [district, facades, surface, ground], [district], hands=4)
     step("side_walls", [district, facades], [district])
     step("parks", [district, parks_map, LANDMARKS, surface, ground, PHOTO], [parks], views=town_only)
     step("forest", [district, facades, canopy, ground, aerial], [forest, GREENERY / "cover.webp"])
