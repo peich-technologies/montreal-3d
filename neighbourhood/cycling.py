@@ -148,7 +148,7 @@ def segment(group, line, roads, walks):
         "lanes": lanes,
         "separator": r.SEPARATEUR_DESC if isinstance(r.SEPARATEUR_DESC, str) else "",
         "routeVerte": r.ROUTE_VERTE == "Oui",
-        "subtype": r.TYPE_VOIE2_DESC,
+        "subtype": r.TYPE_VOIE2_DESC if isinstance(r.TYPE_VOIE2_DESC, str) else "",
         "points": local(line),
         "displayPoints": local(moved),
         "displayOffset": shift,

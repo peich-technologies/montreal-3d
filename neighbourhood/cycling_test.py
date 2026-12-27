@@ -1,5 +1,6 @@
 """python -m unittest neighbourhood.cycling_test, in a Python with geopandas"""
 
+import json
 import math
 import unittest
 from types import SimpleNamespace
@@ -21,6 +22,12 @@ class Segment(unittest.TestCase):
         away = sh.LineString([(0, 400), (100, 400)])
         found = segment([self.row(ID_TRC=math.nan)], away, self.roads, sh.STRtree([]))
         self.assertEqual((found["roadId"], found["kind"], found["nameSource"], found["name"]), (0, "offroad", "unknown", "Réseau cyclable"))
+
+    def test_what_a_row_leaves_open_is_empty_and_no_number(self):
+        row = self.row(TYPE_VOIE_CODE="1", TYPE_VOIE2_CODE=math.nan, TYPE_VOIE2_DESC=math.nan, SAISONS4=math.nan, ROUTE_VERTE=math.nan)
+        found = segment([row], sh.LineString([(0, 2), (100, 2)]), self.roads, sh.STRtree([]))
+        self.assertEqual((found["subtype"], found["kind"], found["season"]), ("", "shared", "seasonal"))
+        json.dumps(found, allow_nan=False)
 
     def test_one_with_a_number_keeps_its_street(self):
         found = segment([self.row()], sh.LineString([(0, 2), (100, 2)]), self.roads, sh.STRtree([]))
