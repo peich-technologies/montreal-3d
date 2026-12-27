@@ -35,6 +35,8 @@ REACH = 12.0
 FELLED = 3.0
 # A tree or a pole at the edge of a back lane leaves room to pass.
 VERGE = 1.0
+# From the middle of a trunk to the kerb of its island.
+TRUNK = 0.45
 # Pavement that is nowhere wider than this is the kerb of a verge or a ramp.
 KERB = 0.9
 
@@ -404,7 +406,8 @@ def raise_islands(life, trees, records, ways_lanes):
         ]
         shape = sh.union_all([holes[k], *(drawn[j] for j in joined)]).difference(sh.union_all([*keep_out, ways_lanes.buffer(1.25)]))
         shape = max(sh.get_parts(shape.buffer(-0.2).buffer(0.2)), key=lambda g: g.area, default=sh.Polygon())
-        if shape.is_empty or shape.area < 3:
+        # Nor is a strip that the lanes leave an island when no trunk has room on it. Its trees go where others go.
+        if shape.area < 3 or shape.buffer(-TRUNK).is_empty:
             continue
         shape = shape.simplify(0.05)
         merged.update(joined)
@@ -465,7 +468,7 @@ def clear_trees(trees, records, ways, raised=()):
         p = sh.Point(t[:2])
         why = ways.bad(p)
         if i in beds:
-            inner = beds[i].buffer(-0.45)
+            inner = beds[i].buffer(-TRUNK)
             if not inner.is_empty and not inner.contains(p):
                 q = nearest_points(inner, p)[0]
                 moved[i] = (why or "beside its island", q)

@@ -1,3 +1,4 @@
+import { away, halfWay } from "./border.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -540,8 +541,11 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       }
     }
   }
-  const mapped = life.axes.filter(([, , , a, , , , , bikes]) => bikes && a !== null).length;
-  assert.ok(paths > mapped / 3, `${paths} beside ${mapped} streets`);
+  // Painted and shared routes take no strip of the roadway for themselves, and how many of those there are differs from one area to the next.
+  const guarded = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files)))).routes.filter(({ kind }) => kind === "protected");
+  const mapped = life.axes.filter(([points, , , a, , , , , bikes]) => bikes && a !== null && guarded.some((r) => away(halfWay(points), r.points) < 14));
+  const own = mapped.filter(([, , , , , , , , bikes]) => bikes.some(Boolean)).length;
+  assert.ok(paths > 0 && own > 0.8 * mapped.length, `${own} of ${mapped.length} streets with a protected route have a lane of their own`);
 });
 
 test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {
