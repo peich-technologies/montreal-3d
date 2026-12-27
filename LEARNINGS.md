@@ -21,6 +21,8 @@ Use this log to decide which results transfer to another street. Keep detailed m
 - Trees of a median stayed in the traffic when the lanes left a strip too narrow for a trunk. 13 trees stood in lanes, none now.
 - The rule about cycle lanes counted painted and shared streets, which have none. It now asks for a lane on more than 80% of the streets with a protected route.
 
+**After the merge of the repaired crossings, backs and doors (804443a).** Both parts were built again, in 92 and 76 s. No gallery stands in a back lane and no upper door opens onto nothing. Eleven homes have a front stair that reaches into the lane at their side, where the rule allows four in each part. What is left is mostly clearances: trees whose crowns reach into walls (66 and 36), front stairs along lanes in the way of cars, and a street of OpenStreetMap that runs through two buildings.
+
 **Counterexample.** The 13 trees grow on real medians of Saint-Denis. At these places the map still draws no median, as the two lanes run through its middle, and the trees were moved to the side of the road. No rule notices that.
 
 **Limits.** No picture was compared with a photo. The dates and the edges with Outremont, Rosemont and Ville-Marie were not looked at, as these are not built. One area with more kinds of signs than part 2 will fill the sheet again.
