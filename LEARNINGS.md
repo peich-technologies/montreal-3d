@@ -25,6 +25,8 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 All 67 files are the same byte for byte. The tests make the same assertions and the same 12 fail. The goal of one minute for `npm test` was missed by far.
 
+**After the merge of main.** Main at 529b019 changed the fences of the lanes, the signs and several checks. So Parc-Extension was built from an empty work folder with the code of main and with the merged code, on the same machine, and compared again: 558 s and 176 s, all 67 files the same, at most 3.7 GB and 5.0 GB. Of the kept files in between only the time noted in the GeoPackages differs. `npm test` took 337 s with main and 169 s with the merge, and the same 13 fail in both.
+
 **What the time was spent on.** Hardly ever on what a step is about. Nearly always the same answer was worked out again for each thing, or everything was measured before anyone asked whether it is near: all quarters for each node of the map, all walls for each point, all wires for each wire, the exact circle in every sidewalk to find the narrow ones, the union of all buildings for each playing field. These gave about a third of the gain. The rest comes from processes and threads within a step, and from steps beside each other.
 
 **What else came out.** In a fixed order nobody sees what a step reads without naming it. Once steps ran beside each other, the lists of street works came out ten times too long and the ground lacked the strip of the neighbours. `strace` showed 26 of the 42 steps reading files that they did not name, their own downloads and stores among them, and 8 naming files that they never open. [`opened.py`](neighbourhood/opened.py) finds such files again.
