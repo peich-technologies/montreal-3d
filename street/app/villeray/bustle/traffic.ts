@@ -295,6 +295,25 @@ export function traffic(
     }
   }
 
+  /** Whether someone on foot is a step away from the side of a car and walks towards it. */
+  function approached(m: Mover) {
+    const c = Math.cos(m.heading),
+      s = -Math.sin(m.heading);
+    for (let k = 0; k < rounds.length; k++) {
+      const dx = spots[3 * k] - m.x,
+        dz = spots[3 * k + 1] - m.z;
+      if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
+      const r = rounds[k];
+      if (r.of === m || r.asks || movers.has(r.of as Mover)) continue;
+      const along = dx * c + dz * s,
+        aside = dz * c - dx * s,
+        off = Math.abs(aside) - m.wide - r.radius;
+      // How fast they come nearer to it.
+      const comes = -Math.sign(aside) * (r.vz * c - r.vx * s);
+      if (Math.abs(along) < m.long + 0.3 && off > -r.radius && off < 0.9 && comes > 0.4) return r.of;
+    }
+  }
+
   /** Finds a way around what stands in the lane. */
   function goAround(m: Mover) {
     const { lane, path: line } = m.leg;
@@ -396,6 +415,9 @@ export function traffic(
     }
     const front = ahead(m, rounds);
     if (front?.low && m.stuck > 11) m.over = front.of;
+    // Who stands does not pull off along someone who comes over the road to it.
+    const guest = m.kind === "car" && m.pace < 1 && m.stuck < 9 ? approached(m) : undefined;
+    if (guest) [gap, m.blocker] = [0.01, guest];
     if (front && front.gap < gap) {
       ({ gap, pace: theirs } = front);
       // Room to steer around what does not belong to the traffic and stands.

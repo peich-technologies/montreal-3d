@@ -537,8 +537,7 @@ def run(rows, folders, out, only=None):
             known = {c["id"]: records[c["id"]] for c in views[k]}
             sources = {i: paths[i] for i in known}
             moves = agreed(images)
-            if n % 10 == 9:
-                photo_match.release()
+            photo_match.release()
             ending[k] = pool.submit(prepare, k, groups[k], views[k], images, moves, sources, known, out)
             if len(ending) >= count:
                 close(next(iter(ending)))

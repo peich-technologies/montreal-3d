@@ -147,6 +147,14 @@ class HouseBlocksTest(unittest.TestCase):
         self.assertGreaterEqual(len(glass), 4)
         self.assertTrue(all(-3.01 <= b[0] - b[3] / 2 - 0 and b[0] + b[3] / 2 <= 3.01 for b in glass))
 
+    def test_a_wall_stands_between_the_windows_of_a_shop_front(self):
+        shop = dict(pane=150, sill=800, door=None, recessed=False, frame="#222222", base="#555555", sign=None, piers=[[500, 600, "#884433"]])
+        d = built(openings=[["shop", 300, 520, 900, 860]], shops=[shop])
+        middle = lambda color: [b for b in d["boxes"] if b[6] == color and abs(b[0] + 0.5) < 0.45]
+        self.assertFalse(middle("#59646a") + middle("#555555"))
+        (pier,) = [b for b in d["boxes"] if b[6] == "#884433" and abs(b[4] - 3.4) < 0.01]
+        self.assertAlmostEqual(pier[3], 1.0)
+
     def test_every_head_guard_and_ornament_compiles(self):
         deck = ["scroll", "plain"]
         for style in hb.HEADS:

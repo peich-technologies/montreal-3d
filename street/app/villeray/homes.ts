@@ -1,7 +1,7 @@
 import type { Drawing, Sign } from "./facades";
 import type { Closer, Portrait } from "./shopPortraits";
 import type { Cut, Patch, SignLook } from "./facades";
-import { block, type Roof } from "./geo.ts";
+import { block, type Point, type Roof } from "./geo.ts";
 import type { RoofRecords } from "./roofs.ts";
 import type { Plan } from "./typical.ts";
 import { unpacked } from "./unpacked.ts";
@@ -53,6 +53,8 @@ export type Town = {
   cuts: { axis: Quad; span: Quad }[];
   hedges: [number, number, number][];
   walks: Patch[];
+  /** The outlines of the back lanes, where no gallery stands. */
+  lanes?: Point[][];
 };
 type Quad = [number, number, number, number];
 export const quads = ({ axis, span }: Cut) => ({

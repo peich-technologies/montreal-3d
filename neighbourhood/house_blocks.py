@@ -15,6 +15,7 @@ DARK = "#2b2a28"
 COVERS = ("flat", "sloped", "curved", "gable")
 SHAPES = ("flat", "arch", "peak")
 STEEP = 0.9  # the most a peak over a roof band rises for each part of its width
+REACHES = 40  # a bay that ends this close below the roof line, in centimetres, carries the cornice
 HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
 STEP_SIDES = ("front", "left", "right")
 SKIRTS = ("solid", "open", "lattice")
@@ -48,7 +49,7 @@ def ways(plan, left, right, level):
     """Where stairs leave one balcony: its `left` or `right` end, or a stretch of its front rail."""
     if "accessDeck" not in plan:
         return [plan["access"]] if plan.get("access") else []
-    return [s["access"] for s in (plan, plan.get("otherStair", {})) if s.get("accessDeck") == [left, right, level]]
+    return [s["access"] for s in (plan, *plan.get("otherStairs", ())) if s.get("accessDeck") == [left, right, level]]
 
 
 def on_section(openings, left, right, bay=None):
@@ -72,6 +73,12 @@ def face(plan, x, y):
     """How far the wall behind a mark stands in front of the main wall, in centimetres."""
     bay, inset = bay_at(plan, x, y), inset_at(plan, x, y)
     return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0)
+
+
+def facing(plan, x, y):
+    """The colour of the wall at a spot."""
+    zones = [z for z in plan.get("zones", []) if z["box"][0] <= x <= z["box"][2] and z["box"][1] <= y <= z["box"][3]]
+    return zones[-1]["color"] if zones else (bay_at(plan, x, y) or {}).get("color", plan["brick"])
 
 
 def holes(plan):
@@ -181,6 +188,28 @@ def slant_at(plan, x, y):
     return next((s for s in slants(plan) if s.left <= x < s.right and y >= s.top), None)
 
 
+def crowned(plan):
+    """The stretches of a cornice along the roof line and round the bays that reach it.
+
+    Each is (left, right, top, projection, turned wall). A turned stretch is measured along its own wall.
+    """
+    l, t, r, _ = plan["wall"]
+    start = l
+    for a, b, top, bay in segments(plan):
+        if not bay or top > t + REACHES or "gable" in bay:
+            continue
+        if a > start:
+            yield start, a, t, 0, None
+        if "slant" in bay:
+            side = Turned(a, b, bay)
+            yield 200, 200 + side.length, top, 0, side
+        else:
+            yield a, b, top, bay["projection"], None
+        start = b
+    if r > start:
+        yield start, r, t, 0, None
+
+
 def cut(rect, zones):
     """Divide a wall rectangle along zones, as (rect, (colour, material) or None). The last one wins."""
     pieces = [(rect, None)]
@@ -255,7 +284,14 @@ def outline(plan):
         x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
         if half <= 0 or rise <= 0:
             raise ValueError("Invalid roof pier")
-        yield (x - half, top - rise, x + half, top + 45), 7, 9, None
+        yield (x - half, top - rise, x + half, top + 45), 7, 9, pier.get("color")
+
+
+def gable_zones(bay):
+    """The facing of a gable over a projecting section, which ends at the feet of the gable."""
+    gable = (bay or {}).get("gable", {})
+    if "face" in gable:
+        yield dict(box=[gable["left"], gable["top"], gable["right"], gable["eave"]], color=gable["face"], material=gable["material"])
 
 
 def wall(plan, cells):
@@ -288,7 +324,7 @@ def wall(plan, cells):
         }
         for x0, x1, y0, y1 in cells(part):
             rect = (x0 * 100 + 200, 860 - y1 * 100, x1 * 100 + 200, 860 - y0 * 100)
-            for piece, tint in cut(rect, zones):
+            for piece, tint in cut(rect, [*gable_zones(bay), *zones]):
                 front = bay["projection"] / 100 if bay else 0.0
                 gable = (bay or {}).get("gable") or plan.get("gable")
                 for strip in house_roofs.under_gable(piece, gable) if gable else [piece]:
@@ -499,7 +535,7 @@ def surrounds(plan, box):
 
 
 def storefront(plan, part, rect, box):
-    """Display windows on a low sill, a door, a transom row and a sign band."""
+    """Display windows on a low sill, a door, a transom row and a sign band, with wall between them where it has some."""
     l, t, r, b = rect
     lift = face(plan, (l + r) / 2, (t + b) / 2)
     frame, sill = part["frame"], min(b - 10, max(t + 60, part["sill"]))
@@ -515,6 +551,9 @@ def storefront(plan, part, rect, box):
     if door:
         a, c = max(l, door[0]), min(r, door[1])
         runs = [(l, a), (c, r)]
+    for x0, x1, color in part.get("piers", ()):
+        piece(x0, t, x1, b, -3, 12, color)
+        runs = [(p, q) for s, e in runs for p, q in ((s, min(e, x0)), (max(s, x1), e)) if q > p]
     transom = t + (b - t) * 0.2 if b - t > 250 else t
     for start, end in runs:
         if end - start < 25:
@@ -635,7 +674,7 @@ def sheets(plan):
                 low = (860 - foot) / 100
                 faces.append([plan.get("cap", "#b7b4a7"), [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
                 if back:
-                    faces.append([bay["color"], [[x, min(roof, low), back], [x, low, back], [middle, high, back], [middle, min(roof, low), back]]])
+                    faces.append([gable.get("face", bay["color"]), [[x, min(roof, low), back], [x, low, back], [middle, high, back], [middle, min(roof, low), back]]])
                     if low > roof:
                         faces.append([bay["color"], [[x, roof, back], [x, roof, 0], [x, low, 0], [x, low, back]]])
             continue

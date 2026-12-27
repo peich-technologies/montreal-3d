@@ -12,7 +12,7 @@ const folder = fileURLToPath(new URL(".", import.meta.url)),
   jobs = Number(process.env.TEST_JOBS) || Math.max(1, availableParallelism() - 1),
   asked = process.argv.slice(2).map((name) => `${name.replace(/\.test\.mjs$/, "")}.test.mjs`);
 /** Those that take long begin first, so that nobody waits for one of them at the end. The rules bring a process of their own for every file and area. */
-const long = ["rules", "clashes", "facades", "homes", "bustleLights", "bustleWalks", "bustleGame", "craft", "surfaces", "clashesDriven", "border", "landmarks", "clashesGrown", "bustle", "streetLife"].map((name) => `${name}.test.mjs`);
+const long = ["rules", "clashes", "facades", "homes", "bustleLights", "bustleWalks", "bustleGame", "craft", "surfaces", "backs", "clashesDriven", "border", "landmarks", "clashesGrown", "bustle", "streetLife"].map((name) => `${name}.test.mjs`);
 const place = (name) => (long.indexOf(name) + long.length + 1) % (long.length + 1);
 const files = (asked.length ? asked : readdirSync(folder).filter((name) => name.endsWith(".test.mjs")).sort()).sort((a, b) => place(a) - place(b));
 

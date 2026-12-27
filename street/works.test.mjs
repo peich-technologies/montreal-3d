@@ -1,4 +1,4 @@
-import { area, files, pilot } from "./here.mjs";
+import { area, areas, files, pilot } from "./here.mjs";
 import { leftovers } from "./leftovers.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -342,11 +342,28 @@ const answers = (permits, impacts) => {
 const never = new AbortController().signal;
 const kept = async (snowy) => ({ date: snowy ? "2026-02-01" : "2025-08-08", permits: [] });
 
+/** The degrees of the middle of an area's map, closed in on by the way back. */
+const middleOf = ({ origin }) => {
+  let [longitude, latitude] = [-73.6, 45.5];
+  for (let i = 0; i < 9; i++) {
+    const [x, z] = placed(longitude, latitude, origin);
+    longitude -= x / 78000;
+    latitude += z / 111100;
+  }
+  return { longitude: String(longitude), latitude: String(latitude) };
+};
+
+test("the middle of every area is found in degrees", () => {
+  for (const area of areas) {
+    const { longitude, latitude } = middleOf(area);
+    assert.ok(Math.hypot(...placed(Number(longitude), Number(latitude), area.origin)) < 0.01, area.slug);
+  }
+});
+
 test("the present season asks the city, and only about the works that are on the map", async () => {
-  const { get, asked } = answers([permit, { ...permit, id: "far", longitude: "-73.9" }, { ...permit, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
-  // As if this map lay around the permit, wherever the area is.
-  const [east] = placed(Number(permit.longitude), Number(permit.latitude), area.origin);
-  const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x - east) < 2000, never, { day: "2026-12-22", get });
+  const here = { ...permit, ...middleOf(area) };
+  const { get, asked } = answers([here, { ...here, id: "far", longitude: "-73.9" }, { ...here, id: "old", duration_end_date: "2026-12-01T18:59:59Z" }], [impact]);
+  const { listed, live } = await worksFor(true, kept, area, (x) => Math.abs(x) < 2000, never, { day: "2026-12-22", get });
   assert.ok(live);
   assert.deepEqual(listed.permits.map((p) => [p.id, p.impacts.length]), [["OCC-1", 1]]);
   assert.deepEqual(asked[1].id_request, ["a1"]);

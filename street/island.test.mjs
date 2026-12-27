@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { bodies, decks, ground, levelAt, plans, shownParts, side } from "./app/villeray/island/shapes.ts";
 import { namesOf, ownerOf, tileOf } from "./app/villeray/island/tiles.ts";
+import { buildingLook } from "./app/villeray/island/looks.ts";
 import { corners, paint } from "./app/villeray/island/cover.ts";
 
 const read = () => {
@@ -98,4 +99,21 @@ test("the ground is painted from the lowest to the uppermost, holes left open", 
   assert.equal(said.filter((s) => s === "fillevenodd").length, 2);
   // The pond and its island are two rings of one picture.
   assert.equal(said.filter((s) => s === "closePath").length, 3);
+});
+
+test("a wall of any width has bays of some width, as the light of its windows is divided by it", () => {
+  const shader = { uniforms: {}, vertexShader: "#include <begin_vertex>", fragmentShader: "" };
+  buildingLook({ value: 0 }).onBeforeCompile(shader);
+  // The lines that share out a wall read the same in both languages.
+  const [from, to] = ["float floors =", "frame = vec4("].map((words) => shader.vertexShader.indexOf(words));
+  assert.ok(from > 0 && to > from);
+  const lines = shader.vertexShader.slice(from, to).replace(/\bfloat /g, "let ");
+  const share = new Function("wide", "tall", "look", "plan", "faces", `const { max, min, floor } = Math, vec4 = (...v) => v; let cut; ${lines} return cut;`);
+  // Walls are stored in whole decimetres.
+  for (let long = 1; long < 400; long++)
+    for (const tall of [0.1, 0.7, 3, 12]) {
+      const [bay, storey, bays] = share(long * 0.1, tall, { w: 2 }, { x: 2.9, y: 0, z: 0.5, w: 0.78 }, 1);
+      assert.ok(bay > 0.01 && storey > 0.01 && bays >= 1, `${long} dm: ${bay} by ${storey}`);
+      if (long > 17) assert.ok(Math.abs(bay * bays - (long * 0.1 - 0.7)) < 1e-9, "the bays fill the wall");
+    }
 });

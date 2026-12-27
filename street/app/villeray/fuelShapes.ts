@@ -689,9 +689,7 @@ export function fromAfar(stations: readonly FuelStation[], ground: Ground) {
       if (long < 0.05) return;
       kit.stand((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, heading).of(stuff).sheet([low, high].map((y) => [0.5, -0.5].map((k): Vec => [0, y, k * long])));
     });
-    kit.stand(0, 0, 0).of(cap);
-    const flat = T.ShapeUtils.triangulateShape(own.map(([x, z]) => new T.Vector2(x, z)), []);
-    for (const t of flat) kit.sheet([[t[0], t[1]], [t[2], t[2]]].map((row) => row.map((i): Vec => [own[i][0], high, own[i][1]])));
+    kit.stand(0, 0, 0).of(cap).lid(own, high);
   };
   for (const s of stations) {
     const look = looks[s.brand] ?? looks.Esso,

@@ -65,13 +65,14 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
         else if ( kind == 10. ) plan = vec4( 2.3 + .4 * seed, 0., .52, .92 );
         else if ( kind == 11. ) plan = vec4( 3.4, 0., .9, .7 );
         float floors = max( 1., look.w );
-        float room = max( .1, tall - .7 );
+        // What is left for windows. The narrowest walls keep a little, as all light behind glass is divided by it.
+        float room = max( .1, tall - .7 ), along = max( .1, wide - .7 );
         plan.y = room / floors;
         plan.w = min( plan.w, plan.y * .36 );
-        float bays = max( 1., floor( ( wide - .7 ) / plan.x ) );
+        float bays = max( 1., floor( along / plan.x ) );
         // A side wall has fewer windows, and one against a neighbour none.
         float open_ = faces < .5 || faces > 2.5 || wide < 1.7 || tall < 2.1 ? 0. : 1.;
-        cut = vec4( ( wide - .7 ) / bays, plan.y, bays, floors );
+        cut = vec4( along / bays, plan.y, bays, floors );
         frame = vec4( min( plan.z, cut.x * .47 ), plan.w, open_, street );
         own = vec4( kind, seed, tall, faces );
         if ( tall < .05 && faces < .5 ) {

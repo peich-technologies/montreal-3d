@@ -54,6 +54,21 @@ class HouseTrimTest(unittest.TestCase):
         self.assertEqual(sorted(o[0] for o in plan["openings"]), ["glazed", "shop"])
         self.assertEqual(plan["shops"][0]["door"], [500, 600])
 
+    def test_wall_between_the_windows_of_a_shop_front_is_kept(self):
+        shop = dict(box=[px(1), py(3), px(7), py(0)], pane_width=75, sill=py(0.6), door_left=px(1), door_right=px(2),
+                    door_recessed=False, frame="#222222", base="#444444", sign_top=None, sign_bottom=None, sign_color="#2244aa")
+        parts = [
+            opening("d", "glass_door", "entrance", 1, 2, 0, 2.8), opening("a", "shop_window", "window", 2.2, 4, 0.6, 2.8),
+            opening("b", "shop_window", "window", 5, 7, 0.6, 2.8),
+        ]
+        plan, _ = drawn(dict(shops=[shop]), openings=parts)
+        self.assertEqual(plan["shops"][0]["piers"], [[600, 700, plan["brick"]]])
+        zone = dict(box=[px(0), py(3.5), px(8), py(0)], material="panel", color="#334455")
+        plan, _ = drawn(dict(shops=[shop], zones=[zone]), openings=parts)
+        self.assertEqual(plan["shops"][0]["piers"], [[600, 700, "#334455"]])
+        plan, _ = drawn(dict(shops=[{**shop, "door_recessed": True}]), openings=parts)
+        self.assertNotIn("piers", plan["shops"][0])
+
     def test_windows_above_a_low_bay_stay(self):
         parts = [opening("g", "window", "window", 1, 2, 1, 2.4), opening("u", "window", "window", 1, 2, 5, 6.5, floor=2)]
         section = dict(left=px(0.6), right=px(2.6), top=py(3.4), projection_m=0.7, color="#884433")
@@ -99,6 +114,53 @@ class HouseTrimTest(unittest.TestCase):
         self.assertGreater(bay["gable"]["eave"] - bay["gable"]["top"], 40)
         self.assertFalse(plan.get("roofline", {}).get("steps"))
 
+    def test_a_cover_over_a_basement_door_hangs_above_it(self):
+        door = opening("b", "solid_door", "entrance", 3, 4, -0.1, 1, 0)
+        cover = dict(over="door", kind="gable", left=px(2.8), right=px(4.2), wall_y=py(1.5), front_y=py(1.05), depth_m=0.5,
+                     posts=False, color="#eeeeee", post_color="#ffffff")
+        plan, _ = drawn(dict(covers=[cover]), openings=[door])
+        (made,), (low,) = plan["covers"], plan["openings"]
+        self.assertEqual(made["y"], low[2] - 6)
+        self.assertNotIn("covers", drawn(dict(covers=[cover]))[0])
+
+    def test_a_balcony_on_a_projecting_section_stands_before_it(self):
+        def depth(left, right, **extra):
+            section = dict(left=px(2), right=px(6), top=py(8), projection_m=1.5, color="#804030")
+            floor = dict(left=px(left), right=px(right), level=py(4), raised_patio=False, front_corners=dict(front=None, left=None, right=None))
+            door = opening("d", "glass_door", "entrance", 3.4, 4.4, 4, 6.2, 2)
+            plans, _ = hd.draw(HOUSE, {**reading(openings=[door], trim={**EMPTY, "projecting": [section]}), "balconies": [floor]})
+            return plans["f1"]["decks"][0][3]
+
+        self.assertAlmostEqual(depth(3, 5), hd.DEPTH + 1.5)
+        # One that runs past the section is measured from the wall.
+        self.assertAlmostEqual(depth(0.5, 7.5), hd.DEPTH)
+
+    def test_a_cover_on_a_projecting_section_starts_at_its_front(self):
+        section = dict(left=px(2), right=px(6), top=py(8), projection_m=0.8, color="#804030")
+        def start(left, right, depth=0.5):
+            cover = dict(over="door", kind="flat", left=px(left), right=px(right), wall_y=py(2.6), front_y=py(2.5), depth_m=depth,
+                         posts=False, color="#eeeeee", post_color="#ffffff")
+            plan, _ = drawn(dict(projecting=[section], covers=[cover]))
+            return plan["covers"][0].get("start")
+
+        self.assertEqual(start(3, 5), 80)
+        # A roof wider than the section hangs on the wall beside it.
+        self.assertIsNone(start(1, 7))
+        # One that reaches well past the section was measured from the wall beside it too.
+        self.assertIsNone(start(3, 5, 1.5))
+
+    def test_slender_piers_over_a_cornice_are_its_finials(self):
+        def colours(edge, *widths):
+            piers = [dict(x=px(2 + i), width=px(w) - px(0), top=py(8.6)) for i, w in enumerate(widths)]
+            told = reading(trim={**EMPTY, "roofline": dict(raised=[], piers=piers, cap="#dddddd")})
+            told["finish"] = {**told["finish"], "roof_edge": edge, "roof_edge_color": "#667077"}
+            plans, _ = hd.draw(HOUSE, told)
+            return [p.get("color") for p in plans["f1"]["roofline"]["piers"]]
+
+        self.assertEqual(colours("bracketed_cornice", 0.3, 0.5, 0.3), ["#667077"] * 3)
+        self.assertEqual(colours("bracketed_cornice", 0.5, 0.5, 0.3), [None] * 3)
+        self.assertEqual(colours("plain", 0.3, 0.3), [None] * 2)
+
     def test_a_low_porch_gable_stays_low_when_its_tip_is_measured_at_the_front(self):
         cover = dict(over="door", kind="gable", left=px(2), right=px(6), wall_y=py(3.8), front_y=py(3.4), depth_m=2,
                      posts=False, color="#eeeeee", post_color="#ffffff")
@@ -123,7 +185,7 @@ class HouseTrimTest(unittest.TestCase):
         gable = dict(kind="wall_gable", apex=[px(3.8), py(9)], left_foot=[px(3), py(6)], right_foot=[px(5), py(7)],
                      edge="#eeeeee", face="#112233", sure=True)
         line = dict(raised=[raised], piers=[], cap="#dddddd")
-        for sections, color in (([section], "#804030"), ([], "#112233")):
+        for sections, color in (([section], "#804030"), ([], reading()["finish"]["wall"])):
             plan, _ = drawn(dict(projecting=sections, roofline=line), gables=[gable])
             (bay,) = plan["bays"]
             slopes = bay["gable"]
@@ -131,7 +193,28 @@ class HouseTrimTest(unittest.TestCase):
             self.assertAlmostEqual((860 - slopes["eaves"][1]) / 100, 7, delta=0.2)
             self.assertAlmostEqual((slopes["peak"] - 200) / 100, 3.8, delta=0.1)
             self.assertEqual(bay["color"], color)
+            self.assertEqual(slopes["face"], "#112233")
             self.assertFalse(plan.get("roofline", {}).get("steps"))
+
+    def test_facing_of_a_gable_ends_at_its_feet(self):
+        gable = dict(kind="wall_gable", apex=[px(4), py(9)], left_foot=[px(3), py(7)], right_foot=[px(5), py(7)],
+                     edge="#eeeeee", face="#e4e4de", sure=True)
+        siding = dict(box=[px(3), py(9), px(5), py(7)], material="stucco", color="#e0e0e0")
+        for zones, material in (([siding], "stucco"), ([], "siding")):
+            plan, _ = drawn(dict(zones=zones), gables=[gable])
+            self.assertEqual(plan["bays"][0]["gable"]["material"], material)
+            cells = compile_mesh(ROW, plan)["wall"]
+            faced = [c for c in cells if c[4] == "#e4e4de"]
+            self.assertTrue(faced)
+            self.assertGreaterEqual(min(c[2] for c in faced), 6.8)
+            self.assertIn(reading()["finish"]["wall"], {c[4] for c in cells if c[3] <= 7.2})
+
+    def test_gable_in_the_colour_of_the_wall_is_of_the_same_brick(self):
+        wall = reading()["finish"]["wall"]
+        gable = dict(kind="wall_gable", apex=[px(4), py(9)], left_foot=[px(3), py(7)], right_foot=[px(5), py(7)],
+                     edge="#eeeeee", face=wall, sure=True)
+        plan, _ = drawn({}, gables=[gable])
+        self.assertNotIn("face", plan["bays"][0]["gable"])
 
     def test_pointed_porch_ends_at_its_tip(self):
         porch = dict(door="d", left=300, right=400, top=500, depth_m=1.3, roof="gable", color="#804030")

@@ -4,12 +4,15 @@ import argparse
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from statistics import median
 
 import cv2 as cv
+import numpy as np
 
 from neighbourhood import house_blocks
+from neighbourhood.block_architect import DOORS
 from neighbourhood.house_overlay import draw as overlay
-from neighbourhood.house_colour import painted
+from neighbourhood.house_colour import lab, painted
 from neighbourhood.house_reader import MAYBE, NUMBER, ask, choice, many, photos, picture, text, thing
 
 COLOR = {"type": "string", "description": "#rrggbb"}
@@ -85,6 +88,16 @@ def read(folder, reading):
     return ask((Path(__file__).parent / "house_trim.md").read_text(), content, SCHEMA)
 
 
+def gaps(boxes):
+    """What lies between the measured openings of one shop front, from left to right."""
+    found, end = [], None
+    for l, _, r, _ in sorted(boxes):
+        if end is not None and l > end:
+            found.append((end, l))
+        end = r if end is None else max(end, r)
+    return found
+
+
 def prepared(reading):
     """Swap the openings that belong to a shop front for the shop front itself."""
     trim = reading.get("trim")
@@ -93,7 +106,8 @@ def prepared(reading):
     kinds = {g["id"]: GLAZING[g["kind"]] for g in trim["glazing"]}
     openings = [{**o, "kind": kinds.get(o["id"], o["kind"])} for o in reading["openings"]]
     balconies = reading["balconies"]
-    for i, shop in enumerate(trim["shops"]):
+    shops = [dict(shop) for shop in trim["shops"]]
+    for i, shop in enumerate(shops):
         l, t, r, b = shop["box"]
         if r - l < 40 or b - t < 40:
             continue
@@ -102,6 +116,7 @@ def prepared(reading):
             x, y = (o["box"][0] + o["box"][2]) / 2, (o["box"][1] + o["box"][3]) / 2
             return l < x < r and t < y < b
 
+        shop["gaps"] = gaps([o["box"] for o in openings if inside(o)])
         openings = [o for o in openings if not inside(o)]
         openings.append(
             dict(id=f"shop{i}", floor=1, kind="shop", role="shop", box=shop["box"], seen="clear")
@@ -109,6 +124,7 @@ def prepared(reading):
     kept = {o["id"] for o in openings}
     return {
         **reading,
+        "trim": {**trim, "shops": shops},
         "openings": openings,
         "balconies": balconies,
         "entrance_steps": [s for s in reading["entrance_steps"] if s["door"] in kept],
@@ -188,8 +204,26 @@ def with_porch_gables(reading):
     return {**reading, "parts": {**parts, "porches": kept}, "trim": {**trim, "projecting": sections}}
 
 
-def with_gables(trim, edges, gables):
-    """Make a projecting section of every measured gable that rises from the wall, down to its own feet."""
+# Two colours closer than this pass for the same wall in one photo.
+PIERS = 40, 200  # how wide a wall between the windows of one shop front is, in centimetres
+FINIAL = 36  # the most a finial of a cornice is wide, in centimetres
+ALIKE = 10
+
+
+def gable_facing(gable, wall, zones):
+    """The colour and material of a gable above its feet where they differ from the `wall` below it, or nothing."""
+    left, right, low = gable["left_foot"][0], gable["right_foot"][0], max(gable["left_foot"][1], gable["right_foot"][1])
+    material = next((
+        z["material"] for z in zones
+        if min(z["box"][2], right) - max(z["box"][0], left) > 0.4 * (right - left) and (z["box"][1] + z["box"][3]) / 2 < low
+    ), None)
+    if not material and np.linalg.norm(lab(gable["face"]) - lab(wall)) < ALIKE:
+        return {}
+    return {"face": gable["face"], "material": material or "siding"}
+
+
+def with_gables(trim, edges, gables, wall):
+    """Make a projecting section of every measured gable that rises from the `wall`, down to its own feet."""
     front = (edges["right"] or max(g["right_foot"][0] for g in gables)) - (edges["left"] or 0)
     line, covers, raised = trim["roofline"], trim["covers"], trim["roofline"]["raised"]
     sections = list(trim["projecting"])
@@ -207,9 +241,11 @@ def with_gables(trim, edges, gables):
         low, high = g["apex"][1], max(g["left_foot"][1], g["right_foot"][1])
         if high - low < 0.12 * wide:
             continue
+        color = own["color"] if own else wall
         found.append(dict(
-            **part, top=high, projection_m=max(FLUSH, own["projection_m"] if own else 0), color=own["color"] if own else g["face"],
+            **part, top=high, projection_m=max(FLUSH, own["projection_m"] if own else 0), color=color,
             peak=low, peak_x=g["apex"][0], eaves=(g["left_foot"][1], g["right_foot"][1]), peak_color=g["edge"],
+            facing=gable_facing(g, color, trim["zones"]),
         ))
         sections = [s for s in sections if shared(s, part) < 0.3 or "side" in s]
         raised = [r for r in raised if r["shape"] != "peak" or shared(r, part) < 0.3]
@@ -251,7 +287,7 @@ def bays(plan, trim, x, height, marks, eye=None):
                 min(top, max(bay["top"], round(860 - forward(eye, 0, (860 - height(y)) / 100, out / 100)[1] * 100)))
                 for y in p.get("eaves", ())
             ] or [top, top]
-            bay["gable"] = dict(left=a, right=b, peak=peak, eave=top, eaves=eaves, top=bay["top"], color=p["peak_color"])
+            bay["gable"] = dict(left=a, right=b, peak=peak, eave=top, eaves=eaves, top=bay["top"], color=p["peak_color"], **p.get("facing", {}))
         result.append(bay)
     return result
 
@@ -293,11 +329,16 @@ def fit(plan, trim, x, height, eye, doors):
         if s and rise >= 8:
             steps.append(dict(left=s[0], right=s[1], rise=min(260, rise), shape=step["shape"], **({"color": step["color"]} if "color" in step else {})))
     piers = []
+    # Slender piers over a cornice are its finials, made of the same metal or stone.
+    finials = plan.get("cornice") and trim["roofline"]["piers"] and median(
+        x(p["x"] + p["width"]) - x(p["x"]) for p in trim["roofline"]["piers"]
+    ) <= FINIAL
+    look = {"color": plan["corniceColor"]} if finials else {}
     for pier in trim["roofline"]["piers"]:
         rise, width = t - height(pier["top"]), max(25, min(160, x(pier["x"] + pier["width"]) - x(pier["x"])))
         middle = max(l + width / 2, min(r - width / 2, x(pier["x"])))
         if l - 60 < x(pier["x"]) < r + 60 and rise >= 6:
-            piers.append(dict(x=round(middle), width=round(width), rise=min(200, rise)))
+            piers.append(dict(x=round(middle), width=round(width), rise=min(200, rise), **look))
     if steps or piers:
         plan["roofline"] = dict(steps=steps, piers=piers, cap=trim["roofline"]["cap"])
 
@@ -305,7 +346,7 @@ def fit(plan, trim, x, height, eye, doors):
     for c in trim["covers"]:
         depth = max(0.25, min(3, c["depth_m"]))
         middle = x((c["left"] + c["right"]) / 2)
-        if not l <= middle <= r:
+        if not l - 10 <= middle <= r + 10:
             continue
         under = [d for d in plan["decks"] if d[4] != "low" and d[0] - 40 < middle < d[1] + 40]
         front = [forward(eye, (x(v) - 200) / 100, (860 - height(c["front_y"])) / 100, depth) for v in (c["left"], c["right"])]
@@ -322,6 +363,9 @@ def fit(plan, trim, x, height, eye, doors):
         tip = 860 - 100 * forward(eye, (middle - 200) / 100, (860 - height(c["wall_y"])) / 100, depth)[1]
         rise = max(0, min(170, y - (tip if c["kind"] == "gable" else height(c["wall_y"]))))
         a, b = max(l - 12, a), min(r + 12, b)
+        if c["over"] == "door":
+            # A basement door is drawn taller than it shows, and its cover hangs above it.
+            y = min([y, *(o[2] - 6 for o in plan["openings"] if o[0] in DOORS and o[2] >= g - 150 and a < (o[1] + o[3]) / 2 < b)])
         if c["kind"] == "gable":
             rise = min(rise, round(STEEPEST * (b - a)))
         if b - a < 50 or y < t - 120 or y > g - 150:
@@ -330,6 +374,10 @@ def fit(plan, trim, x, height, eye, doors):
             left=a, right=b, y=y, depth=round(depth * 100), rise=rise, kind=c["kind"],
             color=c["color"], postColor=c["post_color"],
         )
+        bay = house_blocks.bay_at(plan, middle, y)
+        # Measured from the main wall, a cover reaches past the section it hangs on.
+        if bay and bay["left"] - 20 <= a and b <= bay["right"] + 20 and cover["depth"] < bay["projection"] + 30:
+            cover["start"] = bay["projection"]
         if c["posts"]:
             cover["floor"] = deck[2] if deck else next(
                 (d[2] for d in plan["decks"] if d[4] == "low" and d[0] < middle < d[1]), g
@@ -382,10 +430,15 @@ def fit(plan, trim, x, height, eye, doors):
         if shop["sign_top"] is not None and shop["sign_bottom"] is not None:
             top, bottom = height(shop["sign_top"]), height(shop["sign_bottom"])
             sign = [top, bottom, shop["sign_color"]] if t < top < bottom - 15 and bottom < o[2] + 40 else None
+        # Beside a door that is set back, the gap is the glass that leads to it.
+        piers = [] if shop["door_recessed"] else [(round(x(a)), round(x(b))) for a, b in shop.get("gaps", ())]
+        middle = (o[2] + o[4]) / 2
+        piers = [[a, b, house_blocks.facing(plan, (a + b) / 2, middle)] for a, b in piers if PIERS[0] <= b - a <= PIERS[1]]
         plan["shops"].append(
             dict(
                 pane=max(60, min(320, shop["pane_width"] * scale / 100)), sill=height(shop["sill"]), door=door,
                 recessed=shop["door_recessed"], frame=shop["frame"], base=shop["base"], sign=sign,
+                **({"piers": piers} if piers else {}),
             )
         )
     for key in ("covers", "zones", "bands", "motifs", "surrounds", "shops"):

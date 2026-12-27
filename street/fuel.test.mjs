@@ -23,7 +23,7 @@ import {
   standsAsStation,
   thingsOf,
 } from "./app/villeray/fuelPlan.ts";
-import { brands, cutOut, priced, station } from "./app/villeray/fuelShapes.ts";
+import { brands, cutOut, fromAfar, priced, station } from "./app/villeray/fuelShapes.ts";
 import { atOnce } from "./app/villeray/chores.ts";
 import { shopPlaces } from "./app/villeray/shops.ts";
 import { settle } from "./app/villeray/town.ts";
@@ -164,6 +164,25 @@ test("a station is drawn once in pieces that a car can take away, within a few h
   }
   assert.ok(most < 500_000, `${most} bytes`);
   console.log(most);
+});
+
+test("the roofs of a station seen from afar face the sky, and every corner knows its direction", () => {
+  const { index, attributes: { position, normal } } = fromAfar(fuelStations, () => 40).shape;
+  let level = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k));
+    const [a, b, c] = corners.map((k) => [position.getX(k), position.getY(k), position.getZ(k)]);
+    // The graphics chip paints a whole triangle black when one of its corners has no direction.
+    for (const k of corners) assert.ok(Math.hypot(normal.getX(k), normal.getY(k), normal.getZ(k)) > 0.9, `corner ${k}`);
+    if (Math.abs(a[1] - b[1]) + Math.abs(a[1] - c[1]) > 1e-4 || a[1] < 41) continue;
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    // The undersides of signs and columns are small. Roofs are all that is larger.
+    if (Math.abs(up) < 4) continue;
+    level++;
+    assert.ok(up > 0, "faces up");
+    for (const k of corners) assert.ok(normal.getY(k) > 0.9, "takes light and snow from above");
+  }
+  assert.ok(level > 2 * fuelStations.length, String(level));
 });
 
 const square = fuelStations.find((s) => s.canopy.length === 4 && s.islands.length > 1);

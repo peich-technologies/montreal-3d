@@ -69,6 +69,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones from the first upper floor, and draw the second upper stair of a front.
 - [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
 - [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
+- [x] [Answer the largest classes of refused homes by rule](LEARNINGS.md#refused-homes-by-class): gables, second stairs, basement doors, cornices, shop walls, canopies.
+- [ ] Draw a stair once when [both neighbours read it as theirs](LEARNINGS.md#refused-homes-by-class). About 1 home in 90.
+- [ ] Ask the reader for the arches over a loggia, which it only mentions in its notes.
 - [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
 - [ ] Review the 2,176 homes drawn before 23 December the same way.
 
@@ -166,5 +169,6 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Expand storefront signs and review cycle paths and pavement markings against street photos.
 - [ ] Keep the curve of a stair in the room it has beside a neighbour, and look again at [the homes still held back](LEARNINGS.md#what-a-drawing-could-not-hold). Two on De Chateaubriand (8539–8541, 8545–8547) lost windows in the last build: find out why.
 - [ ] Put a bus stop on the street that its name gives first. [Two of 56 in Parc-Extension](LEARNINGS.md#cloud-build) stand on the side street.
-- [ ] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
-- [ ] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [x] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
+- [x] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
+- [ ] Compare the homes whose front stair reaches over [the edge of a back lane](LEARNINGS.md#walkers-lanes-doors) with a photo: 25 in Villeray, 4 in Parc-Extension.

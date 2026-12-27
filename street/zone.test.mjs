@@ -1,5 +1,7 @@
 import { files, pilot } from "./here.mjs";
 import test from "node:test";
+import { PerspectiveCamera } from "three";
+import { atOnce } from "./app/villeray/chores.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ride } from "./app/villeray/driving/ride.ts";
@@ -7,7 +9,7 @@ import { drivenTown } from "./app/villeray/driving/town.ts";
 import { inside } from "./app/villeray/geo.ts";
 import { unpacked } from "./app/villeray/unpacked.ts";
 import { border, zone, zoneOf } from "./app/villeray/zone.ts";
-import { wallShape } from "./app/villeray/zoneWall.ts";
+import { wallShape, zoneWall } from "./app/villeray/zoneWall.ts";
 
 const box = [
   [0, 0],
@@ -116,6 +118,21 @@ test("the wall leaves out the side where another area goes on", () => {
   for (let i = 0; i < open.instanceCount; i++)
     assert.ok((ends.array[i * 4] + ends.array[i * 4 + 2]) / 2 < 395);
   assert.equal(wallShape(square, () => 0, 12, () => false).instanceCount, 0);
+});
+
+test("the wall tells someone in the street where the detail ends, and draws no line across the city from above", (t) => {
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => delete globalThis.matchMedia);
+  const wall = atOnce(zoneWall(square, () => 0, false));
+  const from = (x, y, z, street) => {
+    const camera = new PerspectiveCamera();
+    camera.position.set(x, y, z);
+    wall.view(camera, street);
+    return wall.visible;
+  };
+  assert.ok(from(200, 1.7, 390, true));
+  for (const high of [15, 80, 400, 3000]) assert.ok(!from(200, high, 390, false), `${high} m above`);
+  assert.ok(from(200, 1.7, 390, true), "back in the street");
 });
 
 const fleet = (row) => ({ nearby: () => [], row: () => row, halves: [[2.3, 0.9]] });

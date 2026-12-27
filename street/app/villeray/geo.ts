@@ -73,6 +73,8 @@ export type District = {
   middle?: Point;
   stats: Record<string, number>;
   boundary: Point[][];
+  /** The outlines of the back lanes. */
+  lanes?: Point[][];
 };
 export type Place = {
   tree?: ReturnType<typeof import("./forest").treeInfo>;

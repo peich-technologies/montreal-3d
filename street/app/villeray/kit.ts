@@ -257,6 +257,14 @@ export class Kit {
     return this;
   }
 
+  /** A level surface at a height within an outline of x and z, seen from above. */
+  lid(outline: readonly (readonly [x: number, z: number])[], y: number) {
+    const ids = outline.map(([x, z]) => this.add([x, y, z], [0, 1, 0]));
+    for (const [a, b, c] of T.ShapeUtils.triangulateShape(outline.map(([x, z]) => new T.Vector2(x, z)), []))
+      this.indices.push(ids[a], ids[c], ids[b]);
+    return this;
+  }
+
   /** A thin bent sheet through rows of points, with a look for each column if given. */
   sheet(rows: Vec[][], columns?: Stuff[]) {
     const less = (a: Vec, b: Vec): Vec => [
