@@ -4,6 +4,39 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="fast-build"></a>
+## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?
+
+**Question.** Where do the minutes of a build and of the tests go on four cores without a graphics chip, and which of them can be saved while every file stays the same?
+
+**Inputs.** Parc-Extension on a cloud machine (Ubuntu 24.04, 4 cores, 16 GB), with all downloads in place. The unchanged code came from `parc-extension` at ac1bec0. Built twice before any change, it gave the same 67 published files. Tests with Villeray, La Petite-Patrie and Parc-Extension on the machine. Code: branch `faster`.
+
+**Method.** A profile of each slow step before touching it, one cause at a time, and each step run again on the kept inputs of the first build and compared by hash.
+
+**Outcome.**
+
+| | Before | After |
+| --- | ---: | ---: |
+| Whole build from an empty work folder | 638 s | 215 s |
+| All steps added up | 632 s | 346 s |
+| Build when nothing changed | the steps after `extract` ran again | 2 s |
+| `npm test`, three areas | 411 s | 183 s |
+| Largest memory of the machine, build | 3.9 GB | 5.6 GB |
+
+All 67 files are the same byte for byte. The tests make the same assertions and the same 12 fail. The goal of one minute for `npm test` was missed by far.
+
+**What the time was spent on.** Hardly ever on what a step is about. Nearly always the same answer was worked out again for each thing, or everything was measured before anyone asked whether it is near: all quarters for each node of the map, all walls for each point, all wires for each wire, the exact circle in every sidewalk to find the narrow ones, the union of all buildings for each playing field. These gave about a third of the gain. The rest comes from processes and threads within a step, and from steps beside each other.
+
+**What else came out.** In a fixed order nobody sees what a step reads without naming it. Once steps ran beside each other, the lists of street works came out ten times too long and the ground lacked the strip of the neighbours. `strace` showed 26 of the 42 steps reading files that they did not name, their own downloads and stores among them, and 8 naming files that they never open. [`opened.py`](neighbourhood/opened.py) finds such files again.
+
+**What did not help.** Threads for reading maps and outlines, which is plain Python and holds the lock (`around` stayed at 41 s until these went to processes of their own). Threads for the unions of `plain_streets` (one second). More test processes than cores less one: the same time and 2.5 GB more.
+
+**Still slow.** `plain_streets` joins the outlines of all buildings around the map in one piece. Joining only those near a street may order the corners differently, so it was left alone. The tests need about 700 seconds of processor time, spread over 120 files: simulated minutes of traffic, and whole towns built as solids for three areas.
+
+**Limits.** One area on one kind of machine. The Mac has not run this code. Hashes were compared on Linux only.
+
+**Next test.** Build another area with `BUILD_JOBS=2` on the Mac while its other programs run, and compare it with a build of the old code there.
+
 <a id="cloud-build"></a>
 ## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
 

@@ -1,7 +1,7 @@
 // Runs the tests of the viewer, several files at the same time: all of them, or those that are named.
 //   node tests.mjs                        what `npm test` does
 //   node tests.mjs clashes zone           two of them
-//   TEST_JOBS=2 node tests.mjs            with so many processes, else as many as the machine has
+//   TEST_JOBS=2 node tests.mjs            with so many processes, else one less than the machine has
 import { readdirSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ import { run } from "node:test";
 import { spec } from "node:test/reporters";
 
 const folder = fileURLToPath(new URL(".", import.meta.url)),
-  jobs = Number(process.env.TEST_JOBS) || availableParallelism(),
+  jobs = Number(process.env.TEST_JOBS) || Math.max(1, availableParallelism() - 1),
   asked = process.argv.slice(2).map((name) => `${name.replace(/\.test\.mjs$/, "")}.test.mjs`);
 /** Those that take long begin first, so that nobody waits for one of them at the end. The rules bring a process of their own for every file and area. */
 const long = ["rules", "clashes", "facades", "homes", "bustleLights", "bustleWalks", "bustleGame", "craft", "surfaces", "clashesDriven", "border", "landmarks", "clashesGrown", "bustle", "streetLife"].map((name) => `${name}.test.mjs`);
