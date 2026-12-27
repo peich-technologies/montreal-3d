@@ -2,7 +2,7 @@ import unittest
 
 import shapely as sh
 
-from neighbourhood.zone import outline
+from neighbourhood.zone import outline, quarter
 
 
 def street(ax, az, bx, bz, half=6):
@@ -45,6 +45,15 @@ class Zone(unittest.TestCase):
         deck = street(-50, -14, 450, -14, 7)
         line = outline(self.boundary, self.edges, [], [], [deck]).exterior
         self.assertLess(line.intersection(deck).length, 70)
+
+    def test_a_boundary_whose_simplified_ring_crosses_itself_is_still_one_outline(self):
+        # Along the shore it runs out to a spit and back, and its corners were rounded past each other there.
+        spit = [(0, 0), (200, 0), (200.1, -30), (199.9, -30), (200.05, 0.05), (400, 0), (400, 400), (0, 400)]
+        self.assertFalse(sh.Polygon(spit).is_valid)
+        whole = quarter([spit])
+        self.assertEqual((whole.geom_type, whole.is_valid), ("Polygon", True))
+        self.assertAlmostEqual(whole.area, 160000, delta=30)
+        self.assertTrue(outline(whole, self.edges, [], []).contains(sh.Point(200, 200)))
 
     def test_a_boundary_without_a_street_is_the_outline_itself(self):
         zone = outline(self.boundary, [], [], [])

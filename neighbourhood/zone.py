@@ -113,9 +113,15 @@ def polygon(rings):
     return sh.make_valid(sh.Polygon(rings[0], rings[1:]))
 
 
+def quarter(rings):
+    """The quarter that the map was cut out with. Its simplified ring may cross itself where it is very narrow."""
+    parts = sh.get_parts(sh.union_all([sh.make_valid(sh.Polygon(p)) for p in rings]))
+    return max(parts, key=lambda g: g.area)
+
+
 def build(name, district=DISTRICT, around=AROUND):
     data = read(district)
-    boundary = sh.union_all([sh.Polygon(p) for p in data["boundary"]])
+    boundary = quarter(data["boundary"])
     paving = [polygon(r) for kind in ("road", "junction", "walk") for r in data[kind]]
     # The far half of a street that two areas share is in the files of the other one.
     paving += [sh.make_valid(seam.local(g)) for table in ("roads", "intersections", "sidewalks") for g, _ in in_view(table)]
