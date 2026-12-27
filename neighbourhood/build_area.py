@@ -499,7 +499,7 @@ def steps():
         step(f"works {season}", [*lists, zone], [PLACE / f"{season}.json"], arguments=[season, day, *lists], script="street/works.mjs")
     places = [bikes, fuel, PLACE / "summer.json", PLACE / "winter.json"]
     step("share_places", [*border, *places], places)
-    step("homes", [facades, *town, fuel, bikes, zone, across, portraits, *lent], homes, script="street/homes.mjs", room=2.5)
+    step("homes", [facades, *town, life, fuel, bikes, zone, across, portraits, *lent], homes, script="street/homes.mjs", room=2.5)
     step("make-room", [*(h for h in homes if h.name != "grounds.bin"), *town, life, lanes, yard_trees, forest, streets, wayside, fuel, bikes, zone, across, cars], [life, lanes, yard_trees, forest], script="street/make-room.mjs", room=2.5)
     step("sign-faces", [life, wayside, CITY / "faces"], signs, arguments=[CITY / "faces"], script="street/sign-faces.mjs")
     step("first-ground", [DISTRICT / "ground.webp", DISTRICT / "cover.webp"], [DISTRICT / "ground-first.webp", DISTRICT / "cover-first.webp"], script="street/first-ground.mjs")
