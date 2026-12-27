@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from rasterio.enums import Resampling
 
+from neighbourhood import hands
 from neighbourhood.yard_trees import BOX, PIXEL, PUBLIC, SHAPE, grid, leafy
 
 SURVEY, TODAY = 2015, 2026
@@ -62,7 +63,7 @@ def radius(usual, area, diameter, planted, tall):
 def prepare(data, photograph, forest, trees):
     height = grid(data / "canopy.tif", how=Resampling.nearest) - grid(data / "ground.tif")
     tall = (np.nan_to_num(height) > 2.2).astype(np.uint8)
-    photo = np.stack([grid(photograph, i, Resampling.average) for i in (1, 2, 3)])
+    photo = np.stack(hands.together(lambda band: grid(photograph, band, Resampling.average), (1, 2, 3)))
     green = cv2.GaussianBlur(leafy(photo).astype("f"), (0, 0), 1.2) > 0.35
     # The laser grid is a metre wide, so the edge of a crown is where the photograph ends it.
     canopy = (cv2.dilate(tall, np.ones((5, 5), np.uint8)) > 0) & green
