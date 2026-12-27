@@ -63,6 +63,14 @@ class Chain(unittest.TestCase):
         self.assertEqual(self.build(), ["add"])
         self.assertEqual(self.list.read_text(), "[1, 2]")
 
+    def test_what_reads_a_file_that_a_step_did_not_write_yet_is_due(self):
+        """`--list` asks this of every step after an update of the code gave one of them another file to write."""
+        self.build()
+        extra = self.root / "extra.json"
+        self.steps[0].writes.append(extra)
+        self.steps[2].reads.append(extra)
+        self.assertTrue(Build(self.root / "kept", self.steps).due(self.steps[2]))
+
     def test_a_lost_file_comes_back(self):
         self.build()
         self.list.unlink()
