@@ -37,19 +37,19 @@ test("everyone who crosses at a light sees a walking signal on the other side th
 });
 
 /** Whether five people have room behind the kerb where a crossing begins. */
-const roomy = ({ path: line, across }) => {
-  const [x, z] = pointAt(line, across.kerbs[0]),
-    heading = headingAt(line, across.kerbs[0] + 2),
+const roomy = (line, kerb) => {
+  const [x, z] = pointAt(line, kerb),
+    heading = headingAt(line, kerb + 2),
     [c, s] = [Math.cos(heading), -Math.sin(heading)];
   return [0.4, 1, 1.6].every((behind) => [-1.5, 0, 1.5].every((aside) => paved(x - c * behind - s * aside, z - s * behind + c * aside)));
 };
 /** Five people who come to a crossing one after the other when its figure has just gone out, and its clock. */
-function fiveAt(way) {
+function fiveAt(way, back = false) {
   const { turn, group } = way.across,
     people = walkers(feet, dice(9));
   let clock = 0;
   while (walkLeft(turn, 1 - group, clock) > 0 || walkLeft(turn, 1 - group, clock - 0.2) === 0) clock += 0.1;
-  const five = Array.from({ length: 5 }, (_, i) => people.add(i, i, way, -i * 0.8, false));
+  const five = Array.from({ length: 5 }, (_, i) => people.add(i, i, way, -i * 0.8, back));
   const run = (seconds, each = () => {}) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
       people.advance(1 / 30, (clock += 1 / 30), [], []);
@@ -70,16 +70,23 @@ test("nobody who waits at a crossing walks on the spot behind the others, and al
       if (!w.stand?.there || Math.cos(w.heading - w.stand.heading) < 0.85) away.push([w.x, w.z].map(Math.round).join());
     }
   }
-  assert.ok(waited > 40, `${waited} wait`);
+  assert.ok(waited > 0.4 * town.turns.size, `${waited} wait at ${town.turns.size} lights`);
   assert.deepEqual(away, []);
 });
 
 test("people wait behind the kerb in a loose group that faces the signal, and set out when the white figure shows", () => {
-  const way = crossings().find((way) => way.across.turn && way.path.long < 16 && way.across.kerbs[0] > 1 && roomy(way));
+  // A small area may have room for five only at one end of a wider street.
+  const lit = crossings().filter(({ across }) => across.turn);
+  const places = [[16, false], [16, true], [25, false], [25, true]].flatMap(([most, back]) =>
+    lit.filter(({ path: { long } }) => long < most).map((way) => ({ way, back, line: back ? path([...way.path.points].reverse()) : way.path, kerb: way.across.kerbs[back ? 1 : 0] })),
+  );
+  const found = places.find(({ line, kerb }) => kerb > 1 && roomy(line, kerb));
+  assert.ok(found, `none of ${lit.length} crossings has room for five`);
+  const { way, back, line, kerb } = found;
   const { turn, group } = way.across;
-  const { five: group5, run } = fiveAt(way);
+  const { five: group5, run } = fiveAt(way, back);
   run(14);
-  const across = headingAt(way.path, way.across.kerbs[0] + 2);
+  const across = headingAt(line, kerb + 2);
   for (const w of group5) {
     assert.ok(!w.goes && paved(w.x, w.z), "waits on the sidewalk");
     assert.ok(Math.cos(w.heading - across) > 0.85, "faces the other side");
