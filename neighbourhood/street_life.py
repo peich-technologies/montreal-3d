@@ -509,6 +509,8 @@ def islands(src):
     kerbed, bare = [], []
     with rasterio.open(src.folder / "district.tif") as photo:
         def tones(shape):
+            if shape.is_empty:
+                return None
             x0, z0, x1, z1 = shape.bounds
             box = (E + x0, N - z1, E + x1, N - z0)
             window = from_bounds(*box, photo.transform).round_offsets().round_lengths(op="ceil")
@@ -518,7 +520,8 @@ def islands(src):
             return image[:, inside] if inside.sum() > 6 else None
 
         for hole in (sh.Polygon(h) for g in sh.get_parts(road) for h in g.interiors):
-            for part in sh.get_parts(hole.difference(walk)):
+            # A dead end that only a sidewalk joins to the other streets lies in such a hole too.
+            for part in sh.get_parts(hole.difference(walk).difference(road)):
                 if part.geom_type != "Polygon" or not 0.02 < part.area < 600:
                     continue
                 ring = [r2(*c) for c in sh.get_coordinates(part.simplify(0.06).exterior)[:-1]]
@@ -534,7 +537,8 @@ def islands(src):
                 inner = tones(part.buffer(-0.25)) if wide >= 1 else None
                 around = tones(part.buffer(2.5).difference(part.buffer(0.6)).intersection(road))
                 if inner is None or around is None:
-                    bare.append([ring])
+                    if inner is None or part.area < 110:
+                        bare.append([ring])
                     continue
                 # Shares of the light, so that shade does not hide the grass.
                 tint = lambda c: np.median((c[1] * 1.04 - c[[0, 2]].mean(0)) / c.mean(0))

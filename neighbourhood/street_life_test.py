@@ -1,10 +1,14 @@
 import math
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
+import rasterio
 import shapely as sh
 
-from neighbourhood.street_life import Line, Street, along_traffic, asphalt, bearing, one_way_lanes, park, parking, rectangle, right_of
+from neighbourhood.street_life import E, N, Line, Street, along_traffic, asphalt, bearing, islands, one_way_lanes, park, parking, rectangle, right_of
 
 
 class StreetGeometryTest(unittest.TestCase):
@@ -83,6 +87,29 @@ class StreetGeometryTest(unittest.TestCase):
         for right, left in ((4.6, 4.9), (4, 4), (7, 7), (5, 3.4)):
             for middle in one_way_lanes(right, left, True):
                 self.assertLessEqual(middle + 0.95, right - 2.3)
+
+
+class IslandsTest(unittest.TestCase):
+    def found(self, road, walk=()):
+        ring = lambda g: [list(map(list, r.coords[:-1])) for r in (g.exterior, *g.interiors)]
+        with tempfile.TemporaryDirectory() as folder:
+            place = rasterio.transform.from_origin(E - 60, N + 60, 0.4, 0.4)
+            with rasterio.open(Path(folder) / "district.tif", "w", driver="GTiff", width=300, height=300, count=3, dtype="uint8", crs="EPSG:2950", transform=place) as out:
+                out.write(np.full((3, 300, 300), 90, "uint8"))
+                # Bright concrete between 0 and 4 m east, from 10 to 30 m south.
+                out.write(np.full((3, 50, 10), 200, "uint8"), window=rasterio.windows.Window(150, 175, 10, 50))
+            return islands(SimpleNamespace(map={"road": [ring(g) for g in road], "junction": [], "walk": [ring(g) for g in walk]}, folder=Path(folder)))
+
+    def test_an_island_in_the_roadway_has_a_kerb(self):
+        kerbed, bare = self.found([sh.box(-20, 0, 24, 40).difference(sh.box(0, 10, 4, 30))])
+        self.assertEqual((len(kerbed), len(bare)), (1, 0))
+
+    def test_a_dead_end_within_a_block_is_a_street_and_no_island(self):
+        # The streets around a block, whose sidewalk also runs before the dead end and around it.
+        block, end = sh.box(-30, -30, 30, 30), sh.box(-12, -5, 30, 5)
+        streets = sh.box(-40, -40, 40, 40).difference(block)
+        walk = sh.union_all([block.difference(block.buffer(-3)), end.buffer(2).intersection(block).difference(end)])
+        self.assertEqual(self.found([streets, end.difference(walk)], sh.get_parts(walk)), ([], []))
 
 
 if __name__ == "__main__":
