@@ -52,6 +52,9 @@ def doubts(reading, plans, notes, floors=None, corner=False, side=False):
         found.append("may be the home next door")
     if notes["severed"]:
         found.append("an end cuts through a balcony")
+    # Such a width agrees with the map because it was taken from there.
+    if notes.get("marked"):
+        found.append("its ends were not seen")
     # A home wider than its mapped wall is sure once both its ends show.
     if max(notes["extended"][:2]) > MISSING_END and not notes["ends"]:
         found.append("an end is out of sight")

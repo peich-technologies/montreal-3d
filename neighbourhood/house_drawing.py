@@ -53,6 +53,15 @@ LEVEL_WITH, APART = 1.3, 90
 DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 # A basement door on the ground is drawn at least this high, and this far below what is over it.
 LOW_DOOR, UNDER = 150, 15
+# An upper door shows less of itself than this over a parapet or a solid railing, in centimetres. A balcony so far
+# below what shows is its floor. In a recess it always stands on the floor, and one
+# that shows this much is a door.
+WHOLE_DOOR, HIDDEN, PART_DOOR = 120, 110, 75
+# Doors on one landing, whose ends agree within the first many metres, stand level. The second is the most that one
+# of them is read too high, where its panel passes for wall.
+SAME_LANDING, PANEL = 0.2, 1.0
+# Ends this near the marks of the map, in metres, on a front of which so little is clear, were not seen.
+ON_MARK, CLEAR = 0.02, 0.35
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
 # A mapped wall narrower than this many metres beside the front is a strip, too narrow for a roof or a bay of its own.
@@ -180,6 +189,49 @@ def door_ground(reading, frame):
     if LEVEL / 100 < frame.y(max(feet)) < 2.5 and frame.y(max(feet)) - frame.y(lowest) < 0.3:
         return max(feet)
     return None
+
+
+def on_one_landing(reading, scale):
+    """The reading with doors that share a landing on one level, that of the lowest."""
+    boxes = {o["id"]: o["box"] for o in reading["openings"]}
+    ends = [
+        (s["door"], s["landing_left"], s["landing_right"]) for s in reading["entrance_steps"]
+        if s["door"] in boxes and s["landing_left"] is not None and s["landing_right"] is not None
+    ]
+    feet = {}
+    for door, left, right in ends:
+        shared = [boxes[d][3] for d, a, b in ends if max(abs(a - left), abs(b - right)) <= SAME_LANDING * scale]
+        if 0 < max(shared) - boxes[door][3] <= PANEL * scale:
+            feet[door] = max(shared)
+    if not feet:
+        return reading
+    return {**reading, "openings": [{**o, "box": [*o["box"][:3], feet.get(o["id"], o["box"][3])]} for o in reading["openings"]]}
+
+
+def part_seen(o, kind, head, foot, under):
+    """An upper door whose lower part is hidden: down to the floor under it, or the glass that shows.
+
+    `under` lists each floor with its ends, its height and how far above it a door may end.
+    """
+    if o["floor"] < 2 or o["role"] == "entrance" or kind not in GLASS | {"slider"} or not SHOWN < foot - head < WHOLE_DOOR:
+        return kind, foot
+    left, _, right, _ = o["box"]
+    floors = [level for a, b, level, reach in under if a < (left + right) / 2 < b and 0 < level - foot <= reach]
+    recessed = any(a < (left + right) / 2 < b and level - reach < head < level + LIFT for a, b, level, reach in under if reach > HIDDEN)
+    if floors and min(floors) - head >= WHOLE_DOOR:
+        return kind, min(floors)
+    if recessed and foot - head >= PART_DOOR:
+        return kind, head + WHOLE_DOOR
+    return ("pair" if kind == "slider" else "sash"), foot
+
+
+def marked(house, reading):
+    """Whether both ends stand on the marks that the map puts in the picture while leaves hide most of the front."""
+    clear = (house.get("views", {}).get("front") or {}).get("clear")
+    ends = [(reading["edges"]["left"], MARGIN), (reading["edges"]["right"], MARGIN + house["width"])]
+    if clear is None or clear >= CLEAR or any(end is None for end, _ in ends):
+        return False
+    return all(abs(end / house["scale"] - mark) <= ON_MARK for end, mark in ends)
 
 
 def eye_level(house):
@@ -708,6 +760,7 @@ def draw(house, reading, level=None):
         trim = house_trim.one_peak(trim)
         trim = house_trim.with_gables(trim, reading["edges"], gables, reading["finish"]["wall"]) if gables else house_trim.gabled(trim)
     frame = Frame(house, reading, level)
+    reading = on_one_landing(reading, frame.scale)
     frame.ground = door_ground(reading, frame) or frame.ground
     walls = [list(w) for w in house["walls"]]
     walls[0][1] -= frame.extended[0]
@@ -815,6 +868,8 @@ def draw(house, reading, level=None):
     heads = snapped({k: v for k, v in levels.items() if k[0] == "head"}, 12)
     feet = snapped({k: v for k, v in levels.items() if k[0] != "head"}, 14)
     where, floors, sunk = {}, {}, {}
+    under = [(b["left"], b["right"], feet["deck", i], HIDDEN) for i, b in enumerate(reading["balconies"])]
+    under += [(n["left"], n["right"], height(n["bottom"]), height(n["bottom"]) - height(n["top"])) for n in reading.get("insets", []) if n["depth_m"] >= house_inset.SHALLOWEST]
     wells, cut = below_yard(reading, frame), wickets(reading)
     for o in reading["openings"]:
         l, t, r, b = o["box"]
@@ -827,6 +882,7 @@ def draw(house, reading, level=None):
         if kind == "garage" or (kind in DOORS and foot > 845):
             foot = 860
         head = heads["head", o["id"]]
+        kind, foot = part_seen(o, kind, head, foot, under)
         if o["id"] in wells and kind in DOORS:
             # Fitted by what shows above the yard, which may be less than a door needs.
             sunk[o["id"]] = kind
@@ -1144,7 +1200,7 @@ def draw(house, reading, level=None):
     }
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "marked": marked(house, reading), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

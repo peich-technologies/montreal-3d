@@ -56,6 +56,15 @@ class HouseInsetTest(unittest.TestCase):
         plans, _ = hd.draw({**HOUSE, "walls": walls}, reading(insets=court))
         self.assertAlmostEqual(plans["f2"]["insets"][0]["depth"], 280)
 
+    def test_a_door_half_hidden_in_a_recess_goes_down_to_its_floor(self):
+        # Found on 7661-7675 Saint-Denis: a railing hid the lower half of the doors of a loggia.
+        # Where the recess itself was read from the railing up, the door looks lower than it is behind it.
+        for sill, floor, head in ((4.1, 3, 5.2), (4.35, 3, 5.2), (4.1, 4.05, 5.1)):
+            door = opening("d", "glass_door", "balcony", 3, 4, sill, head, 2)
+            plan = drawn([recess(2, 6, floor, 5.5)], openings=[door])
+            (o,) = plan["openings"]
+            self.assertEqual((o[0], o[4]), ("glazed", plan["insets"][0]["bottom"]))
+
     def test_recess_gives_way_to_windows_of_the_front_wall(self):
         window = opening("w", "window", "window", 1.2, 2.2, 3.4, 5, 2)
         plan = drawn([recess(2, 6, 3, 5.5)], openings=[window])

@@ -103,6 +103,41 @@ class HouseDrawingTest(unittest.TestCase):
             self.assertGreaterEqual(plan["approaches"][0][1], width)
             self.assertEqual(plan["approaches"][0][1] > 200, sure)
 
+    def test_an_upper_door_half_hidden_by_a_parapet_shows_its_glass(self):
+        # Found on 6979-6981 Christophe-Colomb: the terrace doors of the top floor were thrown out as too low.
+        for kind, name in (("glass_door", "sash"), ("sliding_door", "pair")):
+            door = opening("t", kind, "balcony", 3, 4, 6.4, 7.3, 3)
+            plans, notes = hd.draw(HOUSE, reading(openings=[door]))
+            self.assertEqual((plans["f1"]["openings"], notes["dropped"]), ([[name, 500, 130, 600, 220]], []))
+        # Over a balcony the door goes down to it, and an entrance has to be a door.
+        deck = platform(2, 5, 5.6, 1.2)
+        plans, _ = hd.draw(HOUSE, reading(openings=[opening("t", "glass_door", "balcony", 3, 4, 6.4, 7.3, 3)], balconies=[deck]))
+        self.assertEqual(plans["f1"]["openings"], [["glazed", 500, 130, 600, 300]])
+        _, notes = hd.draw(HOUSE, reading(openings=[opening("t", "glass_door", "entrance", 3, 4, 6.4, 7.3, 3)]))
+        self.assertEqual(notes["dropped"], ["t"])
+
+    def test_two_doors_on_one_landing_stand_on_the_same_floor(self):
+        # Found on 7094-7102 Christophe-Colomb: the second door was read down to its glass only and got steps of its own.
+        doors = [opening("a", "glass_door", "entrance", 3, 3.9, 0.8, 2.9), opening("b", "glass_door", "entrance", 4.4, 5.2, 1.4, 2.9)]
+        step = dict(risers=5, steps_x=px(4), landing_left=px(2), landing_right=px(6))
+        plan = hd.draw(HOUSE, reading(openings=doors, entrance_steps=[{**step, "door": d} for d in "ab"]))[0]["f1"]
+        self.assertEqual({o[4] for o in plan["openings"]}, {780})
+        self.assertEqual(len([d for d in plan["decks"] if d[4] == "low"]), 1)
+        apart = [{**step, "door": "a", "landing_right": px(4)}, {**step, "door": "b", "landing_left": px(4.2)}]
+        plan = hd.draw(HOUSE, reading(openings=doors, entrance_steps=apart))[0]["f1"]
+        self.assertEqual({o[4] for o in plan["openings"]}, {780, 720})
+
+    def test_ends_set_on_the_marks_of_the_map_are_noted_when_leaves_hide_the_front(self):
+        # Found on 6973 Christophe-Colomb: the reader could not see the ends and took the ticks of the map.
+        def marked(clear, right=8.0):
+            views = {**HOUSE["views"], "front": {**HOUSE["views"]["front"], **({} if clear is None else {"clear": clear})}}
+            read = reading()
+            read["edges"] = {**read["edges"], "right": px(right)}
+            return hd.draw({**HOUSE, "views": views}, read)[1]["marked"]
+
+        self.assertTrue(marked(0.3))
+        self.assertFalse(marked(0.6) or marked(None) or marked(0.3, 8.1))
+
     def test_a_door_inside_a_garage_door_stays_inside_it(self):
         # Found on 5633-5635 Christophe-Colomb: the garage door shrank to make room for the small one.
         garage = opening("g", "garage", "garage", 2, 5, 0, 3)
