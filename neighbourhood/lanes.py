@@ -10,7 +10,7 @@ import gzip
 import json
 import math
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -90,24 +90,44 @@ def backs(buildings, houses, tree, lanes):
     return found
 
 
+class Spots:
+    """Places, and whether one of them is nearer than `reach` to another place."""
+
+    def __init__(self, reach, places=()):
+        self.reach, self.squares = reach, defaultdict(list)
+        for p in places:
+            self.add(p)
+
+    def square(self, p):
+        return math.floor(p[0] / self.reach), math.floor(p[1] / self.reach)
+
+    def add(self, p):
+        self.squares[self.square(p)].append(p)
+
+    def __contains__(self, p):
+        i, j = self.square(p)
+        close = (q for u in (-1, 0, 1) for v in (-1, 0, 1) for q in self.squares.get((i + u, j + v), ()))
+        return any(np.hypot(*(q - p)) < self.reach for q in close)
+
+
 def service(poles, wires, walls):
     """More wires from the poles to the backs of the houses, where the street survey left a house without."""
     held = Counter(w[0] for w in wires if len(w) == 4)
-    ends = [np.array(w[1:3]) for w in wires if len(w) == 4]
+    ends = Spots(SPACED, [np.array(w[1:3]) for w in wires if len(w) == 4])
     spots = np.array([p[:2] for p in poles])
     added = []
     for a, b, n, h in walls:
         if h < 4.3 or np.hypot(*(b - a)) < 2.5:
             continue
         end = a + (b - a) * (0.25 + 0.5 * noise(a[0], a[1], "wire"))
-        if any(np.hypot(*(e - end)) < SPACED for e in ends):
+        if end in ends:
             continue
         away = np.hypot(*(spots - end).T)
         for k in np.argsort(away)[:3]:
             # A wire comes in from before the wall, never through the house.
             if away[k] < SPAN and held[k] < CARRIED and (spots[k] - end) @ n > 0.35 * away[k]:
                 held[k] += 1
-                ends.append(end)
+                ends.add(end)
                 added.append([int(k), *(round(float(v), 2) for v in end + n * 0.05), round(min(7.2, h - 0.5), 1)])
                 break
     return added

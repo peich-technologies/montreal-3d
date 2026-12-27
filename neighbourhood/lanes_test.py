@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
-from neighbourhood.lanes import KINDS, SHARES, SPAN, THINGS, along, backs, cut, drawn, service
+from neighbourhood.lanes import KINDS, SHARES, SPAN, THINGS, Spots, along, backs, cut, drawn, service
 
 
 class Lanes(unittest.TestCase):
@@ -36,6 +36,20 @@ class Lanes(unittest.TestCase):
         self.assertEqual(pole, 1)
         self.assertTrue(0 < x < 8 and abs(z) < 0.1 and 4 < high < 8)
         self.assertEqual(service([[4, -12, 0]], [[0, x, z, high]], [wall]), [])
+
+
+class SpotsTest(unittest.TestCase):
+    def test_finds_whether_anything_stands_nearer_than_a_distance_as_a_look_at_all_does(self):
+        luck, near, all_ = np.random.default_rng(5), Spots(4.5), []
+        answers = set()
+        for p in luck.uniform(-60, 60, (900, 2)):
+            slowly = any(np.hypot(*(q - p)) < 4.5 for q in all_)
+            self.assertEqual(p in near, slowly)
+            answers.add(slowly)
+            if not slowly or len(all_) % 7 == 0:
+                near.add(p)
+                all_.append(p)
+        self.assertEqual(answers, {True, False})
 
 
 if __name__ == "__main__":
