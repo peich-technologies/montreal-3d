@@ -1,7 +1,7 @@
 import { axisPoint, lengthOf } from "../axes.ts";
 import { atOnce, type Chore } from "../chores.ts";
 import type { Point } from "../geo.ts";
-import { groupFor, walkingOnly, type Turn } from "./lights.ts";
+import { groupFor, together, walkingOnly, type Turn } from "./lights.ts";
 import { bend, path, pointAt, type Path } from "./path.ts";
 import { around, type Arm, type StreetPlan, type Streets } from "./streets.ts";
 
@@ -358,10 +358,14 @@ export function footways(
       far = line.long - apart(endOf(b), endOf(opposite(b)));
     if (far - near < -1) return [crossingOver(line, [a, b], nodeOf(a), outward(a))];
     const halt = refuge(pointAt(line, (near + far) / 2));
-    return [
+    const halves = [
       crossingOver(path([endOf(a), halt]), [a, -1], nodeOf(a), outward(a)),
       crossingOver(path([halt, endOf(b)]), [-1, b], nodeOf(b), outward(b)),
     ];
+    // Without an island, whoever set out for the first half alone would stand in the road before the second.
+    const [one, other] = halves.map(({ across }) => across!);
+    if (road(...halt) && one.turn && other.turn && together(one.turn, one.group, other.turn, other.group)) return [crossingOver(line, [a, b], nodeOf(a), outward(a))];
+    return halves;
   }
 
   /** Where someone can go from a corner. */

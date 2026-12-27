@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { crossingsAtLights } from "./walking-signals.mjs";
 import { blind, cycle, figureOf, walkLeft } from "./app/villeray/bustle/lights.ts";
+import { footways } from "./app/villeray/bustle/footways.ts";
 import { headingAt, path, pointAt } from "./app/villeray/bustle/path.ts";
+import { streets } from "./app/villeray/bustle/streets.ts";
 
 test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
   const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => ours(from, to));
@@ -123,6 +125,33 @@ test("whoever has to wait for a second light halfway over a street stands on an 
   });
   if (process.env.SHOW) console.log(halts, "halts");
   assert.deepEqual([...bare], []);
+});
+
+test("two halves of a boulevard whose lights change together are crossed in one go where no island lies between", () => {
+  // Two one-way halves, 17 m apart, and a side street that ends at the first. The lights at the second hang along the boulevard alone.
+  const axes = [
+    [[[0, 200], [0, 0]], 7.5, 7, 1, 190, 1, 1], [[[0, 0], [0, -200]], 7.5, 7, 10, 200, 1, 1],
+    [[[17, 8], [17, 200]], 7.5, 7, 1, 192, 1, 1], [[[17, -200], [17, 8]], 7.5, 7, 1, 207, 1, 1],
+    [[[-100, 0], [0, 0]], 5, 5, 0, 90, 0, 0],
+  ];
+  const road = (x, z) => (x > -7 && x < 24) || (x < 0 && Math.abs(z) < 5),
+    pavement = (x, z) => !road(x, z) && x > -110 && x < 27;
+  const ways = (island) => {
+    const on = (x, z) => road(x, z) && !(island && x > 7 && x < 10);
+    const plan = { axes, crosswalks: [] },
+      laid = streets({ axes, signals: [[-8, -6, 0, 1, 1], [25, 14, -Math.PI / 2, 1, 1]], stops: [] }),
+      way = footways(plan, laid, pavement, () => true, undefined, on);
+    assert.equal(laid.turns.size, 2);
+    const long = [];
+    axes.forEach((_, axis) => {
+      for (let k = 0; k < 4; k++) for (const first of way.from(axis * 4 + k)) if (first.way.across && first.way.ends.some((e) => e < 0)) long.push(first.way.path.long + first.then.way.path.long);
+        else if (first.way.across && first.way.path.long > 28) long.push(-first.way.path.long);
+    });
+    return long;
+  };
+  const [bare, raised] = [ways(false), ways(true)];
+  assert.ok(bare.length > 0 && bare.every((l) => l < 0), `in one go: ${bare}`);
+  assert.ok(raised.length > 0 && raised.every((l) => l > 0), `with a halt: ${raised}`);
 });
 
 test("nobody waits on the road, however full the corner is", () => {

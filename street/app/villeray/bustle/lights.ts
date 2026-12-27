@@ -46,6 +46,12 @@ export function colourOf(turn: Turn, group: number, clock: number): Colour {
   return t < green ? "green" : t < green + yellow ? "yellow" : "red";
 }
 
+/** Whether two lights always show the same, whatever each calls its halves of the turns. */
+export const together = (a: Turn, one: number, b: Turn, other: number) => {
+  const apart = Math.abs(since(a, one, 0) - since(b, other, 0));
+  return Math.min(apart, cycle - apart) < 0.01;
+};
+
 /** Seconds left for people to walk along with a green light. */
 export const walkLeft = (turn: Turn, group: number, clock: number) =>
   Math.max(0, green + yellow + pause - since(turn, group, clock));

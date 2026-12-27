@@ -261,7 +261,7 @@ export function* laidStreets(
         const slant = Math.sin(me.heading - other.heading);
         if (other === me || Math.abs(slant) < 0.35) return 0;
         const [, right, left] = axes[other.axis];
-        // Seen along the arm, a way out to the left of it is to the right of an axis that comes in there.
+        // The arm goes off to the left of a way out when its heading is larger.
         return (slant > 0 === (other.end === 0) ? left : right) / Math.abs(slant);
       }),
     );

@@ -210,7 +210,8 @@ export function traffic(
           continue;
         const far = toLine(who);
         if (m.halted > patience && who.pace < creeping) continue;
-        if (who.stuck < 3 && far < Math.max(3, who.pace * 4.5)) return false;
+        // Whoever has waited long takes a smaller gap.
+        if (who.stuck < 3 && far < Math.max(3, who.pace * (m.halted > patience ? 3 : 4.5))) return false;
       }
     }
     // Nobody stops in the middle of a crossing.
