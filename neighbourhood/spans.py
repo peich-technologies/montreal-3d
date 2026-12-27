@@ -23,6 +23,10 @@ FAST = {"motorway", "trunk", *(f"{k}_link" for k in ("motorway", "trunk", "prima
 LONG = 250
 # Metres beyond its ends in which the ground says how high a street lies there.
 BEYOND = (6, 9, 12, 16)
+# Metres before a span in which the slope of the bank already begins on a grid as coarse as this one.
+MOUTH = 5
+# Metres that a street goes on at its level where the survey ends behind the span.
+PAST = 45
 # The ground is left alone where it is no further off than this.
 OFF = 1.5
 # Metres beside the roadway for sidewalks, and beside those until the nearest node of the grid.
@@ -87,9 +91,14 @@ def ends(line, way, *grid):
         near = at(a + out * np.array(BEYOND)[:, None], *grid)
         near = near[np.isfinite(near)]
         levels.append((near.max() if way > 0 else near.min()) if len(near) else np.nan)
-    # Past the edge of the survey nothing is known, and the street stays as high as on the other side.
-    a, b = levels
-    return (b if np.isnan(a) else a), (a if np.isnan(b) else b)
+    return levels
+
+
+def onward(line, start, end):
+    """The line, drawn on straight by so many metres before its start and past its end."""
+    points = np.asarray(line.coords)
+    ahead = lambda a, b, far: a + (a - b) / max(1e-9, np.hypot(*(a - b))) * far
+    return sh.LineString([*([ahead(points[0], points[1], start)] if start else []), *points, *([ahead(points[-1], points[-2], end)] if end else [])])
 
 
 def levelled(block, bad, x0, y1, step, found):
@@ -98,19 +107,23 @@ def levelled(block, bad, x0, y1, step, found):
     # A cut comes last: where a bridge crosses an underpass, the street below is the one that must get through.
     for way, line, wide in sorted(found, key=lambda s: (-s[0], s[1].wkb)):
         low, high = ends(line, way, block, bad, x0, y1, step)
-        if np.isnan(low):
+        unseen = np.isnan([low, high])
+        if unseen.all():
             continue
+        # Past the edge of the survey nothing is known, and the street stays as high as on the other side.
+        low, high = (high if unseen[0] else low), (low if unseen[1] else high)
         along = np.arange(0, line.length, 4)
         now = at(sh.get_coordinates(sh.line_interpolate_point(line, along)), block, np.zeros_like(bad), x0, y1, step)
         off = way * (low + (high - low) * along / line.length - now)
         if not np.nanmax(off, initial=0) > OFF:
             continue
-        reach = line.buffer(wide + ROOM, cap_style="flat")
+        own = onward(line, MOUTH, MOUTH).buffer(wide + ROOM, cap_style="flat")
+        reach = onward(line, *np.where(unseen, PAST, MOUTH)).buffer(wide + ROOM, cap_style="flat")
         left, bottom, right, top = reach.bounds
         i = np.arange(max(0, int((left - x0) / step)), min(block.shape[1], int((right - x0) / step) + 2))
         j = np.arange(max(0, int((y1 - top) / step)), min(block.shape[0], int((y1 - bottom) / step) + 2))
         x, y = np.meshgrid(x0 + i * step, y1 - j * step)
-        held = sh.contains_xy(reach, x, y)
+        held = sh.contains_xy(own, x, y) | (sh.contains_xy(reach, x, y) & bad[np.ix_(j, i)])
         t = sh.line_locate_point(line, sh.points(x[held], y[held])) / line.length
         v, u = np.nonzero(held)
         out[j[v], i[u]] = low + (high - low) * t

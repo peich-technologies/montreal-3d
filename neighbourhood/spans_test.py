@@ -48,6 +48,13 @@ class Spans(unittest.TestCase):
         bad[:, 27:] = True
         after = levelled(block, bad, X, Y, STEP, spans(roads))
         np.testing.assert_allclose(profile(after, (100, 200), (220, 200)), 20, atol=0.01)
+        # The street goes on behind the bank, where the ground was only filled in from the bank.
+        block = np.where(bad, 27, block)
+        after = levelled(block, bad, X, Y, STEP, spans(roads))
+        np.testing.assert_allclose(profile(after, (100, 200), (250, 200)), 20, atol=0.01)
+        # What the survey saw beside the street stays as it is.
+        self.assertTrue((after[~bad] == levelled(block, bad, X, Y, STEP, spans(roads))[~bad]).all())
+        self.assertEqual(after[21, 30], 27)
 
     def test_a_bridge_carries_its_street_over_a_trench(self):
         # In two pieces, as they often come.
