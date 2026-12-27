@@ -159,6 +159,8 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
 - [ ] Slide a pole further along its lane where a back gallery takes its place (8 poles in La Petite-Patrie, 3 in Villeray).
 - [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
+- [ ] [Join the halves of a crossroads](LEARNINGS.md#saint-michel) where a short link without kerbs is left out, so that no lane ends there. Build all areas again and count before and after.
+- [ ] Give the lights that the city does not list, on Pie-IX and along Crémazie, their walking signals from another source.
 
 ## Later · Utilities and street details
 

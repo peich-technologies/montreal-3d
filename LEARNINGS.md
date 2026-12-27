@@ -11,6 +11,23 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Inputs.** The archives of 27 December with the files of the city, the 2018 orthophoto, the dated BIXI lists and the built files of Villeray and La Petite-Patrie. No Mapillary key, no photo, no reading. Ubuntu 24.04, 4 cores, 16 GB. Code: branch `saint-michel`, from 32ee3f3.
 
+**Outcome.** The three build in 502, 451 and 540 seconds, about 245 of them in `gather`, which downloads. Between the three parts nothing is in two files, nothing is on the wrong side and the ground is the same. Building the first two again once the third stood changed no byte: the edges come from the list of areas, not from the files of the neighbour. After the merge of 804443a each part still breaks two rules, listed below.
+
+**What changed for every area.**
+
+- Nobody turns back round a corner of more than 2.2 radians when another way is open. The one who turned and the car behind held each other for minutes.
+- Whoever has the right to go, but stands behind the one that waits for it, no longer holds that one back. With both repairs, 3 of 30 runs of seven minutes still jam (six in each of five areas). With the first repair alone it was 8 of 30, 5 of them in part 1.
+- The platform of a bus station is an island. Each one on Pie-IX has a roof, which counted as a house and made the platform a block. Platforms are at most 7.5 m wide and blocks at least 23 m, in all five areas. 34 ends of crosswalks were out of use for this.
+- Checks: a painted crossing is judged at the edge as one thing, a street may go on in a third area, and floors taken from Villeray now count pavement, stop signs, streets at lights or people.
+
+**Counterexample.** An invented skew corner did not jam without the repair. Only the shape of the real corner did, so the tests hold the real shapes, moved to the origin.
+
+**Still reported.** Lights that are not on the city's list of walking signals: 1re Avenue at Crémazie (148 m from the nearest on the list) and two crossings of Pie-IX (178 m). One halt on bare road at Saint-Michel and Villeray. Two counts of signal posts (17 of 53 in part 2, 30 of 118 in part 1), where half of the crossroads lies in a neighbour's file. Part 2 has no crossing at lights with room for five people, which one rule asks for.
+
+**Limits.** No picture was compared with a photo. Short links within a crossroads have no kerbs, so `street_life.py` leaves them out, and 10 to 24 lanes in each area end there, 24 in Villeray and 17 in La Petite-Patrie. The outline of the quarter has a tail 1,028 m long and 7 m wide.
+
+**Next test.** Give the short links within a crossroads the width of the streets that they join, and count jams and loose ends in all areas before and after.
+
 <a id="walkers-lanes-doors"></a>
 ## 2026-12-27 | Why do people set out late, stand in lanes of cars, and why do doors open onto nothing?
 
