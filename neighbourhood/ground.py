@@ -19,7 +19,7 @@ import shapely as sh
 from rasterio.enums import Resampling
 from rasterio.windows import Window, from_bounds
 
-from neighbourhood import area
+from neighbourhood import area, hands
 from neighbourhood.around import clear
 from neighbourhood.district import OUT, E, H, N, W, in_view
 from neighbourhood.outskirts import outskirts
@@ -166,40 +166,44 @@ def survey(streets, roofs, parks, tall, tile=512, margin=48):
     """The colours of lawns and of hard ground, and how surely each metre is a lawn."""
     lawn, hard, seen = (np.zeros((H, W, 3), np.uint8) for _ in range(3))
     green = np.zeros((H, W), np.uint8)
-    with rasterio.Env(GDAL_CACHEMAX=128), rasterio.open(PHOTO) as src:
-        for j in range(0, H, tile):
-            for i in range(0, W, tile):
-                j0, j1 = max(0, j - margin), min(H, j + tile + margin)
-                i0, i1 = max(0, i - margin), min(W, i + tile + margin)
-                cut = np.s_[j0:j1, i0:i1]
-                fine = photograph(src, i0 - W / 2, j0 - H / 2, i1 - W / 2, j1 - H / 2, 2)
-                light = cv.resize(fine, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
-                level = light @ np.array([0.3, 0.6, 0.1], "f")
-                shaded = cv.dilate((level < 0.055).astype("f"), np.ones((3, 3)))
-                plant = greenness(cv.GaussianBlur(light, (0, 0), 0.8))
-                covered = np.maximum(tall[cut], cv.dilate(roofs[cut], np.ones((3, 3), np.uint8)) // 255)
-                paved = streets[cut] > 100
-                open_ = (1 - shaded) * (1 - covered) * ~paved
-                likely = np.clip((plant - 0.04) / 0.07, 0, 1)
-                # Under crowns and in shade the ground is what lies open around it, or a park's lawn.
-                trust = open_ + 0.12 * (1 - covered) * shaded * ~paved
-                around = spread(likely[..., None], trust, 1.0)[..., 0]
-                hidden = 1 - np.clip(trust * 2, 0, 1)
-                wooded = tall[cut] * (roofs[cut] < 128)
-                guess = np.maximum(around, np.where(parks[cut] > 128, 0.9, 0.42 * wooded + around * 0.6))
-                sure = likely * (1 - hidden) + guess * hidden
-                sure = cv.GaussianBlur(sure, (0, 0), 0.9)
-                sure[paved] = 0
-                keep = np.s_[j - j0 : j - j0 + tile, i - i0 : i - i0 + tile]
-                put = np.s_[j : j + tile, i : i + tile]
-                green[put] = np.round(sure * 255)[keep]
-                lawn[put] = display(spread(light, open_ * (plant > 0.10), 4)[keep])
-                bare = open_ * (plant < 0.045)
-                # The middle value over a few metres leaves out cars and painted lines.
-                calm = np.dstack([cv.medianBlur(c, 5) for c in np.moveaxis(light.astype("f"), -1, 0)])
-                hard[put] = display(spread(calm, bare, 1.3)[keep])
-                seen[put] = display(opened(light * CITY)[keep])
-        print("surveyed")
+
+    def square(at):
+        """One tile of all four pictures. It writes to no place that another one writes to."""
+        j, i = at
+        with rasterio.Env(GDAL_CACHEMAX=128), rasterio.open(PHOTO) as src:
+            j0, j1 = max(0, j - margin), min(H, j + tile + margin)
+            i0, i1 = max(0, i - margin), min(W, i + tile + margin)
+            cut = np.s_[j0:j1, i0:i1]
+            fine = photograph(src, i0 - W / 2, j0 - H / 2, i1 - W / 2, j1 - H / 2, 2)
+            light = cv.resize(fine, None, fx=0.5, fy=0.5, interpolation=cv.INTER_AREA)
+            level = light @ np.array([0.3, 0.6, 0.1], "f")
+            shaded = cv.dilate((level < 0.055).astype("f"), np.ones((3, 3)))
+            plant = greenness(cv.GaussianBlur(light, (0, 0), 0.8))
+            covered = np.maximum(tall[cut], cv.dilate(roofs[cut], np.ones((3, 3), np.uint8)) // 255)
+            paved = streets[cut] > 100
+            open_ = (1 - shaded) * (1 - covered) * ~paved
+            likely = np.clip((plant - 0.04) / 0.07, 0, 1)
+            # Under crowns and in shade the ground is what lies open around it, or a park's lawn.
+            trust = open_ + 0.12 * (1 - covered) * shaded * ~paved
+            around = spread(likely[..., None], trust, 1.0)[..., 0]
+            hidden = 1 - np.clip(trust * 2, 0, 1)
+            wooded = tall[cut] * (roofs[cut] < 128)
+            guess = np.maximum(around, np.where(parks[cut] > 128, 0.9, 0.42 * wooded + around * 0.6))
+            sure = likely * (1 - hidden) + guess * hidden
+            sure = cv.GaussianBlur(sure, (0, 0), 0.9)
+            sure[paved] = 0
+            keep = np.s_[j - j0 : j - j0 + tile, i - i0 : i - i0 + tile]
+            put = np.s_[j : j + tile, i : i + tile]
+            green[put] = np.round(sure * 255)[keep]
+            lawn[put] = display(spread(light, open_ * (plant > 0.10), 4)[keep])
+            bare = open_ * (plant < 0.045)
+            # The middle value over a few metres leaves out cars and painted lines.
+            calm = np.dstack([cv.medianBlur(c, 5) for c in np.moveaxis(light.astype("f"), -1, 0)])
+            hard[put] = display(spread(calm, bare, 1.3)[keep])
+            seen[put] = display(opened(light * CITY)[keep])
+
+    hands.together(square, [(j, i) for j in range(0, H, tile) for i in range(0, W, tile)])
+    print("surveyed")
     return lawn, hard, green, seen
 
 
@@ -326,10 +330,9 @@ def bake(work, destination=OUT):
         known[z0 + H // 2 : z1 + H // 2, x0 + W // 2 : x1 + W // 2] = True
     green, worn = tended(green, hard, parks, drawn_mask(ours), roofs, known)
     trodden = cv.GaussianBlur(drawn_mask(shortcuts()), (0, 0), 0.6)
-    away = np.minimum(coded(edges(green)), 255 - coded(edges(drawn_mask(ours, scale=2), 2)))
-    road = coded(edges(drawn_mask([*drives, *lanes], scale=2), 2))
-    street = edges(drawn_mask([*drives, *walks, *lanes], scale=2), 2)
-    holes = coded(edges(drawn_mask(openings(), scale=2), 2) + MARGIN)
+    fine = lambda geoms: edges(drawn_mask(geoms, scale=2), 2)
+    own, road, street, holes = hands.together(fine, [ours, [*drives, *lanes], [*drives, *walks, *lanes], openings()])
+    away, road, holes = np.minimum(coded(edges(green)), 255 - coded(own)), coded(road), coded(holes + MARGIN)
     # Nothing is a lawn and a street at once, so where both are set the ground is open for water.
     cover = np.dstack([np.maximum(away, holes), np.maximum(coded(street), holes), road])
 
@@ -342,7 +345,8 @@ def bake(work, destination=OUT):
         for kinds, colour in ((("asphalt",), ASPHALT), (("concrete",), CONCRETE), (("gravel",), GRAVEL), (("sand",), SAND))
     ]
     ground, turf = np.empty((H, W, 3), np.uint8), np.empty((H // 8, W // 8, 3), "f")
-    for top in range(0, H, 256):
+
+    def strip(top):
         row = np.s_[top : top + 256]
         part = lambda m: m[row][..., None].astype("f") / 255
         grass = LAWN * np.clip(linear(lawn[row]) / PLAIN_LAWN, 0.45, 2.2) ** 0.7
@@ -364,18 +368,20 @@ def bake(work, destination=OUT):
         ):
             light = light * (1 - share) + colour * share
         ground[row] = display(light)
-    for name, picture, quality in (
-        ("ground", ground, 68),
-        ("cover", cover, 82),
-        ("turf", display(turf), 90),
-    ):
-        for suffix, size in (("", None), ("-phone", (W // 2, H // 2))):
-            if name == "turf" and suffix:
-                continue
-            image = picture if size is None else cv.resize(picture, size, interpolation=cv.INTER_AREA)
-            file = destination / f"{name}{suffix}.webp"
-            assert cv.imwrite(str(file), image[:, :, ::-1], [cv.IMWRITE_WEBP_QUALITY, quality])
-            print(file.name, image.shape, file.stat().st_size // 1000, "KB")
+
+    hands.together(strip, range(0, H, 256))
+
+    def save(picture):
+        name, image, half, quality = picture
+        if half:
+            image = cv.resize(image, (W // 2, H // 2), interpolation=cv.INTER_AREA)
+        file = destination / f"{name}{'-phone' if half else ''}.webp"
+        assert cv.imwrite(str(file), image[:, :, ::-1], [cv.IMWRITE_WEBP_QUALITY, quality])
+        return file.name, image.shape, file.stat().st_size // 1000, "KB"
+
+    pictures = [("ground", ground, False, 68), ("cover", cover, False, 82), ("ground", ground, True, 68), ("cover", cover, True, 82), ("turf", display(turf), False, 90)]
+    for told in hands.together(save, pictures):
+        print(*told)
 
 
 if __name__ == "__main__":
