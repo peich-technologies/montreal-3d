@@ -65,6 +65,8 @@ Look at it:
 (cd street && AREA=outremont node views.cjs ../runs/views all "#overview" bernard "q=1200+bernard&view=street")
 ```
 
+The site shows the released areas beside yours. One whose files are not on your machine is left out of a build with `AREA`, which says so.
+
 Every home stands at its real place and height, with a borrowed front.
 
 ## 4. Hold it to the rules
@@ -167,7 +169,7 @@ The pull request says: homes in the area, homes drawn from photos, what the rule
 
 | Host | What it does to a cloud session | What happens now |
 | --- | --- | --- |
-| `overpass-api.de` | Resets every connection | The build asks OpenStreetMap France and overpass.private.coffee next, and waits as long as they say (`neighbourhood/openmap.py`) |
+| `overpass-api.de` | Resets every connection | The build asks OpenStreetMap France and overpass.private.coffee next, and leaves each of them alone for as long as it says, also in the next step (`neighbourhood/openmap.py`). One asked for twelve hours |
 | `web.archive.org` | Resets every connection. It holds the three dated lists of BIXI stations | They have to come in an archive, to `runs/areas/<slug>/work/street/bixi/`. Put them there before the build |
 | `montreal3d.com` | Refuses a file now and then (403), as it takes the session for a robot | `setup.sh` goes on and names what is missing. Run it again later. Only radio logos were missing |
 
