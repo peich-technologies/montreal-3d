@@ -157,9 +157,9 @@ export function edgesOf(slug) {
 }
 
 /** A square net that answers how far the nearest of some places is. */
-function net(places, size = 16) {
+export function net(places, size = 16) {
   const cells = new Map(),
-    key = (x, z) => `${Math.floor(x / size)},${Math.floor(z / size)}`;
+    key = (x, z) => Math.floor(x / size) * 65536 + Math.floor(z / size);
   for (const place of places) {
     const k = key(...place.at);
     if (!cells.has(k)) cells.set(k, []);

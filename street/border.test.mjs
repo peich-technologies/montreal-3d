@@ -2,7 +2,7 @@
 // neighbour's, streets that go on, one ground. `neighbourhood/seam.py` has the rule.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { away, borders, halfWay, middle, sharedEdge, together, within } from "./border.mjs";
+import { away, borders, halfWay, middle, net, sharedEdge, together, within } from "./border.mjs";
 import { footways } from "./app/villeray/bustle/footways.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { sidewalkThings, trunks } from "./app/villeray/driving/posts.ts";
@@ -58,7 +58,8 @@ for (const { between } of found)
     const { life, plan } = joined;
     const [p, q] = between.map((slug) => ({ quarter: plan.boundary[plan.slugs.indexOf(slug)] }));
     const edge = sharedEdge(p, q),
-      near = ([x, z], reach) => edge.some(([a, b]) => Math.hypot(a - x, b - z) < reach);
+      along = net(edge.map((at) => ({ at }))),
+      near = ([x, z], reach) => along([x, z], reach).some(({ at: [a, b] }) => Math.hypot(a - x, b - z) < reach);
     const ways = crossings.filter(({ from, to }) => near(from, 20) || near(to, 20));
     const poles = [...town.turns.values()].flatMap((turn) => turn.signals.map((row) => ({ row, turn })));
     const lost = ways.filter((way) => !facingThem(way, poles).includes(true));

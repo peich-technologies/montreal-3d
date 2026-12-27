@@ -60,8 +60,17 @@ const models = modelsIn("models", "more"),
 /** How many whole numbers make a metre of a model. */
 const metre = ({ grow = 1 }) => scale / grow;
 /** Every corner of the triangles of one level as [x, y, z, part, a, b, u, v]. */
-const corners = ({ vertices, clear, rest }) =>
-  [...clear, ...rest].map((i) => [...vertices.subarray(i * stride, (i + 1) * stride)]);
+const corners = ({ vertices: v, clear, rest }) => {
+  assert.equal(stride, 8);
+  const found = [];
+  // Written out, since this runs for millions of corners.
+  for (const list of [clear, rest])
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k] * 8;
+      found.push([v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6], v[i + 7]]);
+    }
+  return found;
+};
 
 test("cars stand on the ground and keep their size at every level", () => {
   assert.deepEqual(
@@ -510,6 +519,9 @@ test("islands are outlines with area, and gaps never overlap them", () => {
 test("cycle lanes move the traffic lanes, and no car stands in one", () => {
   assert.deepEqual(lanesOf(7, 7, 1, 0, [-2, 1]), [-2, 1]);
   let paths = 0;
+  // Cars by squares of eight metres, which is wider than any cycle lane.
+  const squares = Map.groupBy(life.cars, ([x, z]) => `${Math.floor(x / 8)},${Math.floor(z / 8)}`);
+  const around = (x, z) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => squares.get(`${Math.floor(x / 8) + i},${Math.floor(z / 8) + j}`) ?? []));
   for (const [points, right, left, a, b, , , , bikes] of life.axes) {
     if (!bikes || a === null) continue;
     for (const [side, half, wide] of [
@@ -517,10 +529,11 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       [-1, left, bikes[1]],
     ]) {
       if (!wide) continue;
+      assert.ok(wide < 16);
       paths++;
       for (let s = a + 3; s < b - 3; s += 1.5) {
         const [x, z] = axisPoint(points, s, side * (half - wide / 2));
-        const near = life.cars.find(
+        const near = around(x, z).find(
           ([u, v]) => Math.hypot(u - x, v - z) < wide / 2,
         );
         assert.ok(!near, `a car stands on the path at ${x}, ${z}`);

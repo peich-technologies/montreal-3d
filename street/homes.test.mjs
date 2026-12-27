@@ -24,10 +24,13 @@ const stores = asset("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
 const drawings = asset("facades").map((d) => withShops(d, stores, portraits.drawn));
 const copy = (value) => JSON.parse(JSON.stringify(value));
+const divided = JSON.stringify(divide(drawings, "v"));
+/** All drawings divided into outlines and squares, anew for every test, as some of them change what they get. */
+const division = () => JSON.parse(divided);
 const middle = (d) => [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2];
 
 test("an outline and its details add up to the whole drawing", () => {
-  const { outlines, squares } = copy(divide(drawings, "v"));
+  const { outlines, squares } = division();
   const seen = new Set();
   for (const [key, { homes }] of Object.entries(squares))
     for (const [i, more] of homes) {
@@ -64,7 +67,7 @@ test("what photos show of a shop arrives with its square and never before", () =
 });
 
 test("only the squares near a visitor load, once each, and a failure is retried", async () => {
-  const { outlines, squares } = copy(divide(drawings, "v"));
+  const { outlines, squares } = division();
   const asked = [];
   let arrivals = 0,
     broken = true;
@@ -126,7 +129,7 @@ test("homes appear in full only once their square has loaded", () => {
 });
 
 test("undrawn homes borrow from the pattern homes before any square loads", () => {
-  const { outlines } = copy(divide(drawings, "v"));
+  const { outlines } = division();
   const bound = bindDrawings(district.buildings, outlines.homes);
   assert.equal(models(district.buildings, bound).length, 0);
   const patterns = new Map(outlines.homes.map((d, i) => [d, drawings[i]]));
@@ -136,7 +139,7 @@ test("undrawn homes borrow from the pattern homes before any square loads", () =
 });
 
 test("a sketch and its shell add up to the outline, each in the block of its building", () => {
-  const { outlines } = copy(divide(drawings, "v"));
+  const { outlines } = division();
   const files = copy(shells(outlines.homes, district.buildings, {}));
   const made = outlines.homes.map((d) => copy(sketch(d)));
   for (const { homes } of Object.values(files)) for (const [i, shell] of homes) Object.assign(made[i], shell);
@@ -144,7 +147,7 @@ test("a sketch and its shell add up to the outline, each in the block of its bui
 });
 
 test("written plans lend the same drawings as the plans themselves", () => {
-  const { outlines } = copy(divide(drawings, "v"));
+  const { outlines } = division();
   const patterns = new Map(outlines.homes.map((d, i) => [d, drawings[i]]));
   const plans = typicals(district, bindDrawings(district.buildings, outlines.homes), undefined, patterns);
   const read = readPlans(district, copy(writePlans(district, plans, outlines.homes, patterns)), outlines.homes, patterns);

@@ -25,6 +25,7 @@ import {
   sidewalkRise,
 } from "./app/villeray/slabs.ts";
 import { streetEye } from "./app/villeray/observations.ts";
+import { covers } from "./app/villeray/driving/town.ts";
 import { Matrix4, Mesh, Raycaster, Vector3 } from "three";
 import {
   facadeMeshes,
@@ -123,6 +124,7 @@ test("only the two covered balcony projections leave the rendered footprint", ()
 });
 test("all stops have a street camera and render finite boxes, rails and curved treads", () => {
   const { poles } = asset("streets");
+  const built = covers(district.buildings.map((b) => b.rings));
   for (const [face, d] of map) {
     const f = { ...face, a: d.a, b: d.b };
     for (const aspect of [390 / 844, 1440 / 900]) {
@@ -133,7 +135,7 @@ test("all stops have a street camera and render finite boxes, rails and curved t
           aspect,
           district.trees,
           poles,
-          (x, z) => !district.buildings.some((b) => inside([x, z], b.rings)),
+          (x, z) => !built(x, z),
         ),
         d.name,
       );
@@ -165,9 +167,18 @@ test("all stops have a street camera and render finite boxes, rails and curved t
 
 // A home with several doors has a path to each; these checks follow the first.
 const mainPath = (d) => ({ ...d, paths: undefined });
+const onSidewalk = (x, z) =>
+  pavementHeight(district.heights, x, z) + sidewalkRise;
+const laid = new Map();
+/** The main path of a home of the map as it is drawn, made once for the tests that look at it. */
+const mainPathOf = (d) => {
+  if (!laid.has(d)) laid.set(d, facadeMeshes([mainPath(d)], onSidewalk, undefined, district).getObjectByName("approaches"));
+  return laid.get(d);
+};
 function pathVertices(d, terrain, data) {
-  const group = facadeMeshes([d], terrain, undefined, data);
-  const path = group.getObjectByName("approaches");
+  return verticesOf(facadeMeshes([d], terrain, undefined, data).getObjectByName("approaches"));
+}
+function verticesOf(path) {
   if (!path) return [];
   const positions = path.geometry.getAttribute("position");
   return Array.from({ length: positions.count }, (_, i) =>
@@ -176,9 +187,9 @@ function pathVertices(d, terrain, data) {
 }
 
 test("approach slabs meet sloped terrain at the sidewalk", () => {
-  const terrain = (x, z) =>
-    pavementHeight(district.heights, x, z) + sidewalkRise;
-  const insideWalk = (p) => district.walk.some((r) => inside([p.x, p.z], r));
+  const terrain = onSidewalk;
+  const onWalk = covers(district.walk),
+    insideWalk = (p) => onWalk(p.x, p.z);
   let count = 0;
   for (const d of drawings) {
     if (d.path == null) continue;
@@ -186,7 +197,7 @@ test("approach slabs meet sloped terrain at the sidewalk", () => {
     const frame = frontageFrame(d, terrain(...atStreet(d.a, d.b, 0)));
     const [x, y, z, w, h, depth] = d.boxes[d.path];
     const start = z - depth / 2;
-    const vertices = pathVertices(mainPath(d), terrain, district);
+    const vertices = verticesOf(mainPathOf(d));
     const point = (u, v) => new Vector3(u, y + h / 2, v).applyMatrix4(frame);
     if (!vertices.length) {
       // At a corner the sidewalk can already reach one side of the door.
@@ -224,19 +235,13 @@ test("approach slabs meet sloped terrain at the sidewalk", () => {
 });
 
 test("mapped yard surfaces leave the entrance paths visible", () => {
-  const terrain = (x, z) =>
-    pavementHeight(district.heights, x, z) + sidewalkRise;
+  const terrain = onSidewalk;
   const yards = JSON.parse(
     gunzipSync(readFileSync("public/greenery/yards.bin")),
   );
   for (const d of drawings) {
     if (d.path == null) continue;
-    const path = facadeMeshes(
-      [mainPath(d)],
-      terrain,
-      undefined,
-      district,
-    ).getObjectByName("approaches");
+    const path = mainPathOf(d);
     if (!path) continue;
     const [mx, mz] = atStreet(d.a, d.b, 0);
     const yard = new Mesh(
