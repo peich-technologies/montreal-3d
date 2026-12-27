@@ -41,8 +41,17 @@ const within = new Map(
   }).map(([k, v]) => [k.split(" x ").sort().join(" x "), v]),
 );
 
+const answers = [new Map(), new Map()];
 /** Metres that one may stand in the other, or nothing where the two may meet as they like. */
 export function allowed(a, b, own) {
+  // There are a few dozen kinds, and millions of questions about them.
+  const known = answers[own ? 1 : 0];
+  let row = known.get(a);
+  if (!row) known.set(a, (row = new Map()));
+  if (!row.has(b)) row.set(b, between(a, b, own));
+  return row.get(b);
+}
+function between(a, b, own) {
   if (own) return within.get(pair(a, b));
   if (a === "works" || b === "works") {
     // Both seasons are here at once, and parked cars leave before the works come.

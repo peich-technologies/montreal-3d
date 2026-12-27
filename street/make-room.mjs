@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { besideWalls } from "./clashes/crowns.mjs";
 import { room } from "./clashes/room.mjs";
 import { placed } from "./clashes/things.mjs";
-import { onTheWay } from "./clashes/traffic.mjs";
+import { onTheWay, roadside } from "./clashes/traffic.mjs";
 import { read, world } from "./clashes/world.mjs";
 
 const map = world(),
@@ -15,8 +15,9 @@ const map = world(),
 const { lists, told } = room(map, placed());
 // A long truck or a bus swings wide in a turn. Whoever parked in its way is gone, and a bin with them.
 // Without them the lanes lie a little differently, so the traffic drives once more.
+const side = roadside(map);
 for (let round = 0; round < 4; round++) {
-  const hit = new Set(onTheWay(lists).flatMap(({ kind, name }) => (["car", "bin"].includes(kind) ? [name.split(" ").at(-1)] : [])));
+  const hit = new Set(onTheWay(lists, side).flatMap(({ kind, name }) => (["car", "bin"].includes(kind) ? [name.split(" ").at(-1)] : [])));
   if (!hit.size) break;
   for (const kind of ["cars", "bins"]) {
     const before = lists.life[kind];
