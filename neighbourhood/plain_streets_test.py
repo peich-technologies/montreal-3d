@@ -2,7 +2,7 @@ import unittest
 
 import shapely as sh
 
-from neighbourhood.plain_streets import centre_lines, paving, steps, streets, tiles
+from neighbourhood.plain_streets import centre_lines, outlines, paving, steps, streets, tiles
 
 AREA = sh.box(-80, -80, 80, 80)
 CROSS = [
@@ -40,6 +40,15 @@ class PlainStreets(unittest.TestCase):
     def test_shapes_are_cut_into_squares_and_told_in_steps(self):
         self.assertEqual(len(tiles(sh.box(-10, 10, 10, 20), 128)), 2)
         self.assertEqual(steps([(1, 2), (1.01, 2), (3, 1)]), [10, 20, 20, -10])
+
+
+class Slivers(unittest.TestCase):
+    def test_what_is_thinner_than_the_grid_of_the_file_is_left_out(self):
+        # Over a square metre, and yet both sides fall on the same decimetres.
+        sliver = sh.Polygon([(0, 0), (40, 0), (40, 0.04), (0, 0.04)])
+        plate = sh.box(0, 0, 10, 10).difference(sh.box(2, 2, 8, 2.04)).difference(sh.box(4, 4, 6, 6))
+        found = outlines([sliver, plate])
+        self.assertEqual([[len(ring) for ring in shape] for shape in found], [[8, 8]])
 
 
 if __name__ == "__main__":

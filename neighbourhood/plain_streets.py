@@ -110,6 +110,16 @@ def rings(shape):
     return [steps(r.coords[:-1]) for r in (shape.exterior, *shape.interiors)]
 
 
+def wide(ring):
+    """Whether a ring still has an inside on the decimetres of the file."""
+    return sh.Polygon(np.round(np.asarray(ring.coords) * 10)).area > 0
+
+
+def outlines(shapes):
+    """The rings of every shape. What is thinner than the grid of the file would be a line there, and is left out."""
+    return [rings(sh.Polygon(g.exterior, [r for r in g.interiors if wide(r)])) for g in shapes if wide(g.exterior)]
+
+
 def rectangle(half):
     return sh.box(-half[0], -half[1], half[0], half[1])
 
@@ -131,8 +141,8 @@ def build(work):
     walks, roads = paving(found, sh.union_all([own, homes, decks]), area)
     lines = centre_lines(found, area.difference(own).difference(decks))
     return {
-        "walks": [rings(w) for w in walks],
-        "roads": [rings(r) for r in tiles(roads.intersection(rectangle(INNER)))],
+        "walks": outlines(walks),
+        "roads": outlines(tiles(roads.intersection(rectangle(INNER)))),
         "lines": [steps(line.coords) for line in lines],
     }
 

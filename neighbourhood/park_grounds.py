@@ -179,6 +179,12 @@ def wading_pool(park, polygon):
     park.fence("picket", 1.2, polygon.buffer(3.4, 4).exterior.coords)
 
 
+def outdoors(shape, built):
+    """The largest part of a ground that no building covers. None for one that lies wholly under a roof, such as a garden in a hall."""
+    left = shape.difference(built)
+    return None if left.is_empty else max(sh.get_parts(left), key=lambda g: g.area)
+
+
 def compile_grounds(park, known, source):
     """Adds to `park` all the grounds that lie outside the ones it already has."""
     boundary = metres(sh.union_all([g for g, _ in layer("boundary")]))
@@ -249,8 +255,9 @@ def compile_grounds(park, known, source):
             continue
         if leisure == "swimming_pool" and not border.contains(shape.centroid):
             continue
-        shape = shape.difference(beside) if leisure != "dog_park" else shape
-        shape = max(sh.get_parts(shape), key=lambda g: g.area)
+        shape = outdoors(shape, beside) if leisure != "dog_park" else shape
+        if shape is None:
+            continue
         park.photo = photograph(source, shape)
         if leisure == "pitch":
             fields.append(shape)

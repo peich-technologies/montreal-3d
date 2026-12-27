@@ -30,6 +30,14 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertEqual(left, [{"name": "12 rue A"}])
         self.assertEqual(out.getvalue(), "1 refused beside their photos: 10 rue A\n")
 
+    def test_a_stair_two_homes_share_is_drawn_once_when_both_are_on_the_map(self):
+        alone = {"name": "1 a", "flight": []}
+        both = {"name": "1 a", "flight": [1], "twin": {"of": {"3 a"}, "alone": alone}}
+        other = {"name": "3 a", "flight": [1]}
+        self.assertEqual(hr.once([both, other]), [alone, other])
+        self.assertEqual(hr.once([both]), [{"name": "1 a", "flight": [1]}])
+        self.assertEqual(hr.once([both, {"name": "3 a", "flight": []}])[0]["flight"], [1])
+
     def test_stair_ends_before_the_road(self):
         route = [[400, 500, 100], [300, 680, 200], [200, 860, 300]]
         self.assertEqual(hr.shortened(route, 320), route)

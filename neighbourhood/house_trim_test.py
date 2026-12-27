@@ -238,6 +238,29 @@ class HouseTrimTest(unittest.TestCase):
         self.assertNotIn("gable", plan["bays"][0])
         self.assertEqual(len(plan["roofline"]["steps"]), 1)
 
+    def test_a_measured_edge_band_is_drawn_under_a_plain_roof_edge(self):
+        # Found on 6765-6769 Christophe-Colomb, whose cream edge is measured from top to bottom.
+        finish = {**reading()["finish"], "roof_edge_color": "#eeeadb", "roof_edge_bottom": py(7.2)}
+        plan, _ = drawn({}, finish=finish)
+        l, t, r, _ = plan["wall"]
+        self.assertEqual(plan["bands"], [dict(left=l, right=r, top=t, bottom=860 - 720, color="#eeeadb")])
+        # A line too thin to be more than the cap, or one that reaches the windows, is left as it is.
+        self.assertNotIn("bands", drawn({}, finish={**finish, "roof_edge_bottom": py(7.95)})[0])
+        window = opening("w", "window", "window", 3, 4, 6, 7.5, 2)
+        self.assertNotIn("bands", drawn({}, finish=finish, openings=[window])[0])
+
+    def test_the_front_of_a_porch_gable_takes_its_measured_colour(self):
+        # Found on 5842 Christophe-Colomb, with a white gable under a dark roof.
+        cover = dict(over="balcony", kind="gable", left=px(3), right=px(5), wall_y=py(6), front_y=py(5), depth_m=1.5,
+                     posts=False, color="#6a5654", post_color="#ffffff")
+        gable = dict(kind="porch", apex=[px(4), py(6)], left_foot=[px(3), py(5)], right_foot=[px(5), py(5)],
+                     edge="#ffffff", face="#d6d3cc", sure=True)
+        plan, _ = drawn(dict(covers=[cover]), gables=[gable])
+        self.assertEqual(plan["covers"][0]["face"], "#d6d3cc")
+        d = compile_mesh(ROW, plan)
+        self.assertIn("#d6d3cc", {color for color, _ in d["sheets"]})
+        self.assertIn("#6a5654", {color for color, _ in d["sheets"]})
+
     def test_nothing_is_added_when_nothing_is_reported(self):
         plan, _ = drawn({})
         self.assertFalse({"covers", "bays", "roofline", "zones", "bands", "motifs", "shops", "heads"} & plan.keys())

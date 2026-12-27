@@ -64,6 +64,10 @@ class CheckTest(unittest.TestCase):
             plans, notes = hd.draw({**HOUSE, "room": [0, 4], "size": [650, 700]}, {k: v for k, v in far.items() if k not in ("trim", "insets")})
             self.assertEqual("an end is out of sight" in doubts(far, plans, notes), held, right)
 
+    def test_a_home_whose_ends_were_taken_from_the_map_is_held_back(self):
+        plans, notes = hd.draw(HOUSE, reading(openings=ROW))
+        self.assertEqual(doubts(whole(openings=ROW), plans, {**notes, "marked": True}), ["its ends were not seen"])
+
     def test_a_plain_home_passes(self):
         self.assertEqual(check(whole(openings=ROW), floors=1), [])
 

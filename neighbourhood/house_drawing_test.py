@@ -65,6 +65,90 @@ class HouseDrawingTest(unittest.TestCase):
             plans, _ = hd.draw({**HOUSE, "curb": curb}, reading(balconies=[deck], upper_stairs=[stair]))
             self.assertEqual(plans["f1"]["flight"][2][-1][2], foot)
 
+    def test_a_stair_drawn_next_door_leaves_this_balcony_open_towards_it(self):
+        stair = dict(head_x=px(0.2), level=py(3.2), foot_x=px(0), shape="straight", foot_direction="toward_street")
+        read = reading(balconies=[platform(0.6, 4, 3.2, 1.2)], upper_stairs=[stair])
+        plan = hd.draw({**HOUSE, "yields": {0: "left"}}, read)[0]["f1"]
+        self.assertNotIn("flight", plan)
+        self.assertEqual((plan["access"], plan["accessDeck"][0]), ("left", 200))
+        self.assertIsNone(construct(plan, 8.0)["flight"])
+        self.assertIn("flight", hd.draw(HOUSE, read)[0]["f1"])
+
+    def test_a_step_in_the_map_that_a_window_straddles_is_no_step(self):
+        # Found on 6545 Christophe-Colomb, where a column of wide windows crosses the joint.
+        def house(*strip, main=(0.0, 7.0, 0.0), **more):
+            return {**HOUSE, "walls": [["f1", *main], ["f2", *strip]], **more}
+
+        wide = reading(openings=[opening("w", "window", "window", 6, 7.8, 1, 2.2)])
+        narrow = reading(openings=[opening("w", "window", "window", 5, 6.8, 1, 2.2)])
+        self.assertTrue(hd.one_front(house(7.0, 8.0, -1.5), wide))
+        self.assertFalse(hd.one_front(house(7.0, 8.0, -1.5), narrow))
+        # A wide part may stand back even where its joint lies a little off, and so may one the photos measured.
+        self.assertFalse(hd.one_front(house(6.5, 8.0, -1.5, main=(0.0, 6.5, 0.0)), wide))
+        self.assertFalse(hd.one_front(house(7.0, 8.0, -1.5, measured={"f2": {}}), wide))
+        # Far before the front, the strip may be anything.
+        self.assertFalse(hd.one_front(house(7.0, 8.0, 3.0), wide))
+        # A balcony cannot run into a wall that stands before it, but it may run past one set back.
+        rail = reading(balconies=[platform(5, 7.8, 3.2, 1.2)])
+        self.assertTrue(hd.one_front(house(7.0, 8.0, 1.4), rail))
+        self.assertFalse(hd.one_front(house(7.0, 8.0, -1.4), rail))
+
+    def test_steps_wider_than_usual_count_when_the_reader_is_sure(self):
+        # Found on 6450 Christophe-Colomb, whose steps are 5.6 m wide.
+        door = opening("d", "double_door", "entrance", 3.4, 4.6, 1.5, 3.7)
+        steps = [dict(door="d", risers=9, steps_x=px(4), landing_left=px(2), landing_right=px(6))]
+        for sure, width in ((True, 430), (False, 114)):
+            close = {"d": dict(door="d", kind="steps", left=px(1.4), right=px(6.6), risers=9, sure=sure)}
+            plan = hd.draw(HOUSE, reading(openings=[door], entrance_steps=steps, steps=close))[0]["f1"]
+            self.assertGreaterEqual(plan["approaches"][0][1], width)
+            self.assertEqual(plan["approaches"][0][1] > 200, sure)
+
+    def test_an_upper_door_half_hidden_by_a_parapet_shows_its_glass(self):
+        # Found on 6979-6981 Christophe-Colomb, where a parapet hides the foot of the terrace doors.
+        for kind, name in (("glass_door", "sash"), ("sliding_door", "pair")):
+            door = opening("t", kind, "balcony", 3, 4, 6.4, 7.3, 3)
+            plans, notes = hd.draw(HOUSE, reading(openings=[door]))
+            self.assertEqual((plans["f1"]["openings"], notes["dropped"]), ([[name, 500, 130, 600, 220]], []))
+        # Over a balcony the door goes down to it, and an entrance has to be a door.
+        deck = platform(2, 5, 5.6, 1.2)
+        plans, _ = hd.draw(HOUSE, reading(openings=[opening("t", "glass_door", "balcony", 3, 4, 6.4, 7.3, 3)], balconies=[deck]))
+        self.assertEqual(plans["f1"]["openings"], [["glazed", 500, 130, 600, 300]])
+        _, notes = hd.draw(HOUSE, reading(openings=[opening("t", "glass_door", "entrance", 3, 4, 6.4, 7.3, 3)]))
+        self.assertEqual(notes["dropped"], ["t"])
+
+    def test_two_doors_on_one_landing_stand_on_the_same_floor(self):
+        # Found on 7094-7102 Christophe-Colomb, whose second door is read down to its glass only.
+        doors = [opening("a", "glass_door", "entrance", 3, 3.9, 0.8, 2.9), opening("b", "glass_door", "entrance", 4.4, 5.2, 1.4, 2.9)]
+        step = dict(risers=5, steps_x=px(4), landing_left=px(2), landing_right=px(6))
+        plan = hd.draw(HOUSE, reading(openings=doors, entrance_steps=[{**step, "door": d} for d in "ab"]))[0]["f1"]
+        self.assertEqual({o[4] for o in plan["openings"]}, {780})
+        self.assertEqual(len([d for d in plan["decks"] if d[4] == "low"]), 1)
+        apart = [{**step, "door": "a", "landing_right": px(4)}, {**step, "door": "b", "landing_left": px(4.2)}]
+        plan = hd.draw(HOUSE, reading(openings=doors, entrance_steps=apart))[0]["f1"]
+        self.assertEqual({o[4] for o in plan["openings"]}, {780, 720})
+
+    def test_ends_set_on_the_marks_of_the_map_are_noted_when_leaves_hide_the_front(self):
+        # Found on 6973 Christophe-Colomb, where scaffolding hides the ends and the reader takes the ticks of the map.
+        def marked(clear, right=8.0):
+            views = {**HOUSE["views"], "front": {**HOUSE["views"]["front"], **({} if clear is None else {"clear": clear})}}
+            read = reading()
+            read["edges"] = {**read["edges"], "right": px(right)}
+            return hd.draw({**HOUSE, "views": views}, read)[1]["marked"]
+
+        self.assertTrue(marked(0.3))
+        self.assertFalse(marked(0.6) or marked(None) or marked(0.3, 8.1))
+
+    def test_a_door_inside_a_garage_door_stays_inside_it(self):
+        # Found on 5633-5635 Christophe-Colomb.
+        garage = opening("g", "garage", "garage", 2, 5, 0, 3)
+        door = opening("d", "glass_door", "entrance", 2.4, 3.3, 0, 2.1)
+        plans, notes = hd.draw(HOUSE, reading(openings=[garage, door]))
+        self.assertEqual([o[:4:2] + [o[3]] for o in plans["f1"]["openings"]], [["garage", 560, 700]])
+        self.assertEqual(plans["f1"]["wickets"], [[440, 650, 530, 860]])
+        self.assertEqual(notes["dropped"], [])
+        plain = construct({**plans["f1"], "wickets": []}, 8.0)
+        self.assertGreater(len(construct(plans["f1"], 8.0)["boxes"]), len(plain["boxes"]))
+
     def test_a_front_far_from_the_mapped_width_keeps_the_photo_size_and_says_how_far(self):
         narrow = reading(openings=[opening("w", "window", "window", 1, 2, 1, 2.2)])
         narrow["edges"] = {**narrow["edges"], "right": px(5)}

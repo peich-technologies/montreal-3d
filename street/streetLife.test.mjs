@@ -541,11 +541,12 @@ test("cycle lanes move the traffic lanes, and no car stands in one", () => {
       }
     }
   }
-  // Painted and shared routes take no strip of the roadway for themselves, and how many of those there are differs from one area to the next.
-  const guarded = JSON.parse(gunzipSync(readFileSync(new URL("district/streets.bin", files)))).routes.filter(({ kind }) => kind === "protected");
+  // Painted ones run beside the parked cars. Those with posts or a kerb of their own lie at the side of the road.
+  // The city cuts a route into pieces, sometimes several on one block, so the streets are counted and not the pieces.
+  const guarded = read("streets").routes.filter((r) => r.kind === "protected");
   const mapped = life.axes.filter(([points, , , a, , , , , bikes]) => bikes && a !== null && guarded.some((r) => away(halfWay(points), r.points) < 14));
   const own = mapped.filter(([, , , , , , , , bikes]) => bikes.some(Boolean)).length;
-  assert.ok(paths > 0 && own > 0.8 * mapped.length, `${own} of ${mapped.length} streets with a protected route have a lane of their own`);
+  assert.ok(paths > 10 && own > 0.8 * mapped.length, `${own} of ${mapped.length} streets with a protected route have a lane of their own`);
 });
 
 test("a lamp that was knocked over flickers twice, goes out for good, and its glass is dark", () => {

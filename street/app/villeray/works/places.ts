@@ -205,6 +205,31 @@ export function sitesOf(
     return;
   }
 
+  /**
+   * Metres to the right and to the left of a block that are its own. Where two roadways of one street run side
+   * by side with only paint between them, each is measured to the far kerb of both, and they meet half way.
+   */
+  function ownHalf(axis: number): [number, number] {
+    const [points, right, left, , , , oneway] = axes[axis];
+    const half: [number, number] = [right, left];
+    if (!oneway) return half;
+    const long = lengthOf(points);
+    for (const share of [0.25, 0.5, 0.75]) {
+      const at = axisPoint(points, long * share, 0),
+        [u, v] = axisPoint(points, long * share + 0.5, 0);
+      for (const [i, [other, , , , , , way]] of axes.entries()) {
+        if (i === axis || !way || !plain[i] || plain[i] !== plain[axis]) continue;
+        const { s, off, away } = along(other, at);
+        // Beside it, and not past one of its ends.
+        if (away > Math.max(right, left) || Math.abs(Math.abs(off) - away) > 0.1) continue;
+        const [x, z] = axisPoint(other, s, 0),
+          side = (z - at[1]) * (u - at[0]) - (x - at[0]) * (v - at[1]) > 0 ? 0 : 1;
+        half[side] = Math.min(half[side], away / 2);
+      }
+    }
+    return half;
+  }
+
   function blockOf(permit: Permit, impact: Impact) {
     const name = plainName(impact.street);
     const spots = plain
@@ -229,7 +254,8 @@ export function sitesOf(
         continue;
       }
       const { axis, off } = spot;
-      const [points, right, leftward, a, b, , oneway] = axes[axis];
+      const [points, , , a, b, , oneway] = axes[axis];
+      const [right, leftward] = ownHalf(axis);
       const long = lengthOf(points);
       // A point in the middle of the street tells no side.
       const side = off < -1.2 ? -1 : 1;

@@ -35,12 +35,12 @@ test("everyone who crosses at a light sees a walking signal on the other side th
   assert.deepEqual(wrong, []);
 });
 
-/** Whether five people have room behind the kerb where a crossing begins. */
-const roomy = ({ path: line, across }) => {
+/** How much of the room for five people there is behind the kerb where a crossing begins, of nine places. */
+const roomAt = ({ path: line, across }) => {
   const [x, z] = pointAt(line, across.kerbs[0]),
     heading = headingAt(line, across.kerbs[0] + 2),
     [c, s] = [Math.cos(heading), -Math.sin(heading)];
-  return [0.4, 1, 1.6].every((behind) => [-1.5, 0, 1.5].every((aside) => paved(x - c * behind - s * aside, z - s * behind + c * aside)));
+  return [0.4, 1, 1.6].flatMap((behind) => [-1.5, 0, 1.5].filter((aside) => paved(x - c * behind - s * aside, z - s * behind + c * aside))).length;
 };
 /** Five people who come to a crossing one after the other when its figure has just gone out, and its clock. */
 function fiveAt(way) {
@@ -73,8 +73,19 @@ test("nobody who waits at a crossing walks on the spot behind the others, and al
   assert.deepEqual(away, []);
 });
 
+test("nobody who waits at a crossing stands on the road", () => {
+  const wet = [];
+  for (const way of crossings().filter(({ across, path }) => across.turn && path.long < 16 && across.kerbs[0] > 1)) {
+    const { five, run } = fiveAt(way);
+    run(18);
+    for (const w of five) if (!w.goes && w.stand && roadway(w.x, w.z)) wet.push([w.x, w.z].map(Math.round).join());
+  }
+  assert.deepEqual(wet, []);
+});
+
 test("people wait behind the kerb in a loose group that faces the signal, and set out when the white figure shows", () => {
-  const way = crossings().find((way) => way.across.turn && way.path.long < 16 && way.across.kerbs[0] > 1 && roomy(way));
+  // The first with the most room. Not every area has a corner with all of it.
+  const way = crossings().filter((way) => way.across.turn && way.path.long < 16 && way.across.kerbs[0] > 1).reduce((a, b) => (roomAt(b) > roomAt(a) ? b : a));
   const { turn, group } = way.across;
   const { five: group5, run } = fiveAt(way);
   run(14);

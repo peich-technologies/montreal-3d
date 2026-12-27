@@ -19,7 +19,7 @@ Use this log to decide which results transfer to another street. Keep detailed m
 - The sheet of sign faces was filled in rows. Part 2 has 208 faces, which cover 88% of the sheet and still found no room. Each now goes to the free place nearest to the top ([`layout.mjs`](street/layout.mjs)). The sheet of part 2 is 98% full.
 - A note about the cycle lane on one carriageway of Saint-Denis lent its side as well as its form. On 22 blocks where the city lists both directions, one lane was laid and the traffic was pushed over the middle. A lane now lies on the side of its own riders.
 - Trees of a median stayed in the traffic when the lanes left a strip too narrow for a trunk. 13 trees stood in lanes, none now.
-- The rule about cycle lanes counted painted and shared streets, which have none. It now asks for a lane on more than 80% of the streets with a protected route.
+- The rule about cycle lanes counted painted and shared streets, which have none. The [builds of Rosemont](#rosemont-open-data) found the same. The rule now asks for a lane on more than 80% of the streets with a protected route, and counts streets instead of the city's pieces of route.
 
 **After the merge of the repaired crossings, backs and doors (804443a).** Both parts were built again, in 92 and 76 s. No gallery stands in a back lane and no upper door opens onto nothing. Eleven homes have a front stair that reaches into the lane at their side, where the rule allows four in each part. What is left is mostly clearances: trees whose crowns reach into walls (66 and 36), front stairs along lanes in the way of cars, and a street of OpenStreetMap that runs through two buildings.
 
@@ -28,6 +28,32 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limits.** No picture was compared with a photo. The dates and the edges with Outremont, Rosemont and Ville-Marie were not looked at, as these are not built. One area with more kinds of signs than part 2 will fill the sheet again.
 
 **Next test.** Let the lanes of a two-way street go round a planted median, and build Rosemont, which touches part 1, from the merged code.
+
+<a id="rosemont-open-data"></a>
+## 2026-12-27 | Can two areas that touch each other be built from open data on one cloud machine?
+
+**Question.** Rosemont is larger than a map and counts as two areas. Does each part build beside the other from a clean clone, is their common edge clean once the first is built again, and which rules break in areas that nobody has looked at?
+
+**Inputs.** The archives of 27 December 2026 with the city's files, the 2018 orthophoto and the built areas beside both parts. No Mapillary key, no photo, no reading. A cloud machine with Ubuntu 24.04, 4 cores, 16 GB and no graphics chip. Code: branch `rosemont`, from 1e46f72.
+
+**Outcome.** Both build. The common edge, 3.1 km along boulevard Pie-IX, holds nothing twice, nothing on the wrong side, and the ground has the same height at every node. All steps of `rosemont-1` add up to 734 s and those of `rosemont-2` to 999 s, of which 244 and 194 s are `gather`, which downloads. The least free memory was 10.3 GB of 16. La Petite-Patrie passes all its rules.
+
+**What changed for every area.**
+
+- A ground of a park that lies wholly under a roof has no outdoor part. The step stopped at a garden in a hall.
+- A sliver of roadway thinner than the 10 cm grid of `streets.bin` became a line, and `fuel` stopped at it.
+- Places to wait lay on the kerb line itself, and people stop up to 12 cm from their place. With the repairs of [`walkers`](#walkers-lanes-doors) 15 people in four areas still stood on the road at a red light. Places keep that far from the kerb now, and whoever is pushed onto the road goes back.
+- Works on a boulevard with two roadways side by side took a part of the other roadway, because each is measured to the far kerb of both.
+- Eight rules leaned on Villeray or on luck: on two yards for each building, on bicycle lanes at the kerb, on who talks and who crosses in one visit, on a corner with room for five, on many people at the first four lights, on crossroads that lie wholly in one file, and on an edge in the middle of one roadway.
+
+**Counterexample.** The first count of loose street ends allowed four anywhere. It hid what it was meant to find: with ends at the outside of an area taken away, two were left, 12 m apart at Pie-IX and Laurier. They are no fault of the edge. A piece of street shorter than 12 m, or without a kerb on both sides, is no street for the traffic, so a street stops at the median of a boulevard and goes on behind it. Looking straight ahead from every end within 25 m finds 45 such gaps in Villeray, 19 in La Petite-Patrie, 31 in Rosemont 1 and 37 in Rosemont 2. Left alone here, since a repair changes the traffic of every published area.
+
+**Still reported.** In Rosemont 2 the walked line brushes a trunk or a post at 181 of 29,552 m, 177 allowed. La Petite-Patrie was built before Rosemont and still holds things along rue D'Iberville and beside it.
+
+**Limits.** No picture was compared with a photo. No traffic signs from photos. OpenStreetMap turned the machine away for some minutes after the first area. Waiting there cost more than any step.
+
+**Next test.** Join the short pieces between two roadways to the streets, and count the gaps again in all areas.
+
 <a id="walkers-lanes-doors"></a>
 ## 2026-12-27 | Why do people set out late, stand in lanes of cars, and why do doors open onto nothing?
 
@@ -69,6 +95,76 @@ Use this log to decide which results transfer to another street. Keep detailed m
 **Limits.** Whether the drawn homes with a front stair over the lane (21 of the 25 in Villeray are off by less than half a metre) or the outline of the lane is wrong takes a photo. A home at the edge of an area does not know the lanes that belong to the next one. Three people of Villeray count as late who wait on an island, which the rule takes for road. A front that a photo shows with a door over nothing also gets a window: 10 doors of Villeray.
 
 **Next test.** Build an area that touches none of these three, and count again without a change.
+
+<a id="refused-homes-part-two"></a>
+## 2026-12-27 | What else do the readings of refused homes hold that the drawing loses?
+
+**Question.** After [the largest classes](#refused-homes-by-class), which of the refused homes of avenue Christophe-Colomb are still wrong, and which of their faults can a shared rule repair from the readings alone?
+
+**Inputs.** The same 260 readings by Sonnet with their straightened pictures, and 3,964 readings of Villeray without pictures. The stored verdicts name 61 refused homes: 60 on Christophe-Colomb and one on Casgrain in the same batch. No new requests and no build of the map. Code: branch `refused-homes`, from main at 428b477. This avenue is development data.
+
+**Method.** Each home was drawn from the place of the camera that took its photo, so that both pictures have the same scale, and once more from the side. Every rule has a test that fails on main. All readings were then drawn before and after it. The checks that hold homes back ran with the district file of the published map for Villeray. For Christophe-Colomb there is no such file here, so storeys in the city's records and corner homes were not checked.
+
+**Outcome.**
+
+| Named fault | With main | Now |
+| --- | ---: | ---: |
+| Gone | 29 | 39 |
+| Partly gone | 0 | 4 |
+| Still there | 27 | 14 |
+| Not to be seen in a flat view | 5 | 4 |
+
+| What was lost | Rule | Found on |
+| --- | --- | --- |
+| Two neighbours draw the one stair between them | Heads within 45 cm of each other on the map, at one level, are one stair. It stays with the home whose balcony or door it reaches, and the balcony next door stands open towards it. A home whose neighbour is not on the map keeps its stair | f073 f074, f091 f092, f167 f170 |
+| A stair along the wall that heads back for the far end | It runs before its balcony, from where it was seen | f000 |
+| A stair well inside a long gallery | It starts there from 1.5 m off the end, not from a quarter of the length | f103 |
+| The edge of a plain roof, measured from top to bottom | A band in its colour | f179, also f073 f074 f183 f201 |
+| A taller section, dropped for a small angled entrance before it | The section stays when it is more than twice as large | f059 |
+| Pitched roofs and sections on a front with a strip of mapped wall beside it | A strip under 1.3 m does not count, unless it is the map's own drawing of that section | f151 f025 f111 |
+| Colour of a porch gable, and a dormer read inside a wall gable | The measured face is drawn, and the dormer is that gable | f021 f152 |
+| Windows squeezed onto a strip that the map sets back | No window goes round a corner: one that reaches 25 cm past the joint on both sides shows that there is no step. Neither does a balcony run 40 cm into a wall that stands forward | f108 f111 f149 f218 f248 |
+| A court set back by the map and by the reading | The depth of the map comes off the depth of the recess | f043 |
+| Posts at the wrong one of two balconies side by side | They belong to the nearer one | f039 |
+| Brick columns, wide steps, a door in a garage door | Columns in the colour of the wall take its brick, steps up to 8 m count when the reader is sure, the small door stays inside | f123 f102 f001 |
+| Terrace doors half hidden by a railing or a parapet | Down to the balcony or the floor of the recess, or else the glass in sight | f222 f101 f043 |
+| Two doors on one landing at two heights | Both stand on the lower one | f249 |
+
+**Side effects.**
+
+| | Christophe-Colomb, 260 | Villeray, 3,964 |
+| --- | ---: | ---: |
+| Drawings that change | 33 | 264 |
+| Newly held back | 1 | 7 |
+| Come free | 2 | 9 |
+| Homes that lose an opening or a stair | 0 | 0 |
+
+All 33 changed homes of Christophe-Colomb were looked at beside their photos, ten of them again by lot at the end. Of the changed homes of Villeray about 40 were looked at, without a photo.
+
+**The map invents steps.** In Villeray and here, 109 of the 246 homes whose mapped steps nobody measured have a door or window that straddles such a step. In more than half of the stepped homes the main wall holds over 85% of the width and the rest are strips beside it. The outline is simplified there, and where a window straddles the joint the photo shows one wall.
+
+**Homes held back.** Main held back seven homes. Two come free and both match their photos. One that nothing held back now is, 6973: scaffolding hides it, the reader wrote that its ends follow the ticks of the map, and so its width agreed with the map by definition. Ends within 2 cm of both marks on a front of which less than 35% is clear now hold a home back. Seven readings of Villeray have this too, of six addresses, two of which have another reading that passes. All seven say in their notes that trees hide much of the front. Five stay out: the map gives two of them a front a sixth to a quarter narrower than the photo, a spruce hides half of one, nobody saw the steps of one, and the side windows of 5874-5878 do not fit beside its strip.
+
+**Tried and dropped.** A home whose only door lies below the yard was to keep a door in a well. Three older tests settle this the other way, so the door of 6868 is still a window. A bay that the map draws as a strip was first drawn twice, on 5874-5878. The rule now leaves such a bay out.
+
+**Limits.** A flat view shows that the named fault is gone. It is no verdict, and it cannot show glass, textures or what the city's volumes do in front of a wall. The rules were found on the homes that they are measured on. A shared stair is drawn 45 cm inside the lot of the home that keeps it, not across the line. Heights on a wall set back by several metres are still read as if it stood in front, which costs 6000 a window. The angled entrance of 6240-6260 gave way to the section behind it.
+
+**What only a question can answer.** Nothing was asked.
+
+| Question for the reader | Refused homes here | Others that hint at it |
+| --- | ---: | --- |
+| Which balcony or door does the stair reach, and does it belong to this home? | 2 (f027 f155) | every home with a stair near its end |
+| Arches over a loggia: which recess, what rise | 2 (f046 f048) | 13 notes in Villeray |
+| Railing and post colour for each balcony and stair | 2 (f039 f166) | not counted |
+| A window behind a stair: seen or guessed | 2 (f056 f202) | not counted |
+| The lower edge of a bay that hangs on the wall | 1 (f110) | 4 more notes here, 14 in Villeray |
+| Sections that stand before each other, floor by floor | 1 (f051) | 1 more here, 4 in Villeray |
+| Do steps lead down to the only door? | 1 (f203) | 3 more here, 37 in Villeray |
+| Is the roof line itself in sight, or a scaffold? | 1 (f169) | 5 more notes here, 5 in Villeray |
+| Round bays and round balconies | 1 (f195) | 2 notes in Villeray |
+| Openwork screens, striped brick, skylights and dividing parapets | 3 (f012 f066 f024) | 6 notes in Villeray about stripes |
+
+**Next test.** Draw, photograph and judge the 61 again on the map, and the two that came free. Then read a batch that none of these rules has seen and count what the judge refuses.
 
 <a id="fast-build"></a>
 ## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?

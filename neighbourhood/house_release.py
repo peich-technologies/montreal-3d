@@ -19,7 +19,7 @@ from neighbourhood.home_heights import Survey
 from neighbourhood.drawn import CREDITS, DRAWN, credits, earlier
 from neighbourhood.house_check import doubts
 from neighbourhood.house_corners import District, side_walls
-from neighbourhood.house_drawing import unread
+from neighbourhood.house_drawing import DEPTH, DOORS, KINDS, LEVEL_WITH, Frame, eyes, nearer, unread
 from neighbourhood.house_review import elevations
 from neighbourhood.house_roofs import cover
 from neighbourhood.house_trim import merged
@@ -227,10 +227,11 @@ def held_back(root, readings, rows, plans, notes, roofs, district):
     return result
 
 
-def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}):
+def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}, twice={}):
     """Compile one street in walking order, keyed to the mapped walls of the district.
 
-    With a `district`, the automatic checks decide which homes to hold back.
+    With a `district`, the automatic checks decide which homes to hold back. A home with a stair that the one next
+    door draws, listed in `twice`, comes with a `twin`: its drawing without that stair and whose stair it is.
     """
     rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
     plans, notes, shapes = elevations(root, readings, lanes, shared, usual)
@@ -242,10 +243,9 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
     if skipped:
         print("left out:", ", ".join(rows[k]["name"] for k in sorted(skipped)))
     result, blocked = [], set()
-    for key, plan in plans.items():
-        row, shape = rows[key], shapes[key]
-        if (row.get("parent") or key) in skipped:
-            continue
+
+    def compiled(key, plan, shape):
+        row = rows[key]
         home = json.loads((root / (row.get("parent") or key) / "house.json").read_bytes())
         covered = "plane" in home
         bump = 0 if covered or plan.get("hidden") or shape["width"] < 1 else ahead(shape, roofs[row["roof"]])
@@ -289,6 +289,17 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
             # A side wall on a lane has no sidewalk for its steps to reach.
             if z - length / 2 > (curb or (0 if row.get("side") else math.inf)) - bump:
                 blocked.add((d["name"], "side" in d))
+        return d
+
+    leaving = {k: {i: side for i, (_, side) in stairs.items()} for k, stairs in twice.items() if k in readings}
+    alone = elevations(root, readings, lanes, shared, usual, leaving) if leaving else ({}, {}, {})
+    for key, plan in plans.items():
+        home = rows[key].get("parent") or key
+        if home in skipped:
+            continue
+        d = compiled(key, plan, shapes[key])
+        if home in leaving and "accessDeck" in plan:
+            d["twin"] = {"of": {name for name, _ in twice[home].values()}, "alone": compiled(key, alone[0][key], alone[2][key])}
         result.append(d)
     if blocked:
         print("held back, steps reach the road:", ", ".join(sorted(name for name, _ in blocked)))
@@ -388,6 +399,47 @@ def climbing(root, readings):
                 yield (root, key), last["a"], first["b"]
 
 
+def heads(root, readings, lanes={}):
+    """Where on the map the head of every upper stair stands, as `house_climb.twice` wants it."""
+    rows = {r["id"]: r for r in json.loads((root / "input.json").read_bytes())}
+    for key, reading in readings.items():
+        home = json.loads((root / key / "house.json").read_bytes())
+        main, start = rows.get(home["walls"][0][0]), home["walls"][0][1]
+        if not reading["upper_stairs"] or not main or "side" in main:
+            continue
+        home = house_lane.corrected(home, lanes.get(key, 1))
+        frame, eye = Frame(home, reading), eyes(home).get("front")
+        eye = eye and {**eye, "x": (eye["x_left"] - frame.start) * frame.stretch}
+
+        def ahead(px):
+            """A mark on the front of a balcony, in metres from the left end of the home."""
+            return (nearer(200 + frame.x(px) * 100, DEPTH * 100, eye) - 200) / 100
+
+        a, b = np.array(main["a"], float), np.array(main["b"], float)
+        along = (a - b) / np.linalg.norm(a - b)
+        street = np.array([-along[1], along[0]])
+        for i, stair in enumerate(reading["upper_stairs"]):
+            level, x = stair["level"], ahead(stair["head_x"])
+            near = LEVEL_WITH * frame.scale / 2
+            spans = [(v["left"], v["right"]) for v in reading["balconies"] if abs(v["level"] - level) < near]
+            spans += [o["box"][::2] for o in reading["openings"] if KINDS[o["kind"]] in DOORS and abs(o["box"][3] - level) < near]
+            yield dict(
+                key=(root, key), name=home["name"], index=i, head=tuple(b + along * (x - start) + street * DEPTH),
+                level=frame.y(level), street=tuple(street), side="left" if x < home["width"] / 2 else "right",
+                reach=min((max(ahead(l) - x, x - ahead(r)) for l, r in spans), default=math.inf),
+            )
+
+
+def once(drawings):
+    """One stair for two homes that share it. A home whose neighbour is not on the map keeps its own."""
+    climbed = {d["name"] for d in drawings if not d.get("side") and d.get("flight")}
+    result = []
+    for d in drawings:
+        twin = d.pop("twin", None)
+        result.append(twin["alone"] if twin and twin["of"] <= climbed else d)
+    return result
+
+
 def surveyed(roots):
     """Height of the roof over each address, where the laser survey saw it flat."""
     survey, result = Survey(), {}
@@ -416,6 +468,9 @@ def release(streets, refused=()):
     usual = house_lane.lanes(homes)
     ends = [v for root, readings in read.items() for v in climbing(root, readings)]
     shared = house_climb.shared(ends)
+    twice = house_climb.twice([
+        spot for root, readings in read.items() for spot in heads(root, readings, {k: v for (place, k), v in lanes.items() if place == root})
+    ])
     volumes = [sh.Polygon(b["rings"][0], b["rings"][1:]).buffer(0) for b in district["buildings"]]
     for key, sides in house_climb.walled(ends, volumes).items():
         shared.setdefault(key, set()).update(sides)
@@ -426,7 +481,7 @@ def release(streets, refused=()):
             house = json.loads((root / key / "house.json").read_bytes())
             placed[house["name"]] = house
         # Homes read in one request had no second look, so the checks give it.
-        drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None, *({key: v for (place, key), v in part.items() if place == root} for part in (lanes, shared, usual)))
+        drawn = drawings(root, readings, roofs, streetside if (run / "whole").exists() else None, *({key: v for (place, key), v in part.items() if place == root} for part in (lanes, shared, usual, twice)))
         again = {d["name"] for d in drawn if not d.get("side")}
         # Side walls are read on their own and say nothing about the front.
         facing = {r["name"] for r in json.loads((root / "input.json").read_bytes()) if "side" not in r}
@@ -442,7 +497,7 @@ def release(streets, refused=()):
             added, [d for d in drawn if not d.get("side") or d["name"] in fronts], withdrawn
         )
         ids |= sources(root, readings)
-    added = published(added, refused)
+    added = once(published(added, refused))
     groups = defaultdict(list)
     for d in added:
         # The front already claims the volume that a side wall closes.
