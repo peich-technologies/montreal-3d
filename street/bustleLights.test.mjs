@@ -94,6 +94,25 @@ test("people wait behind the kerb in a loose group that faces the signal, and se
   assert.deepEqual([...set.values()], Array(5).fill("walk"));
 });
 
+test("whoever has to wait for a second light halfway over a street stands on an island or a sidewalk there", () => {
+  const bare = new Set();
+  let halts = 0;
+  life.axes.forEach((_, axis) => {
+    for (let k = 0; k < 4; k++)
+      for (let on of feet.from(axis * 4 + k))
+        for (; on.then; on = on.then) {
+          const [one, other] = [on.way.across, on.then.way.across];
+          if (!(one?.turn || other?.turn) || (one.turn === other.turn && one.group === other.group)) continue;
+          const at = pointAt(on.way.path, on.back ? 0 : on.way.path.long);
+          if (!ours(at)) continue;
+          halts++;
+          if (roadway(...at)) bare.add(at.map(Math.round).join());
+        }
+  });
+  if (process.env.SHOW) console.log(halts, "halts");
+  assert.deepEqual([...bare], []);
+});
+
 test("nobody waits on the road, however full the corner is", () => {
   let on = 0,
     stood = 0;

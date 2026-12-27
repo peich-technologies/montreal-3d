@@ -31,6 +31,8 @@ const mouth = 12;
 const short = 14;
 /** Metres from the end of a painted crosswalk to the corners that it serves. */
 const beside = 16;
+/** Metres from the middle of a crossing in two halves to the island on which people halt. */
+const halfway = 4;
 /** Metres of roadway that a walk round a corner may cut. */
 const cut = 3;
 
@@ -253,11 +255,20 @@ export function footways(
     });
     return found;
   }
+  /** Where people halt between two halves of a crossing: the island or the pavement beside that place, or the place itself where there is none. */
+  function refuge(at: Point): Point {
+    const spots = [at];
+    for (let far = 0.25; far <= halfway; far += 0.25)
+      for (let k = 0; k < 24; k++) spots.push([at[0] + Math.cos((k * Math.PI) / 12) * far, at[1] + Math.sin((k * Math.PI) / 12) * far]);
+    const raised = ([x, z]: Point, room: number) => [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].every(([u, v]) => !road(x + u, z + v));
+    return spots.find((p) => raised(p, 0.4)) ?? spots.find((p) => raised(p, 0)) ?? at;
+  }
   const painted = new Map<number, { ways: Footway[]; armed: string[] } | undefined>();
   /** The way over a painted crosswalk, from one corner to the other. */
   function over(n: number) {
     if (painted.has(n)) return painted.get(n);
-    const line = crosswalks[n];
+    const given = crosswalks[n],
+      line = given.map((p, i) => (i && i < given.length - 1 ? refuge(p) : p));
     const [a] = cornersBy(line[0]),
       [b] = cornersBy(line[line.length - 1]);
     let found: { ways: Footway[]; armed: string[] } | undefined;
@@ -335,7 +346,7 @@ export function footways(
     const near = apart(endOf(a), endOf(opposite(a))),
       far = line.long - apart(endOf(b), endOf(opposite(b)));
     if (far - near < -1) return [crossingOver(line, [a, b], nodeOf(a), outward(a))];
-    const halt = pointAt(line, (near + far) / 2);
+    const halt = refuge(pointAt(line, (near + far) / 2));
     return [
       crossingOver(path([endOf(a), halt]), [a, -1], nodeOf(a), outward(a)),
       crossingOver(path([halt, endOf(b)]), [-1, b], nodeOf(b), outward(b)),
@@ -404,8 +415,9 @@ export function footways(
           gap < 1.2
             ? [bends]
             : [bend(a, outward(id) + Math.PI, b, outward(there)), bends];
-        const line = lines.find((l) => bare(l) <= cut);
-        if (line)
+        // The one that keeps to the pavement most.
+        const line = lines.reduce((best, l) => (bare(l) < bare(best) - 0.4 ? l : best));
+        if (bare(line) <= cut)
           list.push(
             way(id, there, (low) => [
               {
