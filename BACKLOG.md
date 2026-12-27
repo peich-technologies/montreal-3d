@@ -69,6 +69,9 @@ Agreed or proposed on 21 December 2026. Xavier approved all of it, with Drolet r
 - [ ] Curve the stairs that curve in the photos, such as 7794 De Chateaubriand, draw spiral ones from the first upper floor, and draw the second upper stair of a front.
 - [ ] Keep the low wing over a garage at its own height. About 16 homes held back have a wall that is too wide or too tall there.
 - [ ] Dig the entrance wells of basement doors, which are drawn as windows on about 11 homes.
+- [x] [Answer the largest classes of refused homes by rule](LEARNINGS.md#refused-homes-by-class): gables, second stairs, basement doors, cornices, shop walls, canopies.
+- [ ] Draw a stair once when [both neighbours read it as theirs](LEARNINGS.md#refused-homes-by-class). About 1 home in 90.
+- [ ] Ask the reader for the arches over a loggia, which it only mentions in its notes.
 - [ ] Refresh the frozen geometry of `kit_public_test`, which fails on "Frontage geometry changed at wing7478".
 - [ ] Review the 2,176 homes drawn before 23 December the same way.
 

@@ -148,6 +148,36 @@ On the phone these are 12 old legs and 4 new ones, driven at different times and
 
 **Next test.** Three areas that meet at one crossing.
 
+<a id="refused-homes-by-class"></a>
+## 2026-12-26 | Why do judges refuse 60 of 250 homes on Christophe-Colomb, and which causes are one rule each?
+
+**Inputs.** The 260 homes of avenue Christophe-Colomb read by Sonnet, 250 of them drawn and 60 refused. No new requests, no build of the map. Each home was drawn alone, as a flat front view, beside its photo. Villeray's 3,970 readings were drawn before and after every rule (13 seconds, 425 MB) to see what else moves.
+
+**Classes.** Bays and set-back parts 9, gable colour 7, roof edge 7, basement doors 6, stair on the wrong side or drawn twice 6, missing second stair 5, shop fronts 5, balconies or porch of one part 4, materials 4, extra or missing openings 3, arches 2, canopy or wall before the entrance 2.
+
+**The reading was usually right.** In about half of the homes the reader had measured the thing the judge missed, and the drawing lost it:
+
+| What was lost | Rule | Refused homes it answers |
+| --- | --- | --- |
+| The gable's facing ran down the whole wall | It ends at the feet of the gable | f125 f127 f128 f137 f139 f152 f154 |
+| Second and third stairs | Every stair from the first upper storey is drawn, also two from one balcony | f009 f037 f054 f080 f239 |
+| Low basement doors became windows | A door that stands on the ground is drawn 150 cm high, and its hood hangs above it | f023 f196 f232 f248, the door of f110 |
+| Cornices were always beige and stopped at a bay | Cornice, finials and roof edge take their measured colours, and the cornice follows the bay | f004 f076 f077 f199 |
+| A blank copy of the mapped bay stood before the front | A shared roof is divided afresh when homes are added to it | f171 f186 |
+| Wall between shop windows | Gaps of 40 to 200 cm between the measured windows stay wall, except beside a set-back door | f103 f163, the windows of f218 |
+| Balconies and canopies inside a projecting section | They start at its front | f101 f207 |
+| A canopy at the joint of two mapped walls | It is kept | f093 |
+
+**The roof fault grows with every batch.** A home kept from an earlier release still carried what was left of its roof at that time. Added homes then got their own share and the old remainder was drawn as well, bays included. One roof of this avenue had it. A build that adds batch after batch would meet it again and again.
+
+**Side effects.** In Villeray no home is newly held back, 7430 Lajeunesse comes back, and 50 of the readings keep an opening or a stair that used to be dropped. 105 get a canopy that was hidden inside the section it hangs on, and 28 get a wall between shop windows. On Christophe-Colomb 6660 is no longer held back.
+
+**Limits.** The flat view shows that the named fault is gone. It is not a judge's verdict, and turned faces of bays look ragged in it. The judged set is the set the rules were found on. Pitched roofs over a stepped front (6664) were left alone: 1 home here and 12 readings in Villeray. Arches over a loggia are only mentioned in the reader's free text, so they need a field of their own.
+
+**Two homes that read the same stair.** When the middle of the stair's head is worked out on the map for both neighbours, one shared stair lies 2 to 4 cm from itself and two real stairs lie 86 cm or more apart (26 pairs on this avenue). Three pairs are one stair drawn twice, and one of these homes was refused. No rule yet.
+
+**Next test.** Draw and judge the 60 again. Then take the stairs read twice.
+
 <a id="spirals-towers-rows"></a>
 ## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?
 

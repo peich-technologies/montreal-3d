@@ -55,6 +55,18 @@ class Parts(unittest.TestCase):
                 seen |= own
             self.assertLessEqual(max(seen), len(d["boxes"]) - 1)
 
+    def test_a_cornice_has_its_own_colour_and_follows_the_bays_that_reach_the_roof(self):
+        cornice = lambda **extra: [p for p in drawn(plan(cornice=True, openings=[], **extra))["parts"] if p[0] == "cornice"]
+        self.assertEqual([p[-1] for p in cornice(corniceColor="#35313a")], ["#35313a"])
+        bay = dict(left=440, right=780, top=150, projection=80, side=45, color="#884433")
+        around = cornice(bays=[bay])
+        self.assertEqual([round(p[8], 2) for p in around], [2.4, 0.92, 2.5, 0.92, 0.2])
+        self.assertEqual([p[7] > 0.5 for p in around], [False, False, True, False, False])
+        self.assertEqual([round(p[6], 2) for p in around], [7.0, 7.1, 7.1, 7.1, 7.0])
+        self.assertEqual([p[10] != 0 for p in around], [False, True, False, True, False])
+        # Over a bay that ends below the roof, the cornice stays on the wall.
+        self.assertEqual([p[7] for p in cornice(bays=[{**bay, "top": 400}])], [0])
+
     def test_bricks_over_a_curved_top_belong_to_the_arch(self):
         opening = ["pair", 260, 260, 380, 420]
         look = {"frame": "#ddeeff", "leaf": "#334455", "head": "brick_arch", "head_color": "#775544", "rest": []}
