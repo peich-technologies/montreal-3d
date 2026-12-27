@@ -7,7 +7,6 @@ import { gunzipSync } from "node:zlib";
 import { peopleModels } from "./app/villeray/bustle/peopleModels.ts";
 import { crews } from "./app/villeray/works/crew.ts";
 import { snowyDay, today, worksFor } from "./app/villeray/works/feed.ts";
-import { together } from "./border.mjs";
 import { pointAt } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { Vector3 } from "three";
@@ -452,21 +451,6 @@ const read = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${na
 const real = read("streetlife"),
   called = read("streets").names;
 const raised = covers(real.islands.map(([kerb]) => [kerb]));
-/** How many lanes the works of this area take from it and its neighbours together. A boulevard along the edge has its other half in the file next door. */
-function lostWithNeighbours(rules) {
-  const { life } = together(),
-    [dx, dz] = [area.origin[0] - areas[0].origin[0], areas[0].origin[1] - area.origin[1]],
-    [[x, z]] = real.axes[0][0],
-    from = life.axes.findIndex(([points]) => Math.hypot(points[0][0] - x - dx, points[0][1] - z - dz) < 1e-6),
-    mine = (axis) => axis >= from && axis < from + real.axes.length;
-  const theirs = {
-    takes: (x, z, room) => rules.takes(x - dx, z - dz, room),
-    at: (axis) => mine(axis) && rules.at(axis - from),
-    shut: (axis, way) => mine(axis) && rules.shut(axis - from, way),
-    barred: (axis, side) => mine(axis) && rules.barred(axis - from, side),
-  };
-  return streets(life).lanes.length - streets(life, theirs.takes, theirs).lanes.length;
-}
 for (const season of ["summer", "winter"])
   test(`the ${season}'s real works stand in their streets, and the traffic keeps clear of them`, () => {
     const listed = JSON.parse(readFileSync(new URL(`place/${season}.json`, files)));
@@ -487,10 +471,7 @@ for (const season of ["summer", "winter"])
     const free = streets(real),
       { lanes } = streets(real, rules.takes, rules);
     // Only a few streets are lost, and each lane that is left leads on as before.
-    const most = free.lanes.length * 0.07,
-      gone = free.lanes.length - lanes.length,
-      cut = gone < most ? gone : lostWithNeighbours(rules);
-    assert.ok(cut < most, `${cut} of ${free.lanes.length}`);
+    assert.ok(lanes.length > free.lanes.length * 0.93, `${lanes.length} of ${free.lanes.length}`);
     for (const l of lanes) assert.ok(l.turns.length || !free.lanes[l.id].turns.length);
     let touching = 0;
     for (const l of lanes) for (const [x, z] of l.drive.points) if (sites.some((s) => onSite(s, x, z, 0.85))) touching++;
