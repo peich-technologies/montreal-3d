@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { crossingsAtLights } from "./walking-signals.mjs";
 import { blind, cycle, figureOf, walkLeft } from "./app/villeray/bustle/lights.ts";
-import { headingAt, path } from "./app/villeray/bustle/path.ts";
+import { headingAt, path, pointAt } from "./app/villeray/bustle/path.ts";
 
 test("everyone who crosses at a light sees a walking signal on the other side that tells of their own crossing", () => {
   const ways = crossingsAtLights(feet, life.axes).filter(({ from, to }) => ours(from, to));
@@ -35,20 +35,48 @@ test("everyone who crosses at a light sees a walking signal on the other side th
   assert.deepEqual(wrong, []);
 });
 
-test("people wait behind the kerb in a loose group that faces the signal, and set out when the white figure shows", () => {
-  const way = crossings().find(({ across, path }) => across.turn && path.long < 16 && across.kerbs[0] > 1);
-  const { turn, group } = way.across;
-  const people = walkers(feet, dice(9));
-  // The figure has just gone out.
+/** Whether five people have room behind the kerb where a crossing begins. */
+const roomy = ({ path: line, across }) => {
+  const [x, z] = pointAt(line, across.kerbs[0]),
+    heading = headingAt(line, across.kerbs[0] + 2),
+    [c, s] = [Math.cos(heading), -Math.sin(heading)];
+  return [0.4, 1, 1.6].every((behind) => [-1.5, 0, 1.5].every((aside) => paved(x - c * behind - s * aside, z - s * behind + c * aside)));
+};
+/** Five people who come to a crossing one after the other when its figure has just gone out, and its clock. */
+function fiveAt(way) {
+  const { turn, group } = way.across,
+    people = walkers(feet, dice(9));
   let clock = 0;
   while (walkLeft(turn, 1 - group, clock) > 0 || walkLeft(turn, 1 - group, clock - 0.2) === 0) clock += 0.1;
-  const group5 = Array.from({ length: 5 }, (_, i) => people.add(i, i, way, -i * 0.8, false));
+  const five = Array.from({ length: 5 }, (_, i) => people.add(i, i, way, -i * 0.8, false));
   const run = (seconds, each = () => {}) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
       people.advance(1 / 30, (clock += 1 / 30), [], []);
-      each();
+      each(clock);
     }
   };
+  return { five, run };
+}
+
+test("nobody who waits at a crossing walks on the spot behind the others, and all look over the street", () => {
+  const away = [];
+  let waited = 0;
+  for (const way of crossings().filter(({ across, path }) => across.turn && path.long < 16 && across.kerbs[0] > 1)) {
+    const { five, run } = fiveAt(way);
+    run(14);
+    for (const w of five) {
+      waited++;
+      if (!w.stand?.there || Math.cos(w.heading - w.stand.heading) < 0.85) away.push([w.x, w.z].map(Math.round).join());
+    }
+  }
+  assert.ok(waited > 40, `${waited} wait`);
+  assert.deepEqual(away, []);
+});
+
+test("people wait behind the kerb in a loose group that faces the signal, and set out when the white figure shows", () => {
+  const way = crossings().find((way) => way.across.turn && way.path.long < 16 && way.across.kerbs[0] > 1 && roomy(way));
+  const { turn, group } = way.across;
+  const { five: group5, run } = fiveAt(way);
   run(14);
   const across = headingAt(way.path, way.across.kerbs[0] + 2);
   for (const w of group5) {
@@ -58,7 +86,7 @@ test("people wait behind the kerb in a loose group that faces the signal, and se
   }
   assert.ok(new Set(group5.map((w) => w.stand.aside)).size > 2, "side by side");
   const set = new Map();
-  run(cycle / 2 + 6, () => {
+  run(cycle / 2 + 6, (clock) => {
     for (const w of group5) {
       if (w.goes && !set.has(w)) set.set(w, figureOf(turn, 1 - group, clock));
     }
