@@ -31,13 +31,13 @@ def outlines(strip, own):
     files = {name: inside(fetch(dataset, file)) + (f"/{member}" if member else "") for name, dataset, file, member in OUTLINES}
     files["roofs"] = inside(fetch(*BUILDINGS)) + "/CARTO-BAT-TOIT.shp"
     found = {name: whole(near(path, edge), strip) for name, path in files.items()} | {"trees": whole(trees(edge), strip)}
+    found["roofs"] = apart(found["roofs"])
     for name, rows in found.items():
         rows = rows[~rows.intersects(own)].reset_index(drop=True)
         rows.index = rows.index + FIRST
         rows.index.name = "fid"
         found[name] = rows
     # Homes are measured by the build of their own area. Here they only take their room.
-    found["roofs"] = apart(found["roofs"])
     found["roofs"]["height_m"] = np.nan
     return found
 

@@ -475,11 +475,12 @@ for (const season of ["summer", "winter"])
     for (const s of sites)
       for (let u = s.from; u <= s.to; u++)
         for (let d = s.inner + 0.2; d < s.outer; d += 0.4) assert.ok(!raised(...axisPoint(s.points, u, offOf(s, d))), s.id);
-    assert.ok(sites.length >= listed.permits.length * 0.6, `${sites.length} of ${listed.permits.length}`);
-    // What stands in an alley or on a street without a name here, such as a highway, stays out by design.
-    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id)));
-    const lost = left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street))));
-    assert.ok(lost.length <= Math.max(1, listed.permits.length * 0.2), JSON.stringify(lost.map(({ permit, why }) => [permit.id, why])));
+    // What stands in an alley or on a street without a name here, such as a highway, stays out by design. A permit for many streets is still one.
+    const stood = new Set(sites.flatMap((s) => s.permits.map(({ permit }) => permit.id))),
+      inStreets = listed.permits.filter(({ impacts }) => impacts.length).length;
+    assert.ok(stood.size >= inStreets * 0.75, `${stood.size} of ${inStreets}`);
+    const lost = new Map(left.filter(({ permit }) => !stood.has(permit.id) && permit.impacts.some(({ street }) => known.includes(plainName(street)))).map(({ permit, why }) => [permit.id, why]));
+    assert.ok(lost.size <= Math.max(1, listed.permits.length * 0.17), JSON.stringify([...lost]));
     for (const s of sites) for (const { impact } of s.permits) assert.equal(known[s.axis], plainName(impact.street));
     const works = sites.map((s) => layout(s, real.axes));
     const rules = passing(works);
