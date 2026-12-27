@@ -575,6 +575,15 @@ export function masonry(
     for (const v of beside(key).flatMap(volumes))
       if (v.layer !== "plain") yield { rings: v.rings, top: (x: number, z: number) => top(v, [x, z]) };
   }
+  function dressed(key: string) {
+    const solids = beside(key).flatMap(volumes);
+    above = heights(solids);
+    stagger(solids);
+    const set = fresh(),
+      things: Thing[] = [];
+    for (const i of places.get(key)!) dress(i, set, things);
+    return { set, things };
+  }
   return {
     places: [...places.keys()],
     /** Plain walls under their true roofs. */
@@ -587,15 +596,12 @@ export function masonry(
     },
     /** With parapets, windows, galleries and what stands on the roofs. */
     full(key: string) {
-      const solids = beside(key).flatMap(volumes);
-      above = heights(solids);
-      stagger(solids);
-      const set = fresh(),
-        things: Thing[] = [];
-      for (const i of places.get(key)!) dress(i, set, things);
-      const [i, j] = key.split(" ").map(Number);
+      const { set, things } = dressed(key),
+        [i, j] = key.split(" ").map(Number);
       return { group: meshes(set), things, cover: coverOf(i, j, solidsNear(key)) };
     },
+    /** Only what hangs on the walls and stands on the roofs, for those who draw nothing. */
+    things: (key: string) => dressed(key).things,
     /** The city's own records, without anything read from photographs. */
     municipal() {
       const set = fresh();

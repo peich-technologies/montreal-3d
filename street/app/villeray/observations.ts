@@ -242,7 +242,12 @@ export function streetEye(
       v = (x - cx) * dz - (z - cz) * dx;
     if (v > 0 && v < desired + 2 && Math.abs(u) < 8) blockers.push([u, v, r]);
   }
-  for (const [x, z, ht] of trees) obstacle(x, z, Math.min(2.2, ht * 0.15));
+  // Every tree of the map, for every home that is visited.
+  for (let i = 0; i < trees.length; i++) {
+    const tree = trees[i],
+      far = Math.abs(tree[0] - cx) + Math.abs(tree[1] - cz);
+    if (far < 40) obstacle(tree[0], tree[1], Math.min(2.2, tree[2] * 0.15));
+  }
   for (const p of poles) obstacle(p.x, p.z, 0.75);
   let best,
     cost = Infinity;

@@ -90,11 +90,9 @@ export function front(solids, d, owner, { data, ground, step }) {
 
 /** The galleries and stairs behind the homes, and whatever else hangs on their walls or stands on their roofs. */
 export function rears(solids, { data, bound, plans }) {
-  const { places, full } = code.masonry(data, read("district/roofs"), new Map(), bound, plans, false);
+  const { places, things: thingsOf } = code.masonry(data, read("district/roofs"), new Map(), bound, plans, false);
   for (const key of places) {
-    const { group, things } = full(key);
-    group.traverse((mesh) => mesh.geometry?.dispose());
-    for (const { kind, x, y, z, turn, size, street } of things) {
+    for (const { kind, x, y, z, turn, size, street } of thingsOf(key)) {
       if (street || !["deck", "rail", "post", "flight"].includes(kind)) continue;
       const [w, h, d] = size,
         [c, s] = [Math.cos(turn), Math.sin(turn)];
