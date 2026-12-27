@@ -4,7 +4,9 @@ The portal refuses anonymous tools: requests carry an honest client name, one fi
 ten seconds apart. Files stay in `runs/areas/city`; delete one to fetch it again.
 """
 
+import fcntl
 import json
+import os
 import re
 import subprocess
 import sys
@@ -39,12 +41,20 @@ def named(resources, borough, *also):
 
 
 def wait():
-    """Keep requests to the portal apart, also between two programs."""
+    """Keep requests to the portal apart, also between programs that run at the same time."""
     CITY.mkdir(parents=True, exist_ok=True)
     stamp = CITY / ".last-request"
-    if stamp.exists():
+    try:
+        # The first one of all has nobody to wait for. Only one program can be the one that makes the file.
+        stamp.touch(exist_ok=False)
+        os.utime(stamp, (0, 0))
+    except FileExistsError:
+        pass
+    with open(stamp) as turn:
+        # Whoever waits holds the others back, so that each counts from the request before its own.
+        fcntl.flock(turn, fcntl.LOCK_EX)
         time.sleep(max(0, APART - (time.time() - stamp.stat().st_mtime)))
-    stamp.touch()
+        os.utime(stamp)
 
 
 def ask(action):
