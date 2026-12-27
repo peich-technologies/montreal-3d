@@ -4,6 +4,13 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="saint-michel"></a>
+## 2026-12-27 | What do three new areas that touch each other show about the edges?
+
+**Question.** Saint-Michel is larger than one map, so it is built in three parts that share edges with each other and with Villeray, La Petite-Patrie and Rosemont. Does everything stand once along the edges of the three, and which rules break in an area whose neighbours are not built?
+
+**Inputs.** The archives of 27 December with the files of the city, the 2018 orthophoto, the dated BIXI lists and the built files of Villeray and La Petite-Patrie. No Mapillary key, no photo, no reading. Ubuntu 24.04, 4 cores, 16 GB. Code: branch `saint-michel`, from 32ee3f3.
+
 <a id="fast-build"></a>
 ## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?
 
