@@ -11,7 +11,23 @@ Use this log to decide which results transfer to another street. Keep detailed m
 
 **Inputs.** The archives of 27 December 2026 with the city's files, the 2018 orthophoto and the built areas beside both parts. No Mapillary key, no photo, no reading. A cloud machine with Ubuntu 24.04, 4 cores, 16 GB and no graphics chip. Code: branch `rosemont`, from 1e46f72.
 
-**Outcome.** Not known yet. The build is running.
+**Outcome.** Both build. The common edge, 3.1 km along boulevard Pie-IX, holds nothing twice, nothing on the wrong side, and the ground has the same height at every node. All steps of `rosemont-1` add up to 734 s and those of `rosemont-2` to 999 s, of which 244 and 194 s are `gather`, which downloads. The least free memory was 10.3 GB of 16. La Petite-Patrie passes all its rules.
+
+**What changed for every area.**
+
+- A ground of a park that lies wholly under a roof has no outdoor part. The step stopped at a garden in a hall.
+- A sliver of roadway thinner than the 10 cm grid of `streets.bin` became a line, and `fuel` stopped at it.
+- Someone whose waiting place lay behind others walked on the spot and looked away from the signal. That was at 13 of 51 crossings in Villeray, 10 of 40 in La Petite-Patrie and 4 of 15 in Rosemont 1. They now wait where they are. Those on the road squeeze through, and places to wait keep 12 cm from the kerb.
+- Works on a boulevard with two roadways side by side took a part of the other roadway, because each is measured to the far kerb of both.
+- Seven rules leaned on Villeray: on its longitude, on two yards for each building, on bicycle lanes at the kerb, on luck (who talks, who crosses in one visit), on crossroads that lie wholly in one file, and on an edge in the middle of one roadway.
+
+**Counterexample.** The first count of loose street ends allowed four anywhere. It hid what it was meant to find: with ends at the outside of an area taken away, two were left, 12 m apart at Pie-IX and Laurier. They are no fault of the edge. A piece of street shorter than 12 m, or without a kerb on both sides, is no street for the traffic, so a street stops at the median of a boulevard and goes on behind it. Looking straight ahead from every end within 25 m finds 45 such gaps in Villeray, 19 in La Petite-Patrie, 31 in Rosemont 1 and 37 in Rosemont 2. Left alone here, since a repair changes the traffic of every published area.
+
+**Still reported.** Some people set out late (5 of 51 and 6 of 49, 9% allowed), which another branch repairs. In Rosemont 2 the walked line brushes a trunk or a post at 181 of 29,552 m, 177 allowed. La Petite-Patrie was built before Rosemont and still holds things along rue D'Iberville and beside it.
+
+**Limits.** No picture was compared with a photo. No traffic signs from photos. OpenStreetMap turned the machine away for some minutes after the first area. Waiting there cost more than any step.
+
+**Next test.** Join the short pieces between two roadways to the streets, and count the gaps again in all areas.
 
 <a id="fast-build"></a>
 ## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?

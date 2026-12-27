@@ -155,6 +155,7 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Read a few photos of La Petite-Patrie to see how often a borrowed front has the wrong type, stair or height.
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
 - [ ] Slide a pole further along its lane where a back gallery takes its place (8 poles in La Petite-Patrie, 3 in Villeray).
+- [ ] [Join the short pieces between the two roadways of a boulevard](LEARNINGS.md#rosemont-open-data), so that cross streets go on over the median (45 gaps in Villeray, 31 and 37 in the parts of Rosemont).
 - [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
 
 ## Later · Utilities and street details
