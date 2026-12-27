@@ -104,10 +104,11 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
     held = 0,
     kinds = new Set();
   const wanted = ["walk", "idle", "talk", "ride"];
-  // At a quiet corner nobody may stop to talk, so the next lights have a look too.
-  for (const place of [corner, ...litPlaces.slice(0, 5)]) {
-    if (led > 100 && wanted.every((move) => kinds.has(move))) break;
-    const { all } = lively(21);
+  // One visit shows a child or two, and who that is falls out otherwise with every change to the traffic. So four are
+  // counted together. At a quiet corner nobody may stop to talk, so the next lights have a look too.
+  for (const [visit, place] of [corner, ...litPlaces.slice(0, 7), corner, corner, corner].entries()) {
+    if (visit > 3 && led > 100 && wanted.every((move) => kinds.has(move))) break;
+    const { all } = lively(21 + (visit > 7 ? visit : 0));
     const moved = bearing(moves, shapes);
     all.start(...place);
     for (let t = 0; t < 40; t += 1 / 30) {
@@ -128,6 +129,7 @@ test("a child holds the hand of who they walk with, and nobody's feet leave the 
       }
     }
   }
+  if (process.env.SHOW) console.log(held, "of", led);
   assert.ok(led > 100 && held / led > 0.8, `${held} of ${led}`);
   for (const move of wanted) assert.ok(kinds.has(move), move);
 });
