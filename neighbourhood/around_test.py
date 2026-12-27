@@ -59,6 +59,17 @@ class Around(unittest.TestCase):
         self.assertEqual(len(around.masses([(path, True)], district, photo, 1000, [sh.box(515, -30, 560, 60)])), 1)
         self.assertEqual(around.masses([(path, True)], district, photo, 1000, [sh.box(490, -30, 560, 60)]), [])
 
+    def test_a_plain_building_ends_where_one_in_detail_stands(self):
+        ring = [(500, 0), (540, 0), (540, 20), (500, 20), (500, 0)]
+        path = self.save(way(ring, building="yes"))
+        photo, district = np.full((8, 8, 3), 120, np.uint8), sh.box(-100, -100, 100, 100)
+        # A third of it lies under a large building, which reaches over the edge of the district.
+        large = sh.box(400, -30, 513, 60)
+        [(_, _, *steps)] = around.masses([(path, True)], district, photo, 1000, [large])
+        shape = sh.Polygon(np.cumsum(np.array(steps).reshape(-1, 2), 0) / 10)
+        self.assertLess(shape.intersection(large).area, 0.1)
+        self.assertAlmostEqual(shape.area, 27 * 20, delta=30)
+
     def test_a_ramp_comes_down_where_its_bridge_ends(self):
         path = self.save(
             way([(0, 0), (400, 0)], highway="motorway", bridge="yes", lanes="3"),

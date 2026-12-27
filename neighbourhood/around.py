@@ -253,9 +253,17 @@ def masses(sources, district, photo, near_only, roofs=()):
             c = shape.centroid
             if shape.area < 28 or hole.contains(c) or not everywhere and district.distance(c) > near_only:
                 continue
-            if sum(shape.intersection(detailed.geometries[i]).area for i in detailed.query(shape)) > shape.area / 2:
-                continue
             tall = storey_height(tags, shape.area)
+            under = [detailed.geometries[i] for i in detailed.query(shape, predicate="intersects")]
+            if under:
+                # Two buildings never stand in each other. The two maps draw one wall up to some decimetres apart.
+                left = shape.difference(sh.union_all(under).buffer(0.1))
+                if left.area < shape.area / 2:
+                    continue
+                left = [g for g in sh.get_parts(left.buffer(-0.5, join_style="mitre").buffer(0.5, join_style="mitre")) if g.area >= 28]
+                if not left:
+                    continue
+                shape = max(left, key=lambda g: g.area)
             key = (round(c.x / 3), round(c.y / 3))
             if key in result:
                 continue
