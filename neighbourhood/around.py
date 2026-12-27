@@ -17,7 +17,7 @@ import numpy as np
 import shapely as sh
 from pyproj import Transformer
 
-from neighbourhood import area
+from neighbourhood import area, hands
 from neighbourhood.area import E, N
 from neighbourhood.measure import lanes as lane_count
 from neighbourhood.measure import measure
@@ -298,7 +298,7 @@ def trees(photo, district, seed=7):
 
 def prepare(work):
     # Both use this module's own helpers.
-    from neighbourhood.outskirts import mapped
+    from neighbourhood.outskirts import masks
     from neighbourhood.painted import painted
 
     OUT.mkdir(exist_ok=True)
@@ -307,26 +307,36 @@ def prepare(work):
     relief = Relief(work / "dem.npz", data["heights"])
     xs, zs, y = terrain(relief, data["heights"])
     sheets = [p for p in [work / "ortho.npz"] if p.exists()]
-    pictures = {}
-    for name, box, size, quality in (("near", NEAR, 4096, 58), ("far", FAR, 2048, 80)):
-        photo, known = photograph(sheets, box, size) if name == "near" else (None, np.zeros((size, size), np.uint8))
-        space = satellite(work / "s2.npz", box, size)
-        clean = albedo(space)
-        if photo is not None:
-            clean = np.where(known[..., None] > 0, albedo(photo, HAZE, 1.4), clean)
-        pictures[name] = clean
-        shown = clean.copy()
-        if name == "near":
-            shown = np.where(known[..., None] > 0, painted(photo, clean, mapped(work), NEAR), clean)
+    save = lambda name, img, quality: cv.imwrite(str(OUT / f"{name}.webp"), img, [cv.IMWRITE_WEBP_QUALITY, quality])
+
+    def both(name, shown, quality):
+        """A picture as large as it is, and at half its size for phones."""
+        for suffix, scale in (("", 1), ("-phone", 2)):
+            img = cv.resize(shown, None, fx=1 / scale, fy=1 / scale, interpolation=cv.INTER_AREA)
+            save(name + suffix, img[..., ::-1], quality)
+
+    with hands.aside() as pool:
+        streets = pool.submit(masks, work, NEAR, 4096)
+        photo, known = photograph(sheets, NEAR, 4096)
+        near = np.where(known[..., None] > 0, albedo(photo, HAZE, 1.4), albedo(satellite(work / "s2.npz", NEAR, 4096)))
+        homes = [sh.Polygon(b["rings"][0]).buffer(0) for b in data["buildings"]]
+        tall = pool.submit(masses, [(work / "tall.json", True), (work / "near.json", False)], district, near, 1700, homes)
+
+        def close():
+            shown = np.where(known[..., None] > 0, painted(photo, near, streets.result(), NEAR), near)
             a, b = (round((v - NEAR[0]) / 2) for v in (-2040, 2040))
             c, d = (round((v - NEAR[1]) / 2) for v in (-1784, 1784))
             shown[c:d, a:b] = (96, 100, 84)
-        for suffix, scale in (("", 1), ("-phone", 2)):
-            img = cv.resize(shown, None, fx=1 / scale, fy=1 / scale, interpolation=cv.INTER_AREA)
-            cv.imwrite(str(OUT / f"{name}{suffix}.webp"), img[..., ::-1], [cv.IMWRITE_WEBP_QUALITY, quality])
-    cv.imwrite(str(OUT / "water.webp"), water(work / "water.json", FAR, 2048), [cv.IMWRITE_WEBP_QUALITY, 60])
-    buildings = masses([(work / "tall.json", True), (work / "near.json", False)], district, pictures["near"], 1700, [sh.Polygon(b["rings"][0]).buffer(0) for b in data["buildings"]])
-    woods = trees(pictures["near"], district)
+            both("near", shown, 58)
+
+        # None of these waits for another one.
+        *_, woods = hands.together(lambda make: make(), [
+            close,
+            lambda: both("far", albedo(satellite(work / "s2.npz", FAR, 2048)), 80),
+            lambda: save("water", water(work / "water.json", FAR, 2048), 60),
+            lambda: trees(near, district),
+        ])  # fmt: skip
+        buildings = tall.result()
     order = np.lexsort((woods[:, 0], woods[:, 1] // 200))
     woods = woods[order]
     record = {

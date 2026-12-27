@@ -107,3 +107,8 @@ def drawn(shapes, box, size):
         ]
         cv.fillPoly(out, rings, 255, cv.LINE_AA, shift=4)
     return out
+
+
+def masks(work, box, size):
+    """Every kind of ground from the files saved in `work`, as soft masks over a square picture of `box`."""
+    return {kind: drawn(shapes, box, size) for kind, shapes in mapped(work).items()}

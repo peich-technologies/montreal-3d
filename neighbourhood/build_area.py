@@ -351,10 +351,10 @@ def steps():
     step("lanes", [district, life, roll, STREET / "indicateurs-de-condition-des-ruelles.json"], [lanes], views=town_only)
     step("ground", [MAP, BESIDE, district, parks, surface, ground, PHOTO, wider[0]], [DISTRICT / n for n in ("ground.webp", "ground-phone.webp", "cover.webp", "cover-phone.webp", "turf.webp")], arguments=[AROUND], views=town_only, hands=3)
     step("forecourts", [district, aerial], [yards])
-    step("around", [district, *wider], [around, *views], arguments=[AROUND], views=town_only)
+    step("around", [district, *wider], [around, *views], arguments=[AROUND], views=town_only, hands=3)
     step("zone", [district, around], [zone], arguments=[area.NAME], views=town_only)
     step("spots", [MAP], [PLACE / "spots.json"])
-    step("plain_streets", [district, around, zone, wider[0]], [plain], arguments=[AROUND], views=town_only)
+    step("plain_streets", [district, around, zone, wider[0]], [plain], arguments=[AROUND], views=town_only, hands=2)
     step("fuel", [district, plain, roll, surface, ground], [fuel], arguments=[STREET / "fuel", roll, surface, ground])
     for season, day in {"summer": "2025-08-08", "winter": "2026-12-25"}.items():
         lists = [CITY / "works" / season / f"{n}.csv" for n in ("permits", "impacts")]
