@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import multiprocessing
+import os
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -390,6 +392,12 @@ def prepare(key, walls, cameras, images, moves, sources, records, out):
     return key, len(cameras), len(aligned), list(record["views"])
 
 
+def whole(key, walls, cameras, sources, records, out):
+    """Take one home from its photos to its pictures in a single process."""
+    images = straightened(walls, cameras, sources, records)
+    return prepare(key, walls, cameras, images, agreed(images), sources, records, out)
+
+
 def ticks(image, box):
     result = image.copy()
     for x in box[::2]:
@@ -507,7 +515,12 @@ def run(rows, folders, out, only=None):
     for k in groups.keys() - set(seen):
         failures[k] = "No working camera"
         print(k, "failed", failures[k], flush=True)
-    jobs, ending = {}, {}
+    ending = {}
+
+    def given(k):
+        """What the last steps of a home need to know of its photos."""
+        known = {c["id"]: records[c["id"]] for c in views[k]}
+        return {i: paths[i] for i in known}, known
 
     def close(k):
         try:
@@ -516,16 +529,33 @@ def run(rows, folders, out, only=None):
             failures[k] = str(err)
             print(k, "failed", err, flush=True)
 
-    count = workers(6)
+    if photo_match.device() == "cpu":
+        # Without a graphics chip matching takes most of the time and leaves cores idle, so several homes go at once.
+        # Torch keeps its number of threads: another number gives slightly other points, and so other pictures.
+        # Its threads do not survive a fork, so every process starts afresh. A thread that waits has to leave its core
+        # to the other homes, which each new process learns from this variable.
+        os.environ.setdefault("OMP_WAIT_POLICY", "passive")
+        fresh = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(workers(min(6, os.cpu_count() or 1)), fresh) as pool:
+            for k in seen:
+                ending[k] = pool.submit(whole, k, groups[k], views[k], *given(k), out)
+            for k in seen:
+                close(k)
+    else:
+        one_by_one(seen, groups, views, given, ending, close, failures, out)
+    record_room([w for walls in groups.values() for w in walls], out)
+    return failures
+
+
+def one_by_one(seen, groups, views, given, ending, close, failures, out):
+    """Match on the graphics chip, one home after the other, while other processes cut the pictures."""
+    jobs, count = {}, workers(6)
     with ProcessPoolExecutor(count) as pool:
         # Only a few homes are under way at any moment, so their pictures never fill the memory.
         for n, k in enumerate(seen):
             for ahead in seen[n : n + count + 1]:
                 if ahead not in jobs:
-                    known = {c["id"]: records[c["id"]] for c in views[ahead]}
-                    jobs[ahead] = pool.submit(
-                        straightened, groups[ahead], views[ahead], {i: paths[i] for i in known}, known
-                    )
+                    jobs[ahead] = pool.submit(straightened, groups[ahead], views[ahead], *given(ahead))
             try:
                 images = jobs[k].result()
             except (ValueError, cv.error) as err:
@@ -534,17 +564,13 @@ def run(rows, folders, out, only=None):
                 continue
             finally:
                 jobs[k] = None
-            known = {c["id"]: records[c["id"]] for c in views[k]}
-            sources = {i: paths[i] for i in known}
             moves = agreed(images)
             photo_match.release()
-            ending[k] = pool.submit(prepare, k, groups[k], views[k], images, moves, sources, known, out)
+            ending[k] = pool.submit(prepare, k, groups[k], views[k], images, moves, *given(k), out)
             if len(ending) >= count:
                 close(next(iter(ending)))
         for k in list(ending):
             close(k)
-    record_room([w for walls in groups.values() for w in walls], out)
-    return failures
 
 
 if __name__ == "__main__":

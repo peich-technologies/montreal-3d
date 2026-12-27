@@ -7,6 +7,8 @@ export const kinds = ["row", "house", "walkup", "tower", "offices", "shop", "wor
 /** What a face is: a wall against a neighbour, to the yard, to the street, or a roof. */
 export const side = { blank: 0, yard: 1, street: 2, roof: 3 } as const;
 const hip = 1;
+/** The flag of a building with a shop on the street. */
+export const trade = 4;
 
 /** A stretch of the index whose triangles come and go together. */
 export type Part = {
@@ -32,15 +34,16 @@ export type Shape = {
   high: number;
 };
 
-const keyOf = (square: number, home: number, touch: number) => square * 65536 + home * 256 + touch;
-const partOf = (key: number, start: number, count: number): Part => ({
+export const keyOf = (square: number, home: number, touch: number) =>
+  square * 65536 + home * 256 + touch;
+export const partOf = (key: number, start: number, count: number): Part => ({
   square: Math.floor(key / 65536),
   home: (key >> 8) & 255,
   touch: key & 255,
   start,
   count,
 });
-const indexOf = (list: number[] | Uint32Array, points: number) =>
+export const indexOf = (list: number[] | Uint32Array, points: number) =>
   points > 65535 ? Uint32Array.from(list) : Uint16Array.from(list);
 
 /** The stretches to draw, joined where they follow each other. */
@@ -84,20 +87,27 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
   const across = finer ? Math.ceil(size[0] / finer) : 1;
   const firstRing = new Uint32Array(many + 1),
     firstCorner = new Uint32Array(tile.corners.length + 1);
-  for (let i = 0; i < many; i++) firstRing[i + 1] = firstRing[i] + tile.rings[i];
-  for (let r = 0; r < tile.corners.length; r++) firstCorner[r + 1] = firstCorner[r] + tile.corners[r];
+  for (let i = 0; i < many; i++)
+    firstRing[i + 1] = firstRing[i] + tile.rings[i];
+  for (let r = 0; r < tile.corners.length; r++)
+    firstCorner[r + 1] = firstCorner[r] + tile.corners[r];
   // Decimetres in a step.
   const tenths = unit * 10;
   const keys = new Float64Array(many);
   for (let i = 0; i < many; i++) {
     const c = firstCorner[firstRing[i]];
     const square = finer
-      ? Math.max(0, Math.min(across - 1, Math.floor((tile.x[c] * unit) / finer))) +
+      ? Math.max(
+          0,
+          Math.min(across - 1, Math.floor((tile.x[c] * unit) / finer)),
+        ) +
         across * Math.max(0, Math.floor((tile.z[c] * unit) / finer))
       : 0;
     keys[i] = keyOf(square, tile.home[i], tile.touch[i]);
   }
-  const order = Uint32Array.from({ length: many }, (_, i) => i).sort((a, b) => keys[a] - keys[b] || a - b);
+  const order = Uint32Array.from({ length: many }, (_, i) => i).sort(
+    (a, b) => keys[a] - keys[b] || a - b,
+  );
 
   // Four points for each wall, and as many for the slope above it or one for the flat roof.
   const room = tile.x.length * 8;
@@ -114,7 +124,16 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
   let seed = 0,
     paint = [0, 0, 0],
     tall = 0;
-  const point = (x: number, y: number, z: number, n: readonly number[], facing: number, along: number, long: number, up: number) => {
+  const point = (
+    x: number,
+    y: number,
+    z: number,
+    n: readonly number[],
+    facing: number,
+    along: number,
+    long: number,
+    up: number,
+  ) => {
     const at = points * 4;
     position[at] = x;
     position[at + 1] = y;
@@ -143,19 +162,29 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
   const upwards = [0, 1, 0];
   for (const i of order) {
     const key = keys[i];
-    if (!parts.length || keyOf(parts.at(-1)!.square, parts.at(-1)!.home, parts.at(-1)!.touch) !== key)
+    if (
+      !parts.length ||
+      keyOf(parts.at(-1)!.square, parts.at(-1)!.home, parts.at(-1)!.touch) !==
+        key
+    )
       parts.push(partOf(key, corners, 0));
     const floor = tile.floor[i],
       foot = floor + tile.low[i],
       eaves = floor + tile.tall[i],
       rise = tile.rise[i];
     tall = tile.tall[i];
-    paint = [tile.kind[i], tile.wall[i], tile.roof[i], tile.storeys[i]];
+    paint = [
+      tile.kind[i] + (tile.flags[i] & trade ? 64 : 0),
+      tile.wall[i],
+      tile.roof[i],
+      tile.storeys[i],
+    ];
     const from = firstCorner[firstRing[i]],
       to = firstCorner[firstRing[i] + 1],
       until = firstCorner[firstRing[i + 1]];
     // The same building has the same number in every tile.
-    seed = ((tile.x[from] * 31 + tile.z[from] * 17 + i * 7) % 127 + 127) % 127;
+    seed =
+      (((tile.x[from] * 31 + tile.z[from] * 17 + i * 7) % 127) + 127) % 127;
     for (let r = firstRing[i]; r < firstRing[i + 1]; r++)
       for (let c = firstCorner[r]; c < firstCorner[r + 1]; c++) {
         const d = c + 1 < firstCorner[r + 1] ? c + 1 : firstCorner[r];
@@ -186,10 +215,14 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
         b0 = Math.min(b0, b);
         b1 = Math.max(b1, b);
       }
-      const inward = tile.flags[i] & hip ? Math.min((b1 - b0) / 2, (a1 - a0) / 2) : 0,
+      const inward =
+          tile.flags[i] & hip ? Math.min((b1 - b0) / 2, (a1 - a0) / 2) : 0,
         middle = (b0 + b1) / 2;
       const ridge = (c: number) => {
-        const a = Math.max(a0 + inward, Math.min(a1 - inward, tile.x[c] * ux + tile.z[c] * uz));
+        const a = Math.max(
+          a0 + inward,
+          Math.min(a1 - inward, tile.x[c] * ux + tile.z[c] * uz),
+        );
         return [a * ux - middle * uz, a * uz + middle * ux];
       };
       for (let c = from; c < to; c++) {
@@ -202,10 +235,15 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
         const nx = -(bz - az) / long,
           nz = (bx - ax) / long;
         // How far the ridge lies behind the eaves decides how the slope looks up.
-        const back = Math.abs(((p[0] + q[0] - ax - bx) * nx + (p[1] + q[1] - az - bz) * nz) / 2) * tenths;
+        const back =
+          Math.abs(
+            ((p[0] + q[0] - ax - bx) * nx + (p[1] + q[1] - az - bz) * nz) / 2,
+          ) * tenths;
         const slope = Math.hypot(back, rise);
         const gable = back < 0.35 * rise;
-        const n = gable ? [nx, 0, nz] : [(nx * rise) / slope, back / slope, (nz * rise) / slope];
+        const n = gable
+          ? [nx, 0, nz]
+          : [(nx * rise) / slope, back / slope, (nz * rise) / slope];
         const facing = gable ? side.blank : side.roof;
         const wide = Math.round(long * tenths);
         const at = point(ax, eaves, az, n, facing, 0, wide, tall);
@@ -223,15 +261,20 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
         holes: Vector2[][] = [];
       for (let r = firstRing[i]; r < firstRing[i + 1]; r++) {
         const ring: Vector2[] = [];
-        for (let c = firstCorner[r]; c < firstCorner[r + 1]; c++) ring.push(new Vector2(tile.x[c], tile.z[c]));
+        for (let c = firstCorner[r]; c < firstCorner[r + 1]; c++)
+          ring.push(new Vector2(tile.x[c], tile.z[c]));
         if (r === firstRing[i]) outer.push(...ring);
         else holes.push(ring);
       }
-      for (let c = from; c < until; c++) point(tile.x[c], eaves, tile.z[c], upwards, side.roof, 0, 0, tall);
+      for (let c = from; c < until; c++)
+        point(tile.x[c], eaves, tile.z[c], upwards, side.roof, 0, 0, tall);
       for (const [a, b, c] of ShapeUtils.triangulateShape(outer, holes)) {
-        const [p, q, r] = [a, b, c].map((k) => (k < outer.length ? outer[k] : holes.flat()[k - outer.length]));
+        const [p, q, r] = [a, b, c].map((k) =>
+          k < outer.length ? outer[k] : holes.flat()[k - outer.length],
+        );
         // Seen from above, whichever way the outline goes round.
-        if ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) < 0) triangle(at + a, at + b, at + c);
+        if ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) < 0)
+          triangle(at + a, at + b, at + c);
         else triangle(at + a, at + c, at + b);
       }
     }
@@ -251,7 +294,10 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan): Shape {
 }
 
 /** The relief of a tile. Its cells are sorted by who else may draw them. */
-export function ground(tile: Tile, { size, cell, unit, finer, skirt }: Plan): Shape {
+export function ground(
+  tile: Tile,
+  { size, cell, unit, finer, skirt }: Plan,
+): Shape {
   const wide = size[0] / cell,
     deep = size[1] / cell;
   // A row of nodes beyond every edge gives both sides of it the same slope.
@@ -259,7 +305,8 @@ export function ground(tile: Tile, { size, cell, unit, finer, skirt }: Plan): Sh
   const stride = wide + 1 + 2 * rim;
   const level = (i: number, j: number) =>
     tile.heights[
-      Math.max(0, Math.min(deep + 2 * rim, j + rim)) * stride + Math.max(0, Math.min(stride - 1, i + rim))
+      Math.max(0, Math.min(deep + 2 * rim, j + rim)) * stride +
+        Math.max(0, Math.min(stride - 1, i + rim))
     ];
   const edge = skirt ? 2 * (wide + deep) : 0;
   const many = (wide + 1) * (deep + 1);
@@ -269,7 +316,10 @@ export function ground(tile: Tile, { size, cell, unit, finer, skirt }: Plan): Sh
     high = -Infinity;
   const place = (k: number, i: number, j: number, down = 0) => {
     const y = level(i, j);
-    position.set([(i * cell) / unit, y - down * 100, (j * cell) / unit, 0], k * 4);
+    position.set(
+      [(i * cell) / unit, y - down * 100, (j * cell) / unit, 0],
+      k * 4,
+    );
     const dx = (level(i - 1, j) - level(i + 1, j)) / 200 / cell,
       dz = (level(i, j - 1) - level(i, j + 1)) / 200 / cell;
     const long = Math.hypot(dx, 1, dz) / 127;
@@ -277,12 +327,15 @@ export function ground(tile: Tile, { size, cell, unit, finer, skirt }: Plan): Sh
     if (y < low) low = y;
     if (y > high) high = y;
   };
-  for (let j = 0; j <= deep; j++) for (let i = 0; i <= wide; i++) place(j * (wide + 1) + i, i, j);
+  for (let j = 0; j <= deep; j++)
+    for (let i = 0; i <= wide; i++) place(j * (wide + 1) + i, i, j);
   const cells = new Map<number, number[]>();
   const ratio = finer ? finer / cell : 0,
     across = finer ? size[0] / finer : 1;
   const listOf = (i: number, j: number) => {
-    const square = ratio ? Math.floor(i / ratio) + across * Math.floor(j / ratio) : 0;
+    const square = ratio
+      ? Math.floor(i / ratio) + across * Math.floor(j / ratio)
+      : 0;
     const key = keyOf(square, tile.quarter[j * wide + i], 0);
     let list = cells.get(key);
     if (!list) cells.set(key, (list = []));
@@ -329,7 +382,12 @@ export function ground(tile: Tile, { size, cell, unit, finer, skirt }: Plan): Sh
 }
 
 /** The height of the ground at a place, in metres from the tile's corner, on the same two triangles that are drawn. */
-export function levelAt(tile: Tile, { size, cell }: Plan, x: number, z: number) {
+export function levelAt(
+  tile: Tile,
+  { size, cell }: Plan,
+  x: number,
+  z: number,
+) {
   const wide = size[0] / cell;
   const rim = tile.heights.length === (wide + 3) * (size[1] / cell + 3) ? 1 : 0;
   const stride = wide + 1 + 2 * rim;
@@ -339,14 +397,36 @@ export function levelAt(tile: Tile, { size, cell }: Plan, x: number, z: number) 
     j = Math.floor(v),
     s = u - i,
     t = v - j;
-  const at = (a: number, b: number) => tile.heights[(b + rim) * stride + a + rim] / 100;
+  const at = (a: number, b: number) =>
+    tile.heights[(b + rim) * stride + a + rim] / 100;
   return s + t <= 1
     ? at(i, j) * (1 - s - t) + at(i + 1, j) * s + at(i, j + 1) * t
-    : at(i + 1, j + 1) * (s + t - 1) + at(i + 1, j) * (1 - t) + at(i, j + 1) * (1 - s);
+    : at(i + 1, j + 1) * (s + t - 1) +
+        at(i + 1, j) * (1 - t) +
+        at(i, j + 1) * (1 - s);
 }
 
-/** Decks of bridges and viaducts: a slab with sides, and a pillar wherever it is high above the ground. */
-export function decks(tile: Tile, { unit }: Plan): Shape {
+/** The place half way along a line. */
+function halfway(x: ArrayLike<number>, z: ArrayLike<number>): [number, number] {
+  const long = (i: number) => Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);
+  let left = 0;
+  for (let i = 1; i < x.length; i++) left += long(i) / 2;
+  for (let i = 1; i < x.length; i++) {
+    const step = long(i);
+    if (step && left <= step) {
+      const t = left / step;
+      return [x[i - 1] + (x[i] - x[i - 1]) * t, z[i - 1] + (z[i] - z[i - 1]) * t];
+    }
+    left -= step;
+  }
+  return [x[0], z[0]];
+}
+
+/**
+ * Decks of bridges and viaducts: a slab with sides, and a pillar wherever it is high above the ground.
+ * The detailed areas have none of their own, so no quarter owns them.
+ */
+export function decks(tile: Tile, { size, unit, finer }: Plan): Shape {
   const position: number[] = [],
     normal: number[] = [],
     look: number[] = [],
@@ -355,7 +435,13 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
     parts: Part[] = [];
   let low = Infinity,
     high = -Infinity;
-  const point = (x: number, y: number, z: number, n: number[], tone: number) => {
+  const point = (
+    x: number,
+    y: number,
+    z: number,
+    n: number[],
+    tone: number,
+  ) => {
     position.push(x, y, z, 0);
     normal.push(...n.map((v) => Math.round(v * 127)), 0);
     look.push(tone, 0, 0, 0);
@@ -364,12 +450,24 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
     high = Math.max(high, y);
     return position.length / 4 - 1;
   };
-  const quad = (a: number, b: number, c: number, d: number) => index.push(a, b, c, a, c, d);
-  const order = Array.from(tile.deckPoints.keys()).sort(
-    (a, b) => keyOf(0, tile.deckHome[a], tile.deckTouch[a]) - keyOf(0, tile.deckHome[b], tile.deckTouch[b]),
-  );
+  const quad = (a: number, b: number, c: number, d: number) =>
+    index.push(a, b, c, a, c, d);
   const first = new Uint32Array(tile.deckPoints.length + 1);
   tile.deckPoints.forEach((n, i) => (first[i + 1] = first[i] + n));
+  const across = finer ? Math.ceil(size[0] / finer) : 1;
+  /** The finer tile that has the deck too: the one around its middle. */
+  const squareOf = (k: number) => {
+    if (!finer) return 0;
+    const [x, z] = halfway(
+      tile.deckX.subarray(first[k], first[k + 1]),
+      tile.deckZ.subarray(first[k], first[k + 1]),
+    ).map((v) => Math.max(0, Math.floor((v * unit) / finer)));
+    return Math.min(across - 1, x) + across * z;
+  };
+  const keys = Array.from(tile.deckPoints.keys(), (k) =>
+    keyOf(squareOf(k), 0, 0),
+  );
+  const order = Array.from(keys.keys()).sort((a, b) => keys[a] - keys[b]);
   for (const k of order) {
     const start = index.length;
     const from = first[k],
@@ -404,7 +502,12 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
         quad(last[7], last[6], now[6], now[7]);
       }
       last = now;
-      since += i ? (Math.hypot(tile.deckX[c] - tile.deckX[c - 1], tile.deckZ[c] - tile.deckZ[c - 1]) * unit) : 0;
+      since += i
+        ? Math.hypot(
+            tile.deckX[c] - tile.deckX[c - 1],
+            tile.deckZ[c] - tile.deckZ[c - 1],
+          ) * unit
+        : 0;
       const up = tile.deckRise[c] * 2;
       if (up > 32 && since > 26 && i && i < many - 1) {
         since = 0;
@@ -412,7 +515,12 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
         for (const off of half * unit > 4.5 ? [-0.55, 0.55] : [0]) {
           const [cx, cz] = [x + sx * half * off, z + sz * half * off],
             w = 0.55 / unit;
-          const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+          const corner = [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ];
           corner.forEach(([u, v], q) => {
             const [s, t] = corner[(q + 1) % 4];
             const n = [(u + s) / 2, 0, (v + t) / 2];
@@ -424,9 +532,10 @@ export function decks(tile: Tile, { unit }: Plan): Shape {
         }
       }
     }
-    const key = keyOf(0, tile.deckHome[k], tile.deckTouch[k]),
+    const key = keys[k],
       before = parts.at(-1);
-    if (before && keyOf(0, before.home, before.touch) === key) before.count += index.length - start;
+    if (before && keyOf(before.square, 0, 0) === key)
+      before.count += index.length - start;
     else parts.push(partOf(key, start, index.length - start));
   }
   return {

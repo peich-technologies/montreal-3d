@@ -11,6 +11,8 @@ export type Heights = number[] & {
   cells?: Point;
   /** For each cell whether this map draws it. Without it, the map has all of its ground to itself. */
   own?: Uint8Array;
+  /** The outline of the part of the city that it belongs to. */
+  rings?: Point[][];
 };
 const origin: Point = [0, 0],
   area: Point = [512, 448];

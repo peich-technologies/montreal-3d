@@ -131,6 +131,15 @@ class HouseReleaseTest(unittest.TestCase):
         self.assertIn("(VdM) and someone on Mapillary", once)
         self.assertIn("pKey=7&focus=photo someone\n", once)
 
+    def test_photos_of_homes_kept_from_an_earlier_reading_stay_credited(self):
+        before = hr.attribution("Map\n", ["rue A"], {"12": "VdM", "7": "someone"})
+        self.assertEqual(hr.credited(before), {"12": "VdM", "7": "someone"})
+        self.assertEqual(hr.credited("Map\nhttps://www.mapillary.com/app/?pKey=3&focus=photo\n"), {})
+        after = hr.attribution(before, ["rue B", "rue A"], hr.credited(before) | {"9": "other"})
+        self.assertIn("(VdM) and other and someone on Mapillary", after)
+        for line in ("pKey=12&focus=photo\n", "pKey=7&focus=photo someone\n", "pKey=9&focus=photo other\n"):
+            self.assertEqual(after.count(line), 1)
+
     def test_a_second_reading_replaces_the_first_drawing_of_a_home(self):
         first = [{"name": "1 a", "v": 1}, {"name": "2 a", "v": 1}, {"name": "2 a", "v": 1, "side": 1}]
         again = [{"name": "2 a", "v": 2}]

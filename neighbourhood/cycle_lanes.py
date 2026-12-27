@@ -79,7 +79,13 @@ def supposed(route, seen, forms):
         return entry | {"path": True}
     alike = [g for g in seen if g["name"] == route["name"] and "plaza" not in g and fits(g, route, forms)]
     if alike:
-        return {**max(alike, key=lambda g: len(g["ids"])), **entry}
+        known = {**max(alike, key=lambda g: len(g["ids"])), **entry}
+        placed = [w for w in COMPASS if w in known]
+        if len(placed) != 1 or both_ways(route):
+            return known
+        # Seen on one of two carriageways: this route has the same form, on the side of its own riders.
+        form = known.pop(placed[0])
+        return known | sides_of(route, form)
     if route["kind"] in ("shared", "velorue"):
         against = {"left": "contraflow-kerb"} if "contresens" in route["subtype"] else {}
         return entry | {"street": route["kind"]} | against
@@ -91,13 +97,18 @@ def supposed(route, seen, forms):
         if "désignée" in route["subtype"]:
             return entry | {"left": form, "street": "shared"}
         return entry | {"right": form, "left": form}
+    return entry | sides_of(route, form)
+
+
+def sides_of(route, form):
+    """Where the lanes of a route lie by its direction."""
     if route["direction"] in ("forward", "reverse"):
         # One line for each direction: its lane lies on the right of who rides along it.
         (x, z), (u, v) = route["points"][0], route["points"][-1]
         way = 1 if route["direction"] == "forward" else -1
         beside = right_of(np.array([u - x, v - z]) * way)
-        return entry | {max(COMPASS, key=lambda w: np.dot(COMPASS[w], beside)): form}
-    return entry | {"both" if route["direction"] == "both" else "right": form}
+        return {max(COMPASS, key=lambda w: np.dot(COMPASS[w], beside)): form}
+    return {"both" if route["direction"] == "both" else "right": form}
 
 
 def routes():

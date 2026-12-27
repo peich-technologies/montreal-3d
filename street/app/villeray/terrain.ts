@@ -1,6 +1,7 @@
 import * as T from "three";
 import { atOnce, type Chore } from "./chores.ts";
 import { cellsOf, middleOf, step, type Heights } from "./grid.ts";
+import { fade, fine, outline } from "./rim.ts";
 
 const span = 32;
 
@@ -115,3 +116,44 @@ export function* laidTerrain(heights: Heights): Chore<T.BufferGeometry[]> {
   return tiles;
 }
 export const terrainTiles = (heights: Heights) => atOnce(laidTerrain(heights));
+
+/**
+ * Has the ground end along the outline of its part of the city, where the plain city takes over,
+ * instead of with whole cells. Gives what tells it how far inside each corner lies.
+ */
+export function endAtRim(material: T.Material, heights: Heights) {
+  const [columns, rows] = cellsOf(heights);
+  const rim = new T.DataTexture(new Uint8Array((columns + 1) * (rows + 1)).fill(255), columns + 1, rows + 1, T.RedFormat);
+  rim.unpackAlignment = 1;
+  rim.needsUpdate = true;
+  const compile = material.onBeforeCompile,
+    key = material.customProgramCacheKey();
+  material.addEventListener("dispose", () => rim.dispose());
+  material.customProgramCacheKey = () => `${key}/rim/${columns}/${rows}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.uniforms.rim = { value: rim };
+    shader.vertexShader =
+      "uniform sampler2D rim;\nvarying float inland;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        inland = ( texelFetch( rim, ivec2( vec2( uv.x, 1. - uv.y ) * vec2( ${columns}., ${rows}. ) + .5 ), 0 ).r * 255. - ${outline}. ) / ${fine}.;`,
+      );
+    // Its edge is a little frayed, as no lawn or asphalt ends with a ruler.
+    shader.fragmentShader =
+      "varying float inland;\n" +
+      shader.fragmentShader.replace(
+        "void main() {",
+        `void main() {
+      if ( inland < ${fade[1].toFixed(1)} ) {
+        float frayed = .5 + .25 * sin( groundPoint.x * 2.9 + 2. * sin( groundPoint.y * 1.3 ) ) + .25 * sin( groundPoint.y * 3.7 + 2. * sin( groundPoint.x * 1.7 ) );
+        if ( inland < mix( ${fade[0].toFixed(1)}, ${fade[1].toFixed(1)}, frayed ) ) discard;
+      }`,
+      );
+  };
+  return (numbers: Uint8Array) => {
+    (rim.image.data as Uint8Array).set(numbers);
+    rim.needsUpdate = true;
+  };
+}

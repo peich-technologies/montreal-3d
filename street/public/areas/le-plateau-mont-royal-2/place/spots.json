@@ -1,0 +1,24 @@
+{
+  "explore": [
+    {
+      "name": "Parc Jeanne-Mance",
+      "x": 409,
+      "z": 324,
+      "scale": 480
+    },
+    {
+      "name": "",
+      "x": -946,
+      "z": -1098,
+      "scale": 200
+    },
+    {
+      "name": "Champ-des-Possibles",
+      "x": -633,
+      "z": -1126,
+      "scale": 190
+    }
+  ],
+  "also": [],
+  "about": []
+}

@@ -167,50 +167,46 @@ export function roofY(b: Roof, [x, z]: Point) {
       )
     : b.h;
 }
-function normalize(text: string) {
+/** A name without what people write in different ways: accents, capitals, hyphens, short forms and the endings of numbers. */
+export function normalize(text: string) {
   return text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[-’']/g, " ")
-    .replace(/\b(av|boul|ch)(?:enue|evard|emin)\b\.?|\b(av|boul|ch)\./g, "$1$2");
+    .replace(/\b(av|boul|ch)(?:enue|evard|emin)\b\.?|\b(av|boul|ch)\./g, "$1$2")
+    .replace(/\b1(?:ere|st)\b/g, "1re")
+    .replace(/\b(\d+)(?:i?eme|nd|rd|th)\b/g, "$1e")
+    .replace(/\bst(e?)\b\.? *(?=\S)/g, "saint$1 ");
 }
-export function search<T extends { name: string }>(rows: T[], text: string) {
+/**
+ * The rows that hold every word asked for, those that are just that first. A word counts from its
+ * beginning ("est" is not in "Ouest"), and from its middle only where nothing else is found.
+ */
+export function search<T extends { name: string }>(rows: readonly T[], text: string, most = 8) {
   const query = normalize(text.trim());
   const keys = query.split(/\s+/);
   const numbers = keys.filter((k) => /^\d+$/.test(k));
   const exact: T[] = [];
   const results: T[] = [];
+  const within: T[] = [];
   for (const row of rows) {
     const s = normalize(row.name);
     const range = s.match(/^(\d+)–(\d+)/);
-    if (
-      keys.every(
-        (k) =>
-          s.includes(k) ||
-          (range &&
-            +k >= +range[1] &&
-            +k <= +range[2] &&
-            (+k - +range[1]) % 2 === 0),
-      )
-    ) {
-      const civic = s.match(/^([0-9]+)/)?.[1];
-      const priority =
-        s === query ||
-        numbers.some(
-          (k) =>
-            civic === k ||
-            (range &&
-              +k >= +range[1] &&
-              +k <= +range[2] &&
-              (+k - +range[1]) % 2 === 0),
-        );
-      if (priority) exact.push(row);
-      else if (results.length < 8) results.push(row);
-    }
-    if (exact.length === 8) break;
+    const covers = (k: string) => range && +k >= +range[1] && +k <= +range[2] && (+k - +range[1]) % 2 === 0;
+    if (!keys.every((k) => s.includes(k) || covers(k))) continue;
+    const civic = s.match(/^([0-9]+)/)?.[1];
+    if (s === query || numbers.some((k) => civic === k || covers(k))) exact.push(row);
+    else if (keys.every((k) => covers(k) || begins(s, k))) results.length < most && results.push(row);
+    else if (within.length < most) within.push(row);
+    if (exact.length === most) break;
   }
-  return [...exact, ...results].slice(0, 8);
+  return (exact.length || results.length ? [...exact, ...results] : within).slice(0, most);
+}
+/** Whether a word of a text begins with some letters. */
+function begins(text: string, letters: string) {
+  for (let at = text.indexOf(letters); at >= 0; at = text.indexOf(letters, at + 1)) if (!at || !/[a-z0-9]/.test(text[at - 1])) return true;
+  return false;
 }
 export function facades(b: Roof): Face[] {
   if (b.faces?.length) return b.faces;

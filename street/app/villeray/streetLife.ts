@@ -25,6 +25,7 @@ import { signalLamps } from "./bustle/lamps";
 import { shining } from "./driving/faults";
 import { aimBeams, bicycleLamps, carLights, type Lit } from "./carLights";
 import { cityLamps } from "./cityLamps";
+import type { Lamp } from "./lampField";
 import { abroad } from "./hours";
 import { viewScale, type Crossings } from "./crossings";
 import type { Drivable } from "./driving/town";
@@ -211,7 +212,8 @@ export function streetLife(
         changed(true);
       })
       .catch((e) => {
-        if (!signal.aborted) console.warn("Street works unavailable", e);
+        // One that went away in the meantime needs none.
+        if (!signal.aborted && sides.has(side)) console.warn("Street works unavailable", e);
       });
   }
   const aside = (e: unknown) => {
@@ -282,6 +284,32 @@ export function streetLife(
     left = numbers.filter((n) => busy.has(n));
     cars?.remove(numbers.filter((n) => !busy.has(n)));
   }
+  let ready = () => {};
+  /** The fleet, once the first part of the city has brought it. */
+  const stabled = new Promise<void>((done) => (ready = done));
+  /**
+   * Parks cars that belong to no part of the city that stands in detail, as soon as there is a fleet.
+   * Gives a way to take some of them away again.
+   */
+  function parkBeyond(list: Car[]) {
+    const kept = new Map<Car, number | undefined>(list.map((car) => [car, undefined]));
+    void stabled.then(() => {
+      if (signal.aborted) return;
+      const waiting = [...kept.keys()];
+      cars!.add(waiting).forEach((n, k) => kept.set(waiting[k], n));
+      touched = "";
+      arrange();
+    });
+    return (which: (car: Car) => boolean) => {
+      const gone: number[] = [];
+      for (const [car, n] of kept) {
+        if (!which(car)) continue;
+        kept.delete(car);
+        if (n !== undefined) gone.push(n);
+      }
+      if (gone.length) clearAway([...left, ...gone]);
+    };
+  }
   /** Gives cars their numbers in the city. The first bring the fleet along. */
   async function park(list: Car[]) {
     if (!fetching) {
@@ -292,6 +320,7 @@ export function streetLife(
       signal.throwIfAborted();
       group.add(...parts);
       cars = made;
+      ready();
       arrange();
       return { cars: made, numbers: list.map((_, n) => n) };
     }
@@ -377,6 +406,12 @@ export function streetLife(
     /** Keeps the sight clear from where a walker is set down to the front they came for. */
     land(at: Point, front?: [Point, Point]) {
       landed = clearing(at, front, eye);
+    },
+    parkBeyond,
+    /** Lights the lamps of streets that are on no detailed map. Gives a way to put them out. */
+    lightBeyond(lamps: Lamp[]) {
+      const { leave } = lit.join(lamps, [], true);
+      return leave;
     },
     /** The cars of the whole city, once they are there. */
     street: () => (cars && { fleet: cars.fleet }),
@@ -595,7 +630,9 @@ export function streetLife(
       return honks.map(({ kind, slot, x, z }) => ({ id: slot, x, z, bell: kind === "bicycle" }));
     },
     /** Rolls out the light of the street lamps around the viewer. Says whether more of it shows. */
-    lightUp: (x: number, z: number, most: number) => lit.follow(x, z, most),
+    lightUp: (x: number, z: number, most: number, away: number) => lit.follow(x, z, most, away),
+    /** Whether some of that light is still missing. */
+    unlit: () => lit.waiting(),
     /** Fewer people and cars are about late at night. */
     keepHours(hour: number) {
       const share = abroad(hour);

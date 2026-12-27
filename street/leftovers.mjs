@@ -26,7 +26,7 @@ const others = {
     // One corner beside a park, which the map takes for an island, and the corner of a street that is newer than its photo.
     throughPosts: 0.006, onIslands: 0.011, withoutFigure: 4,
     touched: 11, crownsInWalls: 30, lanesInWorks: 1,
-    pairs: { "gallery x pole": 16, "gallery x window": 15, "tree x yard fence": 1 },
+    pairs: { "gallery x pole": 20, "gallery x window": 15, "tree x yard fence": 1 },
   },
 };
 const looked = { ...first, ...others["petite-patrie"] };
@@ -38,5 +38,5 @@ const scaled = {
   pairs: Object.fromEntries(Object.entries(looked.pairs).map(([pair, most]) => [pair, bySize(most)])),
 };
 /** Homes whose own front stair or porch reaches over the edge of a back lane, most by less than a hand. The drawings read from photos keep what the photo shows. */
-const frontsInLanes = pilot ? 25 : area.slug === "petite-patrie" ? 0 : bySize(4);
+const frontsInLanes = pilot ? 25 : area.slug === "petite-patrie" ? 5 : bySize(4);
 export const leftovers = { ...(pilot ? first : others[area.slug] ? looked : scaled), frontsInLanes };

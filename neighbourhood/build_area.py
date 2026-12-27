@@ -237,7 +237,8 @@ class Build:
 
     def due(self, step):
         """Whether a step has to run, as far as the steps before it are done."""
-        if any((maker := self.writer(step, p)) and maker.name not in self.done for p in step.reads):
+        # An earlier version of a step may have left fewer files.
+        if any((maker := self.writer(step, p)) and len(self.done.get(maker.name, {}).get("files", [])) <= maker.writes.index(p) for p in step.reads):
             return True
         last = self.done.get(step.name)
         return not last or last["key"] != self.key(step) or not all(self.kept(step, p).exists() for p in step.writes)

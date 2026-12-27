@@ -322,6 +322,12 @@ def sources(root, keys):
     return found
 
 
+def credited(text):
+    """The photos that the credits already name for homes of this reader, each with its contributor."""
+    found = re.findall(r"pKey=(\d+)&focus=photo(?: (.+))?", text.partition(CREDIT)[2])
+    return {i: by or CITY for i, by in found}
+
+
 def attribution(text, streets, ids):
     """Credit the photographers. `ids` maps each photo to its contributor."""
     if not ids or not all(i.isdigit() for i in ids):
@@ -513,6 +519,10 @@ def release(streets, refused=()):
     for d in current:
         if d["roof"] in groups:
             groups[d["roof"]].append(d)
+    if stay := [d for d in current if d.get("read")]:
+        # The credits do not say which photo shows which home, so all earlier ones stay with the homes that stay.
+        ids = credited(credits()) | ids
+        names = list(dict.fromkeys(names + [d["name"].partition(" ")[2] for d in stay]))
     for roof, rows in groups.items():
         # A mapped balcony cover stands before the walls, so such a roof keeps its outline.
         if not roofs[roof].get("pitch") and not any("projection" in d for d in rows):

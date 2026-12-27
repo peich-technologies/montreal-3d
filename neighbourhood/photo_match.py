@@ -13,13 +13,18 @@ POINTS = 1500
 MATCHED = 8
 
 
+def device():
+    import torch
+
+    return "mps" if torch.backends.mps.is_available() else "cpu"
+
+
 @lru_cache(1)
 def networks():
-    import torch
     from lightglue import ALIKED, LightGlue
 
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
-    return ALIKED(max_num_keypoints=POINTS).eval().to(device), LightGlue(features="aliked").eval().to(device), device
+    chip = device()
+    return ALIKED(max_num_keypoints=POINTS).eval().to(chip), LightGlue(features="aliked").eval().to(chip), chip
 
 
 def release():
@@ -33,10 +38,10 @@ def release():
 def features(image):
     import torch
 
-    extract, _, device = networks()
+    extract, _, chip = networks()
     pixels = torch.from_numpy(cv.cvtColor(image, cv.COLOR_BGR2RGB)).permute(2, 0, 1).float() / 255
     with torch.no_grad():
-        return extract.extract(pixels.to(device), resize=None)
+        return extract.extract(pixels.to(chip), resize=None)
 
 
 def pairs(reference, other):

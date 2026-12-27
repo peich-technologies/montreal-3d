@@ -1,19 +1,21 @@
 /** Materials of the light layer. One for all buildings and decks, one for the ground of each tile, one for its trees. */
 import * as T from "three";
 import "../cityLights.ts";
+import { stuffs } from "./dressing.ts";
 import type { Shape } from "./shapes.ts";
 import type { Tile } from "./tiles.ts";
 import type { Plan } from "./shapes.ts";
 
 /** Brick, stone, siding and glass, as light itself: `buildings.py` stores the number. */
 const walls = [
-  "#6d4439", "#7b5a49", "#624a41", "#978469", "#4b3c37", "#87847c", "#a19a8d", "#978369", "#aba087", "#b2afa5",
-  "#4a4a4c", "#908d86", "#aaa79e", "#52636e", "#343b41", "#586b67", "#959a9c", "#846760", "#8c614a",
+  "#63463e", "#71594d", "#5c4a43", "#8f816b", "#4b3c37", "#87847c", "#a19a8d", "#8f826e", "#a69d89", "#b2afa5",
+  "#4a4a4c", "#908d86", "#aaa79e", "#52636e", "#343b41", "#586b67", "#959a9c", "#7e6863", "#80614f",
 ]; // prettier-ignore
 const roofs = ["#7d7a73", "#4b4a49", "#c3c1ba", "#6a6865", "#66564a", "#3d3c3d", "#5f8a78", "#8b9092", "#55585c", "#9a958a"];
 const list = (colours: string[]) =>
   colours.map((c) => new T.Color(c)).map(({ r, g, b }) => `vec3(${[r, g, b].map((v) => v.toFixed(4))})`).join();
 
+const glsl = (n: number) => n.toFixed(1);
 const noise = /* glsl */ `
 float dot2( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float patchy( vec2 p ) {
@@ -36,6 +38,7 @@ export function buildingLook(snow: { value: number }) {
 varying vec3 wallTone, roofTone;
 varying vec4 cut, frame, own;
 varying vec2 at_, flatAt;
+varying float trade;
 const vec3 walls[ ${walls.length} ] = vec3[]( ${list(walls)} );
 const vec3 roofs[ ${roofs.length} ] = vec3[]( ${list(roofs)} );
 const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 ), vec3( .3, .29, .27 ) );
@@ -43,7 +46,7 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         /* glsl */ `#include <begin_vertex>
-        float kind = mod( look.x, 16. ), faces = floor( look.x / 16. );
+        float kind = mod( look.x, 16. ), faces = mod( floor( look.x / 16. ), 4. );
         float seed = fract( normal.w_ * .618034 );
         float wide = run.y * .1, tall = run.w * .1, up = run.z * .1 - 10.;
         at_ = vec2( run.x * .1, up );
@@ -75,6 +78,7 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
         cut = vec4( along / bays, plan.y, bays, floors );
         frame = vec4( min( plan.z, cut.x * .47 ), plan.w, open_, street );
         own = vec4( kind, seed, tall, faces );
+        trade = step( 64., look.x );
         if ( tall < .05 && faces < .5 ) {
           // Not a building but a bridge.
           own.w = 4.;
@@ -89,6 +93,7 @@ const vec3 decks[ 4 ] = vec3[]( vec3( .075 ), vec3( .08 ), vec3( .13, .115, .1 )
 varying vec3 wallTone, roofTone;
 varying vec4 cut, frame, own;
 varying vec2 at_, flatAt;
+varying float trade;
 vec3 seenIn = vec3( 0. );
 vec2 within( vec2 p, vec2 reach, vec2 px ) { return clamp( ( min( p + px * .5, reach ) - max( p - px * .5, -reach ) ) / px, 0., 1. ); }
 float box( vec2 p, vec2 reach, vec2 px ) { vec2 w = within( p, reach, px ); return w.x * w.y; }
@@ -99,6 +104,12 @@ ${noise}` +
           /* glsl */ `
         vec2 px = max( fwidth( at_ ), vec2( 1e-4 ) );
         float kind = floor( own.x + .5 ), seed = own.y, tall = own.z;
+        if ( nightNow.x > 0. ) {
+          // Street lamps light the fronts before them up to where they hang, a yard gets little of it, and a bridge has its own.
+          vec3 outward = ( vec4( normalize( vNormal ), 0. ) * viewMatrix ).xyz;
+          if ( own.w > 3.5 ) streetLight = vec3( 0., .4, 0. );
+          else if ( own.w < 2.5 ) streetLight = ( outward * .24 + vec3( 0., .12, 0. ) ) * mix( .15, 1., frame.w ) * ( 1. - smoothstep( 5., 9.5, at_.y ) );
+        }
         if ( own.w > 3.5 ) diffuseColor.rgb = mix( wallTone, vec3( .74, .79, .85 ), snow * .5 * step( kind, 3.5 ) );
         else if ( own.w > 2.5 ) {
           float wide = length( fwidth( flatAt ) ), near = 1. - smoothstep( .15, 1.2, wide );
@@ -122,7 +133,7 @@ ${noise}` +
           if ( kind == 9. ) shown *= street;
           if ( ground_ > .5 && street > .5 && inside_ > .5 ) {
             float middle = kind == 0. || kind == 1. || kind == 10. ? floor( seed * cut.z ) : floor( cut.z * .5 );
-            bool shops = kind == 5. || kind == 10. && seed > .45 || kind == 4. || kind == 2. && seed > .8;
+            bool shops = trade > .5 || kind == 5. || kind == 4.;
             if ( kind == 9. || kind == 6. && column < .4 || kind == 1. && cut.z > 2.5 && abs( cell.x - ( middle < 1. ? cut.z - 1. : 0. ) ) < .5 && seed > .3 ) {
               // A door for cars or lorries.
               half_ = vec2( min( cut.x * .46, 1.45 ), min( cut.y * .42, kind == 6. ? 1.9 : 1.08 ) );
@@ -191,13 +202,15 @@ ${noise}` +
           diffuseColor.rgb = mix( wall, mix( mix( front, room_, open_ * shown ), plain, far_ ), max( shown, far_ * inside_ ) );
           if ( street > .5 && frame.z > .5 ) {
             // Balconies: a slab and a rail before every other bay of the upper storeys.
+            // Close by the real ones stand there: see dressing.ts.
+            float drawn = kind == 3. ? 1. : smoothstep( .12, .3, px.y );
             bool some = kind == 0. && cut.w > 1.5 && cut.w < 4.5 && seed > .25 && column < .6 || kind == 2. && column < .5 || kind == 3. && column < .72;
             if ( some && cell.y > .5 && inside_ > .5 ) {
               float foot = q.y - cell.y * cut.y;
               slab = within( vec2( foot - .06 ), vec2( .09 ), px ).y;
               rail = within( vec2( foot - .62 ), vec2( .48 ), px ).y * ( kind == 0. ? .55 * ( .4 + .6 * step( .72, fract( at_.x / .13 ) ) ) : .8 );
               vec3 iron = kind == 0. ? vec3( .035 ) : mix( vec3( .45, .44, .42 ), vec3( .16, .2, .22 ), step( .5, seed ) );
-              diffuseColor.rgb = mix( mix( diffuseColor.rgb, iron, rail * mix( 1., .6, far_ ) ), vec3( .3, .29, .27 ), slab * mix( 1., .4, far_ ) );
+              diffuseColor.rgb = mix( mix( diffuseColor.rgb, iron, drawn * rail * mix( 1., .6, far_ ) ), vec3( .3, .29, .27 ), drawn * slab * mix( 1., .4, far_ ) );
             }
             // A cornice along the top of old fronts, and the sign over shop windows.
             if ( kind == 0. || kind == 10. ) {
@@ -205,10 +218,16 @@ ${noise}` +
               float under = within( vec2( tall - .66 - at_.y ), vec2( .08 ), px ).y;
               diffuseColor.rgb = mix( diffuseColor.rgb, stone * .9, top * step( .3, fract( seed * 11. ) ) ) * ( 1. - .45 * under );
             }
-            if ( kind == 5. ) {
-              float sign_ = within( vec2( min( cut.y, 4.2 ) - .45 - at_.y ), vec2( .38 ), px ).y;
-              vec3 paint_ = .5 + .5 * cos( 6.28318 * ( floor( at_.x / 9. ) * .37 + seed + vec3( 0., .33, .67 ) ) );
-              diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .3 ), paint_ * .4, .6 ), sign_ );
+            if ( trade > .5 || kind == 5. ) {
+              // A band over the shop windows: dark, light or in a colour, with something written on it.
+              float across = floor( at_.x / 9. ), pick = dot2( vec2( across, seed * 37. ) );
+              vec2 on = vec2( at_.x - ( across + .5 ) * 9., min( cut.y, 4.2 ) - .4 - at_.y );
+              float sign_ = within( on.yy, vec2( .34 ), px ).y;
+              vec3 hue = .5 + .5 * cos( 6.28318 * ( pick * 3.1 + vec3( 0., .33, .67 ) ) );
+              vec3 board = pick < .35 ? vec3( .035 ) : pick < .6 ? vec3( .42, .41, .38 ) : mix( vec3( .1 ), hue * .22, .7 );
+              float letters = step( .3, dot2( vec2( floor( at_.x / .3 ), across + seed ) ) ) * step( .22, fract( at_.x / .3 ) ) * box( on, vec2( 1.2 + 1.6 * fract( pick * 7. ), .16 ), px );
+              board = mix( board, pick < .35 || pick > .6 ? vec3( .55, .53, .48 ) : vec3( .04 ), letters * ( 1. - smoothstep( .05, .2, px.x ) ) );
+              diffuseColor.rgb = mix( diffuseColor.rgb, board, sign_ );
             }
           }
           if ( kind == 4. ) diffuseColor.rgb = mix( diffuseColor.rgb, wallTone * .9, .3 * within( vec2( q.y - cell.y * cut.y ), vec2( .3 ), px ).y );
@@ -229,15 +248,17 @@ export function geometryOf(shape: Shape) {
   if (shape.look) {
     geometry.setAttribute("ownSeed", new T.InterleavedBufferAttribute(facing, 1, 3));
     geometry.setAttribute("look", new T.BufferAttribute(shape.look, 4));
-    geometry.setAttribute("run", new T.BufferAttribute(shape.run!, 4));
+    if (shape.run) geometry.setAttribute("run", new T.BufferAttribute(shape.run, 4));
   }
   geometry.setIndex(new T.BufferAttribute(shape.index, 1));
   return geometry;
 }
 
-/** The colours of the ground, sharpened from the small picture that `paint` makes. */
-export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: number }, leaves?: T.Texture) {
-  const material = new T.MeshLambertMaterial();
+/** The colours of the ground, sharpened from the small picture that `paint` makes. `leaves` holds the share of
+ * each square under trees in its red and, where no buildings are drawn, the share under roofs in its green. */
+export function groundLook(cover: T.Texture, { size, finer }: Plan, snow: { value: number }, leaves?: T.Texture) {
+  // It goes on a little way below the detailed ground, which gives way to it at its rim and hides it elsewhere.
+  const material = new T.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
   // three.js tells programs apart by the text of the function below, which is the same with and without leaves.
   material.customProgramCacheKey = () => (leaves ? "ground under leaves" : "ground");
   material.onBeforeCompile = (shader) => {
@@ -245,6 +266,8 @@ export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: numb
       cover: { value: cover },
       leaves: { value: leaves ?? null },
       extent: { value: new T.Vector2(...size) },
+      // Only the finest tiles have lamps of their own.
+      counted: { value: finer ? 0 : 1 },
       snow,
     });
     shader.vertexShader =
@@ -257,9 +280,16 @@ export function groundLook(cover: T.Texture, { size }: Plan, snow: { value: numb
       /* glsl */ `uniform sampler2D cover, leaves;
 uniform float snow;
 uniform vec2 extent;
+uniform float counted;
 varying vec2 spot, place;
-float wet = 0.;
-${noise}` +
+float wet = 0., spark = 0.;
+${noise}
+// How much of a place is street, in the picture made so many times coarser.
+float streetAt( vec2 at, float level ) {
+  vec3 c = textureLod( cover, at, level ).rgb;
+  return c.r * ( 1. - c.b ) * ( 1. - .6 * c.g );
+}
+` +
       shader.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -278,20 +308,40 @@ ${noise}` +
         // Turned, so that the squares of the noise do not weave a cloth.
         vec2 turned = place * mat2( .8, .6, -.6, .8 );
         float broad = patchy( place * .021 ) * .6 + patchy( place * .09 ) * .4, fine = .3 + .4 * ( patchy( turned * .9 ) * .5 + patchy( place * 3.1 ) * .5 );
-        vec3 grass = mix( vec3( .066, .084, .032 ), vec3( .1, .108, .048 ), broad ) * mix( 1., .75 + .5 * fine, near );
+        vec3 grass = mix( vec3( .051, .084, .03 ), vec3( .077, .107, .045 ), broad ) * mix( 1., .75 + .5 * fine, near );
         // Between houses lie lawns, drives, sheds and what grows.
         float worn = smoothstep( .35, .8, patchy( turned * .16 + 7. ) * .6 + patchy( place * .047 ) * .4 );
         vec3 garden = mix( grass * .92, vec3( .16, .15, .135 ) * mix( 1., .85 + .3 * fine, near ), .5 * worn );
         vec3 asphalt = vec3( .066, .066, .069 ) * ( .85 + .3 * broad ) * mix( 1., .85 + .3 * fine, near );
         vec3 slab = vec3( .3, .29, .27 ) * ( .88 + .2 * broad ) * mix( 1., .92 + .16 * fine, near );
         vec3 tone = yard * garden + road * asphalt + walk * slab + paved * ( asphalt * 1.35 + .012 ) + park * grass * 1.04 + bare * vec3( .25, .225, .185 ) * ( .8 + .3 * fine ) + path * vec3( .22, .205, .18 );
-        ${leaves ? "tone = mix( tone, vec3( .018, .028, .008 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves ? "tone = mix( tone, vec3( .015, .028, .009 ) * ( .7 + .6 * patchy( place * .12 ) ), ( 1. - snow ) * ( 1. - wet ) * .85 * smoothstep( .05, .8, texture2D( leaves, spot ).r ) );" : ""}
+        ${leaves ? "tone = mix( tone, vec3( .25, .235, .215 ) * ( .8 + .4 * patchy( place * .02 ) ), ( 1. - wet ) * .8 * texture2D( leaves, spot ).g );" : ""}
         // Ploughs clear the streets and the sidewalks, and leave a little of it.
         float cleared = road * .86 + walk * .6 + paved * .7;
         vec3 white = vec3( .72, .77, .84 ) * ( .93 + .1 * broad );
         tone = mix( tone, mix( white, tone * .9 + .05, cleared ), snow * .95 );
         ${leaves ? "tone = mix( tone, vec3( .2, .18, .165 ), snow * ( 1. - wet ) * .5 * smoothstep( .1, .9, texture2D( leaves, spot ).r ) );" : ""}
-        diffuseColor.rgb = mix( tone, mix( vec3( .02, .03, .032 ), vec3( .55, .6, .66 ), snow * .8 ), wet );`,
+        if ( nightNow.x > 0. ) {
+          // The lamps stand along the streets, so their light is the picture of the streets, spread as far as a lamp reaches.
+          float level = log2( max( 8., pixel ) / texel );
+          vec2 wide = 6. / extent;
+          float street = .25 * ( streetAt( spot + wide * vec2( .9, .4 ), level ) + streetAt( spot + wide * vec2( -.4, .9 ), level ) + streetAt( spot - wide * vec2( .9, .4 ), level ) + streetAt( spot - wide * vec2( -.4, .9 ), level ) );
+          // One lamp in each square, and from where no lamp can be told from the next the mean of them all.
+          vec2 square = floor( place / 26. );
+          vec2 off = place - 26. * ( square + .35 + .3 * vec2( dot2( square ), dot2( square + 37. ) ) );
+          float away = length( off );
+          float pool = mix( .36 + 1.45 * exp( -away * away / 34. ) * smoothstep( 9., 5., away ), .52, smoothstep( 5., 16., pixel ) );
+          float lit = smoothstep( .06, .5, street );
+          // From above one also sees the lamps themselves, as points that never get smaller than one of the picture.
+          float head = max( .9, pixel * .8 );
+          spark = lit * smoothstep( .4, 1.6, pixel ) * min( 1., .9 / head ) * exp( -away * away / ( head * head ) );
+          // Where the lamps themselves stand, they light the street, and points and pools of its own would be too many.
+          vec3 here = cameraPosition - ( vec4( vViewPosition, 0. ) * viewMatrix ).xyz;
+          streetLight = vec3( 0., lit * pool * ( 1. - .85 * counted * lampsNear( here ) ), 0. );
+          spark *= 1. - counted;
+        }
+        diffuseColor.rgb = mix( tone, mix( vec3( .02, .03, .032 ), vec3( .5, .56, .63 ), snow * ( .3 + .5 * smoothstep( .3, .7, patchy( place * .006 ) ) ) ), wet );`,
         )
         .replace(
           "#include <opaque_fragment>",
@@ -299,6 +349,59 @@ ${noise}` +
           float grazing = pow( 1. - abs( dot( eye_, normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz ) ) ), 4. );
           float ripple = .92 + .08 * sin( place.x * .021 + 3. * sin( place.y * .013 ) ) * sin( place.y * .027 + 2. * sin( place.x * .017 ) );
           outgoingLight += wet * ( 1. - .75 * snow ) * dayNow.rgb * mix( vec3( .045, .075, .085 ), vec3( .5, .62, .74 ), grazing ) * ripple;
+          outgoingLight += spark * nightNow.x * vec3( 1., .82, .6 );
+          #include <opaque_fragment>`,
+        );
+  };
+  return material;
+}
+
+/** What `dressing` puts along the streets: its colours, the bars of its rails, and its lamps at night. */
+export function dressingLook(snow: { value: number }) {
+  const material = new T.MeshLambertMaterial({ side: T.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.snow = snow;
+    shader.vertexShader =
+      "attribute vec4 look;\nvarying vec3 paint, facing;\nvarying vec3 spot;\nflat varying float stuff;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        paint = look.rgb * look.rgb / 65025.;
+        stuff = look.a;
+        facing = normal;
+        spot = ( modelMatrix * vec4( position, 1. ) ).xyz;`,
+      );
+    shader.fragmentShader =
+      `uniform float snow;\nvarying vec3 paint, facing;\nvarying vec3 spot;\nflat varying float stuff;\n${noise}` +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          /* glsl */ `
+        vec3 tone = paint;
+        if ( stuff == ${glsl(stuffs.rail)} ) {
+          float along = dot( spot.xz, normalize( vec2( - facing.z, facing.x ) ) ) / .12, wide = fwidth( along );
+          // From afar a share of the points is missing, others in each of the pictures that a still view is made of.
+          float haze = dot2( spot.xz * 7.3 + spot.y * 3.1 );
+          if ( wide < .5 ? abs( fract( along ) - .5 ) > .15 : haze > .3 ) discard;
+        }
+        // Paint wears off under wheels.
+        if ( stuff == ${glsl(stuffs.line)} ) tone = mix( tone, vec3( .075 ), .15 + .5 * smoothstep( .35, .8, patchy( spot.xz * 1.7 ) ) );
+        if ( stuff == ${glsl(stuffs.kerb)} ) tone *= .82 + .3 * patchy( spot.xz * .9 );
+        // Snow lies on what looks up, less on what is swept.
+        float lies = smoothstep( .55, .9, facing.y ) * ( stuff == ${glsl(stuffs.line)} ? .75 : stuff == ${glsl(stuffs.kerb)} ? .8 : .95 );
+        diffuseColor.rgb = mix( tone, vec3( .72, .77, .84 ), snow * lies );`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `if ( stuff == ${glsl(stuffs.lamp)} ) totalEmissiveRadiance += vec3( 1., .8, .52 ) * 3. * nightNow.y;`,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          /* glsl */ `if ( stuff == ${glsl(stuffs.glass)} ) {
+            vec3 eye_ = normalize( vViewPosition );
+            float grazing = pow( 1. - abs( dot( eye_, normalize( vNormal ) ) ), 3. );
+            outgoingLight += dayNow.rgb * mix( vec3( .008, .01, .013 ), vec3( .3, .36, .42 ), grazing );
+          }
           #include <opaque_fragment>`,
         );
   };
@@ -308,20 +411,27 @@ ${noise}` +
 /** Half the width of a trunk, in widths of its crown. */
 const trunk = 0.022;
 
-/** A crown that every tree of a tile shares, and the trunk below it. */
-export function crowns(tile: Tile, level: (x: number, z: number) => number, snow: { value: number }, stands: (home: number) => boolean, every = 1) {
-  const round = new T.IcosahedronGeometry(0.5, 1);
+/** The boughs of a tree seen from close by: middle and half the width of each, in widths of the crown. */
+const boughs = [
+  [0, 0.17, 0, 0.31], [0.24, -0.02, 0.06, 0.25], [-0.13, -0.06, 0.22, 0.26], [-0.15, 0.02, -0.2, 0.26], [0.12, -0.13, -0.2, 0.22], [-0.24, -0.16, 0.02, 0.2], [0.1, -0.17, 0.2, 0.21],
+]; // prettier-ignore
+
+/** A crown that every tree of a tile shares, and the trunk below it: one ball, or several boughs when `fine`. */
+export function crowns(tile: Tile, level: (x: number, z: number) => number, snow: { value: number }, stands: (home: number) => boolean, every = 1, fine = false) {
+  const round = new T.IcosahedronGeometry(1, 1);
   const p = round.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    // The same corner always moves the same way, so the crown stays closed.
-    const f = 0.86 + 0.28 * Math.abs(Math.sin(x * 91.7 + y * 47.3 + z * 23.1));
-    p.setXYZ(i, x * f, y * f, z * f);
-  }
-  // Lit as a ball, so that the few faces do not show.
-  const facing: number[] = [];
-  for (let i = 0; i < p.count; i++) facing.push(...new T.Vector3().fromBufferAttribute(p, i).normalize().toArray());
-  const spots = [...(p.array as Float32Array)];
+  const facing: number[] = [],
+    spots: number[] = [];
+  for (const [cx, cy, cz, half] of fine ? boughs : [[0, 0, 0, 0.5]])
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      // The same corner always moves the same way, so the crown stays closed.
+      const f = half * (0.86 + 0.28 * Math.abs(Math.sin(x * 45.8 + y * 23.6 + z * 11.5 + cx * 40)));
+      const at = [cx + x * f, cy + y * f, cz + z * f];
+      spots.push(...at);
+      // Lit as balls, so that the few faces do not show, and the boughs also as parts of the whole.
+      facing.push(...new T.Vector3(...at).normalize().multiplyScalar(fine ? 0.8 : 1).add(new T.Vector3(x, y, z).multiplyScalar(fine ? 1 : 0)).normalize().toArray());
+    } // prettier-ignore
   // The trunk: three faces, thin enough that the shader knows them by that.
   const corner = (k: number) => [trunk * Math.sin((k * Math.PI * 2) / 3), trunk * Math.cos((k * Math.PI * 2) / 3)];
   for (let k = 0; k < 3; k++) {
@@ -349,12 +459,15 @@ export function crowns(tile: Tile, level: (x: number, z: number) => number, snow
       `uniform float snow; varying vec3 leaf; varying float over, wood;\n${noise}` +
       shader.fragmentShader
         .replace("#include <color_fragment>", `#include <color_fragment>
+          float grain = 1. - smoothstep( .05, .25, length( fwidth( leaf ) ) );
+          float clump = .5 + 1.5 * ( ( patchy( leaf.xy * 5.1 + leaf.z * 2.3 ) + patchy( leaf.zy * vec2( 6.3, -6.3 ) + leaf.x * 3.7 ) + patchy( leaf.xz * 7.9 - leaf.y * 4.1 ) ) / 3. - .5 );
           float leaves_ = patchy( leaf.xz * 1.1 + leaf.y * .7 ) * .5 + patchy( leaf.xy * 2.9 + leaf.z ) * .5;
+          leaves_ = mix( leaves_, clamp( .1 + leaves_ * .4 + ( clump - .5 ) * 2.2 + .3, 0., 1.25 ), grain * .8 );
           bool trunk = wood > .99;
           // Twigs stand out of the round edge, and the sky shows between them.
           float edge = abs( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
           float close_ = 1. - smoothstep( .1, .5, length( fwidth( leaf ) ) );
-          if ( ! trunk && close_ > 0. && patchy( leaf.xy * 5.3 + leaf.zx * 3.1 ) * .7 > edge * 1.6 + 1. - close_ ) discard;
+          if ( ! trunk && close_ > 0. && patchy( leaf.xy * 5.3 + leaf.zx * 3.1 ) * .45 + clump * .45 > edge * 1.35 + 1.02 - close_ ) discard;
           // Bare branches let two thirds of the light through: twigs close by, a haze from afar.
           float bare = snow * step( diffuseColor.b, .5 );
           if ( ! trunk && bare > .5 ) {
@@ -362,10 +475,10 @@ export function crowns(tile: Tile, level: (x: number, z: number) => number, snow
             // How far off the middle of a twig lies, in metres.
             vec3 off = abs( thread - .5 ) * length( fwidth( leaf ) ) / max( fwidth( thread ), 1e-5 );
             float twig = min( off.x * .5, min( off.y, off.z * 1.6 ) );
-            float haze = fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) );
+            float haze = dot2( leaf.xz * 7.3 + leaf.y * 3.1 );
             if ( close_ > .5 ? twig > .035 : haze > .2 + .3 * leaves_ ) discard;
           }
-          vec3 green = mix( vec3( .026, .042, .014 ), vec3( .068, .088, .03 ), leaves_ ) * diffuseColor.g;
+          vec3 green = mix( vec3( .021, .042, .014 ), vec3( .053, .087, .031 ), leaves_ ) * diffuseColor.g;
           if ( diffuseColor.b > .5 ) green = mix( vec3( .02, .04, .022 ), vec3( .05, .075, .045 ), leaves_ );
           diffuseColor.rgb = mix( mix( green, vec3( .16, .14, .125 ), bare ), vec3( .7, .75, .82 ), snow * step( .5, diffuseColor.b ) * .6 * smoothstep( .2, .7, over ) );
           if ( trunk ) diffuseColor.rgb = vec3( .085, .068, .055 );

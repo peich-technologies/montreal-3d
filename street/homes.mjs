@@ -60,6 +60,8 @@ const uses = new Map();
 for (const { sections } of typicals({ buildings }, bindDrawings(buildings, common), undefined, undefined, guests).values())
   for (const { model } of sections)
     if (model) uses.set(model.drawing.name, (uses.get(model.drawing.name) ?? 0) + 1);
+// What stands in its own stairs would do so on every home that borrows it.
+for (const d of drawings) if (uses.has(d.name) && tangled(d)) uses.delete(d.name);
 const lenders = new Set(
   [...uses].sort((p, q) => q[1] - p[1]).slice(0, most).map(([name]) => name),
 );

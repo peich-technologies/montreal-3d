@@ -66,6 +66,9 @@ export const startOf = (area: Area): Point => {
   return [area.start[0] + middle[0], area.start[1] + middle[1]];
 };
 
+/** The area someone is in, or was in last, and the name of the place where they are now. */
+export type Whereabouts = { area: Area; name: string };
+
 /** What someone wrote down about an area, apart from its map. Whatever is missing is not there. */
 export type Facts = {
   area: Area;

@@ -181,3 +181,20 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [x] Decide what a crossroads shows to walkers where the city lists no walking signals. A driver's light can stand for the wrong street [at a skewed one](LEARNINGS.md#cloud-build).
 - [x] Turn everyone who waits at a crossing to the other side. One of five looks away at [a quarter of the crossings](LEARNINGS.md#cloud-build), in every area.
 - [ ] Compare the homes whose front stair reaches over [the edge of a back lane](LEARNINGS.md#walkers-lanes-doors) with a photo: 25 in Villeray, 4 in Parc-Extension.
+- [ ] Bring up an area at night without a dark moment. From high up [the second one can stand unlit](LEARNINGS.md#one-lit-city) for a second or two on a slow machine.
+- [ ] Set the camera down in the open when an address in street view points inside a building or below the ground.
+- [ ] Level the streets under the railway in the detailed areas as in the light layer. [Saint-Hubert, Jarry, Crémazie and Saint-Laurent](LEARNINGS.md#island-on-foot) climb over the bank at the edge.
+- [ ] Find parks and landmarks beyond the detailed areas in the search.
+- [ ] Soften the halo of the moon, which ends in a visible circle.
+- [ ] Draw concrete walls and abutments where a street of the light layer passes below a bridge. Banks of grass and sidewalk stand there now.
+
+<a id="island-landmarks"></a>
+## Landmarks of the light layer
+
+The records give a plain block, or nothing, for these. Each needs a shape of its own.
+
+- [ ] Olympic Stadium: the leaning tower, its cables and the opening of the ring.
+- [ ] Biosphère, Saint Joseph's Oratory (copper dome), Mount Royal's cross.
+- [ ] Champlain Bridge (pylon and stays), Jacques-Cartier and Victoria bridges (steel trusses).
+- [ ] Place Ville Marie (cross plan, colour), Farine Five Roses (sign), Clock Tower, Casino.
+- [ ] La Ronde and the Grande Roue, the airport terminal (glass), silos and cranes of the port.

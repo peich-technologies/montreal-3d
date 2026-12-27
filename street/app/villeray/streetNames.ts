@@ -2,7 +2,7 @@ import type { Point } from "./geo";
 
 export type NamedStreet = { name: string; rank: number; lines: Point[][] };
 type Anchor = { line: Point[]; reach: number[]; at: number };
-type Candidates = { name: string; rank: number; anchors: Anchor[] };
+export type Candidates = { name: string; rank: number; anchors: Anchor[] };
 export type Label = {
   name: string;
   rank: number;
@@ -32,6 +32,20 @@ function along({ line, reach }: Anchor, distance: number): Point | undefined {
   const t = (distance - reach[i - 1]) / (reach[i] - reach[i - 1] || 1);
   const [a, b] = [line[i - 1], line[i]];
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+/** The place that a label at an anchor is written around. */
+export const middleOf = (anchor: Anchor) => along(anchor, anchor.at)!;
+
+/** The streets of several maps as those of one, so that a street that runs through more of them is named as often as any other. */
+export function merged(lists: readonly (readonly Candidates[])[]): Candidates[] {
+  const found = new Map<string, Candidates>();
+  for (const { name, rank, anchors } of lists.flat()) {
+    const one = found.get(name);
+    if (one) found.set(name, { name, rank: Math.max(rank, one.rank), anchors: [...one.anchors, ...anchors] });
+    else found.set(name, { name, rank, anchors });
+  }
+  return [...found.values()].filter(({ anchors }) => anchors.length);
 }
 
 // Visit the middle first, then the quarters, so labels keep their place on zoom.

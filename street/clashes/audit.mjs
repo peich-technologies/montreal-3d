@@ -77,6 +77,9 @@ function between(a, b, own) {
   return 0.05;
 }
 
+/** Whether these are the low wall of a yard and the bars set on top of it, by the names of their solids. */
+export const onItsWall = (...names) => names.some((n) => n.endsWith(" low_wall")) && names.some((n) => /_fence$/.test(n));
+
 /** How deep each kind may stand in a building. What hangs on a front begins inside its wall. */
 const inWalls = { tread: 0.35, rail: 0.35, deck: 0.35, porch: 0.35, cooler: 0.5, post: 0.2 };
 const unwalled = new Set(["awning", "cap", "cornice", "window", "door", "bay", "hand", "gallery", "shrub", "bed", "lane fence", "lane hedge", "yard fence", "yard hedge", "fuel shop", "fuel roof", "landmark", "works"]);
@@ -102,6 +105,7 @@ export function audit(lists = placed()) {
   for (const { i, j, deep } of clashes(solids, allowed)) {
     if (isLine(solids.kinds[i]) && isLine(solids.kinds[j]) && !doubled(solids, i, j)) continue;
     const own = solids.owners[i] === solids.owners[j];
+    if (own && onItsWall(solids.names[i], solids.names[j])) continue;
     const who = (k) => (solids.owners[k] === "rear" ? solids.names[k] : solids.owners[k]);
     const [x, , z] = solids.middle(solids.reach(i)[0] < solids.reach(j)[0] ? i : j);
     note(pair(solids.kinds[i], solids.kinds[j]) + (own ? " of one home" : ""), [who(i), who(j)].sort().join(), deep, [solids.names[i], solids.names[j]], [x, z]);

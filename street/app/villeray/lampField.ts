@@ -14,8 +14,25 @@ export const headHeight = 8.6;
 /** Metres from its pole at which nothing is left of a lamp. */
 const reach = 30,
   spillReach = 9;
-/** The map of the whole district lies below the near one: so many points each way, so many metres apart. */
+/** The map of all lamps lies below the near one: so many points each way, at least so many metres apart. */
 export const wide = { size: fieldSize, steps: [8, 7] } as const;
+/** Where the wide map lies and how far apart its points are, so that it holds all of these lamps. */
+export function frameOf(lamps: Iterable<Lamp>): { middle: [number, number]; steps: [number, number] } {
+  let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of lamps) {
+    west = Math.min(west, x);
+    east = Math.max(east, x);
+    north = Math.min(north, z);
+    south = Math.max(south, z);
+  }
+  if (west > east) return { middle: [0, 0], steps: [...wide.steps] };
+  // The light of a lamp reaches beyond its pole.
+  const room = 2 * (reach + 4);
+  return {
+    middle: [Math.round((west + east) / 2), Math.round((north + south) / 2)],
+    steps: [Math.max(wide.steps[0], (east - west + room) / wide.size), Math.max(wide.steps[1], (south - north + room) / wide.size)],
+  };
+}
 
 /** Where the light of a lamp comes from. */
 export function headOf([x, z, heading, tall]: Lamp) {
@@ -190,10 +207,10 @@ export function lampField(
     missing,
     /** Works out one tile, and says at last where in the picture it went. */
     fill,
-    /** More lamps, and other light that always burns, of a part of the city that comes up. */
-    join(lamps: readonly Lamp[], fixed: readonly Spill[] = []) {
+    /** More lamps, and other light that always burns, of a part of the city that comes up. Those that only count `close` by stay out of the wide map. */
+    join(lamps: readonly Lamp[], fixed: readonly Spill[] = [], close = false) {
       for (const lamp of lamps) {
-        all.add(lamp);
+        if (!close) all.add(lamp);
         share(lamp, reach + 3, "lamps");
       }
       for (const row of fixed) share(row, spillReach, "fixed");
@@ -235,10 +252,11 @@ export function lampField(
       }
       return changed.length > 0;
     },
-    /** The map of the whole district around a place, a few lamps at a time. */
-    *survey([mx, mz]: readonly [number, number] = [0, 0]): Chore {
-      const { size, steps } = wide,
-        [dx, dz] = steps,
+    /** The map of all lamps around a place, a few at a time. */
+    *survey([mx, mz]: readonly [number, number] = [0, 0], [dx, dz]: readonly [number, number] = wide.steps): Chore {
+      const { size } = wide,
+        // Points that lie far apart would miss the middle of a pool, so each looks at more than one spot.
+        [across, along] = [dx, dz].map((step) => Math.ceil(step / 8)),
         total = new Float32Array(size * size * 3);
       for (const [n, lamp] of [...all].entries()) {
         const { x, z } = headOf(lamp);
@@ -247,8 +265,10 @@ export function lampField(
         for (let j = Math.max(0, Math.floor(r - reach / dz)); j <= Math.min(size - 1, r + reach / dz); j++)
           for (let i = Math.max(0, Math.floor(c - reach / dx)); i <= Math.min(size - 1, c + reach / dx); i++) {
             sum.fill(0);
-            shed(lamp, mx + (i + 0.5 - size / 2) * dx, mz + (j + 0.5 - size / 2) * dz, sum);
-            for (let k = 0; k < 3; k++) total[(j * size + i) * 3 + k] += sum[k];
+            for (let b = 0; b < along; b++)
+              for (let a = 0; a < across; a++)
+                shed(lamp, mx + (i + (a + 0.5) / across - size / 2) * dx, mz + (j + (b + 0.5) / along - size / 2) * dz, sum);
+            for (let k = 0; k < 3; k++) total[(j * size + i) * 3 + k] += sum[k] / (across * along);
           }
         if (n % 60 === 59) yield;
       }

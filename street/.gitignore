@@ -6,6 +6,7 @@ next-env.d.ts
 *.tsbuildinfo
 .vercel/
 public/district/
+public/island/
 public/areas/*/district/
 public/plots/
 # The light layer of the whole island, made by neighbourhood/island

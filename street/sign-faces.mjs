@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import sharp from "sharp";
 import { files } from "./here.mjs";
+import { layout } from "./layout.mjs";
 import { longestName, nameLines, plate, plateParts } from "./app/villeray/nameplates.ts";
 import { busParts } from "./app/villeray/busSign.ts";
 
@@ -379,27 +380,20 @@ await face(
 
 // ---- The sheet -------------------------------------------------------------------------------
 
-let x = 0,
-  y = 0,
-  shelf = 0;
 const areas = {},
   layers = [];
-for (const f of [...faces].sort((a, b) => b.h - a.h || a.name.localeCompare(b.name))) {
-  const [w, h] = [f.w + pad * 2, f.h + pad * 2];
-  if (x + w > sheet) [x, y, shelf] = [0, y + shelf, 0];
-  shelf = Math.max(shelf, h);
-  if (y + h > sheet) throw new Error(`${f.name} finds no room on the sheet`);
+const laid = layout(faces.map((f) => ({ ...f, face: f, w: f.w + pad * 2, h: f.h + pad * 2 })), sheet);
+for (const { face: f, x, y } of laid) {
   layers.push({ input: f.data, left: x, top: y });
   areas[f.name] = {
     area: [x + pad, y + pad, f.w, f.h].map((v) => +(v / sheet).toFixed(6)),
     size: f.size.map((v) => +v.toFixed(4)),
     ...(f.shape === "plate" ? {} : { shape: f.shape }),
   };
-  x += w;
 }
 const whole = await sharp({ create: { width: sheet, height: sheet, channels: 3, background: "#777" } }).composite(layers).png().toBuffer();
 const painted = await sharp(whole).linear(outdoors, 0).png().toBuffer();
 for (const [name, size] of [["faces", sheet], ["faces-phone", 1448]])
   await sharp(painted).resize(size, size).webp({ quality: 90, effort: 6 }).toFile(fileURLToPath(new URL(`signs/${name}.webp`, files)));
 writeFileSync(new URL("signs/faces.json", files), JSON.stringify(areas));
-console.log(`${faces.length} faces, ${Math.round(((y + shelf) / sheet) * 100)} percent of the sheet`);
+console.log(`${faces.length} faces, ${Math.round((Math.max(...laid.map((f) => f.y + f.h)) / sheet) * 100)} percent of the sheet`);

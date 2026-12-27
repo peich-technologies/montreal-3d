@@ -15,7 +15,7 @@ import { cornersOf } from "./corners";
 import type { NamedStreet } from "./streetNames";
 import { frontHeight, search, type Place, type Point } from "./geo";
 import { frontDoor, linkTo } from "./landing";
-import { areaOf, areas, plotOf, shown, startOf, type Area } from "./place";
+import { areaOf, areas, plotOf, shown, startOf, type Area, type Whereabouts } from "./place";
 import { unpacked } from "./unpacked";
 import { gazeNow } from "./driving/gaze";
 import Afoot from "./onfoot/Afoot";
@@ -549,8 +549,12 @@ export default function Viewer() {
   const losses = useRef(0);
   // The area someone is in, and those that stand on the page.
   const [area, settleIn] = useState(areas[0]);
+  // What the place is called where they are, which may be a borough around the areas.
+  const [here, call] = useState(areas[0].name);
   const [there, stand] = useState<readonly Area[]>([]);
   const [abroad, lookAbroad] = useState<Abroad[]>([]);
+  // Whether the streets of the rest of the city can be searched.
+  const [, learnt] = useState(false);
   const [covered, cover] = useState(true);
   // Where the car stood when the graphics chip was lost.
   const seat = useRef<Point>(undefined);
@@ -566,10 +570,11 @@ export default function Viewer() {
     const resumed = kept && areaOf(new URL(kept.address, location.href).search) === areaOf(location.search) ? kept : undefined;
     const here = areaOf(location.search);
     settleIn(here);
+    call(here.name);
     delete root.dataset.elsewhere;
     // Next writes the title of the page itself, now or a little later.
-    const entitle = (place = here) => {
-      if (place !== areas[0] || attempt || place !== here) document.title = `Montréal 3D · ${place.name}`;
+    const entitle = (place: Pick<Area, "name"> = here) => {
+      if (place.name !== areas[0].name || attempt || place !== here) document.title = `Montréal 3D · ${place.name}`;
     };
     entitle();
     const waiting = seat.current ?? (!resumed && frontDoor(location) ? startOf(here) : undefined);
@@ -582,10 +587,11 @@ export default function Viewer() {
     canvas.current!.addEventListener(
       "place",
       (e) => {
-        const { detail } = e as CustomEvent<Area>;
-        settleIn(detail);
+        const { detail } = e as CustomEvent<Whereabouts>;
+        call(detail.name);
         entitle(detail);
-        history.replaceState(history.state, "", linkTo(detail, location.href));
+        settleIn(detail.area);
+        if (areaOf(location.search) !== detail.area) history.replaceState(history.state, "", linkTo(detail.area, location.href));
       },
       { signal },
     );
@@ -763,14 +769,14 @@ export default function Viewer() {
   const results = query.trim()
     ? [...(scene?.corners(query) ?? []), ...search(scene?.rows ?? [], query)]
     : [...explore, ...(scene?.samples ?? [])];
-  // Streets of the other areas, with the number that was asked for.
+  // Houses and corners of the other areas. Their streets are found with all others of the island.
   const [, number = "", wanted = ""] = query.trim().match(/^(\d+\S*\s+)?(.*)$/) ?? [];
   const elsewhere =
     wanted.length > 2
       ? abroad.filter(({ area }) => !there.includes(area)).flatMap(({ area, streets }) =>
           [
             ...cornersOf(streets, query).map(({ name }) => ({ area, name })),
-            ...search(streets, wanted).map(({ name }) => ({ area, name: number + name })),
+            ...(number ? search(streets, wanted).map(({ name }) => ({ area, name: number + name })) : []),
           ].slice(0, 4),
         )
       : [];
@@ -786,6 +792,22 @@ export default function Viewer() {
       lookAbroad(found.flatMap((f) => (f.status === "fulfilled" ? f.value : []))),
     );
   }, [panel, there]);
+  useEffect(() => {
+    if (panel === "search") scene?.learnStreets().then(() => learnt(true), () => {});
+  }, [panel, scene]);
+  const beyond = query.trim() ? (scene?.soughtBeyond(query) ?? []) : [];
+  // The street that was asked for comes before the shops on it.
+  const streets = beyond.filter(({ asked }) => asked).slice(0, 4),
+    others = beyond.filter((place) => !streets.includes(place));
+  const placed = (found: typeof beyond) =>
+    found.map((p) => (
+      <button key={p.where + p.name} className={s.result} onClick={() => jump(p)}>
+        <span>
+          {p.name} <small>{p.where}</small>
+        </span>
+        <Icon id="arrow" />
+      </button>
+    ));
   /** Goes to an address in another area. */
   const travel = (to: Area, name: string) => {
     const url = new URL(linkTo(to, location.href));
@@ -863,8 +885,8 @@ export default function Viewer() {
         </svg>
         <div>
           <h1>Montréal 3D</h1>
-          <small data-long={area.name.length > 10 || undefined}>
-            <span className={s.here}>{area.name}</span> <Clock canvas={canvas} scene={scene} />
+          <small data-long={here.length > 10 || undefined}>
+            <span className={s.here}>{here}</span> <Clock canvas={canvas} scene={scene} />
           </small>
         </div>
       </div>
@@ -982,10 +1004,12 @@ export default function Viewer() {
                 value={query}
                 onChange={(e) => write(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && results[0]) jump(results[0]);
+                  const first = streets[0] ?? results[0] ?? (elsewhere.length ? undefined : others[0]);
+                  if (e.key === "Enter" && first) jump(first);
                 }}
               />
               <small>{query ? "Matches" : "Places to explore"}</small>
+              {placed(streets)}
               {results.map((p, i) => (
                 <div key={i}>
                   {!query && i === explore.length && (
@@ -1007,7 +1031,8 @@ export default function Viewer() {
                   <Icon id="arrow" />
                 </button>
               ))}
-              {!results.length && !elsewhere.length && (
+              {placed(others)}
+              {!results.length && !elsewhere.length && !beyond.length && (
                 <p>Try just the street name or civic number.</p>
               )}
             </>
@@ -1242,7 +1267,7 @@ export default function Viewer() {
           <h2>{tree.name}</h2>
           <em>{tree.latin}</em>
           <p>
-            Recorded trunk diameter <strong>{tree.diameter} cm</strong>
+            {tree.diameter === undefined ? "Trunk not measured" : <>Recorded trunk diameter <strong>{tree.diameter} cm</strong></>}
             {tree.planted ? " · Planted " + tree.planted : ""}
           </p>
           <div className={s.figures}>
@@ -1265,7 +1290,7 @@ export default function Viewer() {
             .{" "}
             {tree.canopy
               ? "Estimates include the 2015 canopy survey."
-              : "Size estimated from the tree type and trunk diameter."}
+              : `Size estimated from the tree type${tree.diameter === undefined ? "" : " and trunk diameter"}.`}
           </p>
           <div className={s.actions}>
             <button

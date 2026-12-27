@@ -64,6 +64,17 @@ https://polyhaven.com/a/wood_chip_path
 https://polyhaven.com/a/grey_stone_path
 https://polyhaven.com/a/concrete_pavers
 
+The island beyond the detailed neighbourhoods (public/island)
+Ville de Montréal, CC BY 4.0: outlines of roofs (2016), assessment lots with their year, use, storeys and
+homes, streets, sidewalks, parks, public trees, quarters and limits, and the 2015 laser survey of roofs,
+ground and leaves. https://donnees.montreal.ca
+© OpenStreetMap contributors, ODbL 1.0: buildings of the municipalities, water, bridges, rails, paths and
+parking lots, by the extract of BBBike of 19 December 2026. The files are a database derived from it and
+are offered under the same licence. https://www.openstreetmap.org/copyright https://download.bbbike.org
+Relief beyond the river: Terrain Tiles on AWS, by Mapzen from Canada's digital elevation model (Open
+Government Licence - Canada) and others. https://registry.opendata.aws/terrain-tiles
+Wall colours, windows, doors and balconies are not observed. They follow from use, year and size.
+
 Street furniture, road markings, back lanes and parked cars
 Placed from open data; every model, drawing and sign but the cars is original work.
 © OpenStreetMap contributors, ODbL 1.0: crossings, signals, stops, bicycle racks,

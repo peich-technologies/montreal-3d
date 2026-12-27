@@ -598,6 +598,9 @@ export function* gathered(
       return () => {
         streets = next;
         opening = nothing();
+        // The numbers of ways and corners mean something else on these streets.
+        walks = [];
+        corners = [];
         Object.assign(centre, { x: Infinity, z: Infinity });
         for (const m of cars.relay(next.network)) sendOff(m);
         for (const w of people.relay(next.ways, 60)) {

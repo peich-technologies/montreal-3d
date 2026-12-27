@@ -14,6 +14,7 @@ import { pavementHeight, sidewalkRise } from "./slabs";
 import { cellsInside, owns } from "./grid";
 import { middleOf, onForecourt } from "./fuelPlan";
 import { distance, facades, height, inside, places, type Face, type Place, type Point, type Roof } from "./geo";
+import { endAtRim } from "./terrain";
 import { bindDrawings, cutDriveways, frontageFrame, frontages, type Sign } from "./facades";
 import { show } from "./homes";
 import { terrain, detailing, observedFronts } from "./model";
@@ -178,6 +179,7 @@ export async function quarter(
     data.trees[i][2] = record[4];
   });
   data.heights.own = cellsInside(data.heights, data.boundary);
+  data.heights.rings = data.boundary;
   const leave: (() => void)[] = [stage.land.join(data.heights)];
   await pause();
   const group = new T.Group();
@@ -275,6 +277,7 @@ export async function quarter(
   const borrowers = new Set(plans.map(([i, k]) => data.buildings[i].faces[k]));
   const showDrives = { value: shown.municipal };
   for (const material of [surface.material, paths.courts.material]) cutDriveways(material, cuts, showDrives);
+  const edge = endAtRim(surface.material, data.heights);
   await pause();
   const trees = await piecemeal(planting(
     data,
@@ -468,6 +471,8 @@ export async function quarter(
     parts,
     solids,
     data,
+    /** Tells its ground where it gives way to the plain city. */
+    edge,
     streets,
     forest,
     shops,

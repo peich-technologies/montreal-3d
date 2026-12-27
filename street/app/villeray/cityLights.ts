@@ -26,8 +26,8 @@ export const cityLights = {
   lampMap: { value: sharedByAll(unlit()) as T.Texture },
   /** Around where the near one is good, and how far. */
   lampAt: { value: new Float32Array([0, 0, 1, 0]) },
-  /** The middle of the wide one. */
-  lampMid: { value: new Float32Array(2) },
+  /** The middle of the wide one, and how far apart its points are. */
+  lampWide: { value: new Float32Array([0, 0, ...wide.steps]) },
   /** Between the headlights of the car that someone drives, and how bright they are. */
   beamFrom: { value: new Float32Array(4) },
   /** Which way they shine, and half the distance between them. */
@@ -52,14 +52,18 @@ export function fillLampMap(data: Uint16Array<ArrayBuffer>) {
 export const cityLight = /* glsl */ `
 #ifndef CITY_LIGHT
 #define CITY_LIGHT
-uniform vec4 nightNow, dayNow, lampAt, beamFrom, beamAim;
-uniform vec2 lampMid;
+uniform vec4 nightNow, dayNow, lampAt, lampWide, beamFrom, beamAim;
 uniform sampler2D lampMap;
 const vec3 lampColour = vec3( 1., .77, .52 );
+// The flow of light where no lamp was counted. A surface of the plain city works it out from its own streets.
+vec3 streetLight = vec3( 0. );
+// How much of the light at a place comes from the near map, where every lamp stands that is drawn.
+float lampsNear( vec3 p ) {
+  return 1. - smoothstep( lampAt.z * .82, lampAt.z, max( abs( p.x - lampAt.x ), abs( p.z - lampAt.y ) ) );
+}
 // The flow of the lamps' light at a place, as strong as what falls on a sheet that faces it.
 vec3 lampFlow( vec3 p ) {
-  float away = max( abs( p.x - lampAt.x ), abs( p.z - lampAt.y ) );
-  float near = 1. - smoothstep( lampAt.z * .82, lampAt.z, away );
+  float near = lampsNear( p );
   vec4 found = vec4( 0. );
   // Both halves of the map keep half a point away from each other.
   if ( near > 0. ) {
@@ -67,9 +71,8 @@ vec3 lampFlow( vec3 p ) {
     found = texture2D( lampMap, vec2( at.x, clamp( fract( at.y ), .5 / ${fieldSize}., 1. - .5 / ${fieldSize}. ) * .5 ) );
   }
   if ( near < 1. ) {
-    vec2 at = ( p.xz - lampMid ) / ( ${fieldSize}. * vec2( ${wide.steps.map((s) => s + ".").join()} ) ) + .5;
-    // The city around the map has its lamps too, though nobody counted them.
-    vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .499 ? texture2D( lampMap, vec2( at.x, .5 + at.y * .5 ) ) : vec4( 0., .16, 0., p.y );
+    vec2 at = ( p.xz - lampWide.xy ) / ( ${fieldSize}. * lampWide.zw ) + .5;
+    vec4 far = max( abs( at.x - .5 ), abs( at.y - .5 ) ) < .499 ? texture2D( lampMap, vec2( at.x, .5 + at.y * .5 ) ) : vec4( 0. );
     found = mix( far, found, near );
   }
   // Nothing goes up past the lamps, which shine down only.
@@ -164,6 +167,8 @@ if ( nightNow.x + beamFrom.w > 0. ) {
   vec3 cityPlace = cameraPosition + ( vec4( geometryPosition, 0. ) * viewMatrix ).xyz;
   if ( nightNow.x > 0. ) {
     vec3 flow = lampFlow( cityPlace );
+    // A street at the edge that both know is not lit twice.
+    if ( dot( streetLight, streetLight ) > dot( flow, flow ) ) flow = streetLight;
     float strong = length( flow );
     if ( strong > .0005 ) {
       directLight.direction = ( viewMatrix * vec4( flow / strong, 0. ) ).xyz;

@@ -203,6 +203,9 @@ export function streetSide(
     if (!file.ok) return;
     const life: Life = await unpacked(file);
     signal.throwIfAborted();
+    // Their light takes a moment to work out, and a part without it is dark, so it goes first.
+    lit = stage.lamps.join(life.lamps, fuelStations.flatMap(lightsOf));
+    lit.spill(spilled);
     const turn = breath();
     const pause = async () => {
       if (!turn.due()) return;
@@ -332,8 +335,6 @@ export function streetSide(
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
     group.add(...parts);
-    lit = stage.lamps.join(life.lamps, fuelStations.flatMap(lightsOf));
-    lit.spill(spilled);
     solid = { ...life, signs: plan.posts };
     beyond = around;
     if (view) follow(view);

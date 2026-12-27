@@ -150,6 +150,20 @@ class ClearWaysTests(unittest.TestCase):
         self.assertEqual((len(raised), len(life["gaps"]), len(life["islands"]), life["cars"]), (1, 1, 1, []))
         self.assertEqual(len(life["islands"][0]), 1)
 
+    def test_no_tree_stays_in_a_lane_for_an_island_that_is_too_narrow_for_its_trunk(self):
+        district, life = town(gaps=[band(0, 20, 2.9, 5.6)])
+        tree = [*(round(v, 1) for v in at(10, 4.0)), 6, 0]
+        records = {c.key(*tree[:2]): record(spot="Terre-plein Aménagé")}
+        # What a lane at 3.6 m leaves of the hole is less than a metre wide.
+        lane = sh.LineString([at(-50, 3.6), at(50, 3.6)])
+        raised = c.raise_islands(life, [tree], records, lane)
+        ways = c.Ways(district, life)
+        ways.lanes = lane
+        moved, out = c.clear_trees([tree], records, ways, raised)
+        self.assertEqual(out, {})
+        self.assertIn(0, moved)
+        self.assertGreaterEqual(lane.distance(moved[0][1]), c.PASSING)
+
     def test_a_platform_joins_the_island_that_it_reaches_into(self):
         life = town(gaps=[band(0, 8, 3.6, 5.6)], islands=[band(6, 14, 3.6, 5.6)])[1]
         tree = [round(v, 1) for v in at(2, 4.6)]

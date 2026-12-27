@@ -45,7 +45,7 @@ test("the ground of a coarse tile comes in a stretch for each square of it", () 
 
 const looking = (camera, hides = () => false) => ({ eye: camera, reaches: (box) => box.max.x > 0, skyline: { on: true, hidesBox: hides } });
 // Four squares of 512 m side by side, and the viewer at the corner of the second.
-const tile_ = { corner: [-512, 0], side: 512, across: 4, low: 0, high: 20 };
+const tile_ = { corner: [-512, 0], side: 512, across: 4, over: 60, low: 0, high: 20 };
 const four = [0, 1, 2, 3].map((square) => [square, square * 30, 30]);
 test("only the squares that a look reaches are drawn, joined where they follow each other", () => {
   assert.deepEqual(inView(tile_, four, looking({ x: 10, z: 100 }), 4000), [[0, 120]]);
@@ -57,6 +57,11 @@ test("nothing is drawn beyond the end of the view", () => {
 test("what houses hide is left out, but not so near that water may show it", () => {
   const all = looking({ x: 10, z: 100 }, () => true);
   assert.deepEqual(inView({ ...tile_, corner: [1100, 0] }, four, all, 4000), [[0, 30]]);
+});
+test("a long bridge is drawn as long as its end is in view, though its middle is not", () => {
+  const behind = { ...tile_, corner: [-2048 - 100, 0] };
+  assert.deepEqual(inView(behind, four, looking({ x: 10, z: 100 }), 4000), []);
+  assert.deepEqual(inView({ ...behind, over: 230 }, four, looking({ x: 10, z: 100 }), 4000), [[90, 30]]);
 });
 
 test("a camera that looks east draws the squares to the east", () => {

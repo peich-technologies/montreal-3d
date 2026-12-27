@@ -1,6 +1,8 @@
 import json
+import os
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -165,6 +167,54 @@ class HouseViewsTest(unittest.TestCase):
         self.assertEqual(
             {n: v["angle"] for n, v in hv.pick(views)}, {"front": 0, "left": -0.8, "right": 0.7}
         )
+
+    def homes_without_a_graphics_chip(self, whole):
+        """Run three homes with one photo each, `whole` in the place of the real work. Gives the failures and the pool."""
+        rows = [{**wall(k, 0, 6, 0), "reserved": None, "views": [{"id": f"p{k}"}]} for k in "abc"]
+        started = []
+
+        def pool(count, context):
+            started.append((count, context.get_start_method(), os.environ["OMP_WAIT_POLICY"]))
+            return ThreadPoolExecutor(count)
+
+        class Seen:
+            def __init__(self, records):
+                pass
+
+            def views(self, wall):
+                return [{"id": f"p{wall['id']}"}]
+
+        records = {f"p{k}": {} for k in "abc"}
+        with (
+            mock.patch.object(hv.photo_match, "device", lambda: "cpu"), mock.patch.object(hv, "Reach", Seen),
+            mock.patch.object(hv, "inventory", lambda folders: (None, {k: Path(k) for k in records})),
+            mock.patch.object(hv, "placed", lambda *_: records), mock.patch.object(hv, "record_room"),
+            mock.patch.object(hv, "ProcessPoolExecutor", pool), mock.patch.object(hv, "whole", whole),
+            mock.patch.object(hv.os, "cpu_count", lambda: 4), mock.patch.dict(os.environ),
+        ):
+            os.environ.pop("OMP_WAIT_POLICY", None)
+            os.environ.pop("WORKERS", None)
+            return hv.run(rows, [], Path("out")), started
+
+    def test_without_a_graphics_chip_a_home_goes_to_every_core(self):
+        done = []
+
+        def whole(key, walls, cameras, sources, records, out):
+            done.append((key, [c["id"] for c in cameras], sources, records))
+            return key, 1, 1, ["front"]
+
+        failures, started = self.homes_without_a_graphics_chip(whole)
+        self.assertEqual(failures, {})
+        self.assertEqual(started, [(4, "spawn", "passive")])
+        self.assertEqual(sorted(done), [(k, [f"p{k}"], {f"p{k}": Path(f"p{k}")}, {f"p{k}": {}}) for k in "abc"])
+
+    def test_a_home_that_fails_leaves_the_others_alone(self):
+        def whole(key, *_):
+            if key == "b":
+                raise ValueError("no wall")
+            return key, 1, 1, ["front"]
+
+        self.assertEqual(self.homes_without_a_graphics_chip(whole)[0], {"b": "no wall"})
 
 
 if __name__ == "__main__":

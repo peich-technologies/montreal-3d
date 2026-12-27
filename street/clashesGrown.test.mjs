@@ -25,9 +25,9 @@ test("a tree beside a wall leans away from it and keeps its leaves outside", () 
   assert.ok(within <= leftovers.crownsInWalls, `${within} crowns more than a metre in a wall`);
 });
 
-test("a drawing that is lent to another area has nothing standing in its own stairs", { skip: area === areas[0] }, () => {
+test("a drawing that others borrow has nothing standing in its own stairs", { skip: area === areas[0] }, () => {
   const { homes } = read("district/homes"),
     lent = read("district/patterns").map(([i, more]) => ({ ...homes[i], ...more }));
   assert.ok(lent.length > 50);
-  assert.deepEqual(lent.filter((d) => d.roof === -1 && tangled(d)).map((d) => d.name), []);
+  assert.deepEqual(lent.filter(tangled).map((d) => d.name), []);
 });

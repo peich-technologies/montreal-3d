@@ -113,6 +113,34 @@ The quarters meet in the middle of Jean-Talon, Bélanger and Papineau, and a str
 Nothing names one area: a third one joins by its entry in `areas.json`. The areas that touch it are then due again, because their `beside` changes.
 
 `node border.mjs` reports what does not fit between every two areas on the machine: things in both files, things on the wrong side, streets that stop, traffic along the edge, heights and ground pictures. `node border.mjs villeray=/tmp/compare/public` takes the files of one of them from elsewhere. `node --test border.test.mjs` holds them to it.
+## The rest of the island
+
+Every building, street, park and bridge of the island in one light layer, without photographs. Its tiles are in
+`public/island/<hash>/`, out of git: near (512 m), middle (2048 m) and one far file. `/island-look?at=x,z,range,angle,tilt`
+shows it alone in development, with `street`, `season=winter`, `hour=21`, `phone` and `detailed=17,32` for the quarters
+that have their own map.
+
+```sh
+uv venv --python 3.12 runs/areas/island/env
+uv pip install --python runs/areas/island/env/bin/python numpy scipy numba shapely rasterio pyogrio geopandas pandas pyproj opencv-python-headless osmium
+# Montreal.osm.pbf from download.bbbike.org goes to runs/areas/island/raw/montreal.osm.pbf
+for step in elevation openmap "land relief streets" buildings "land trees raised" tiles places report publish; do
+  runs/areas/island/env/bin/python -m neighbourhood.island.${=step}
+done
+```
+
+The first step takes 40 minutes and 1 GB, because it downloads three elevation files for each of 33 boroughs and
+municipalities and deletes them. The others take eight minutes together. `places` writes `places.json`, the borough or
+municipality of every 64 m, and `streets.bin`, the streets and house numbers that the search knows out there. All goes to
+`runs/areas/island/draft` until `publish` moves it to `public/island/<hash>/` and writes that name to
+`app/villeray/island/version.json`. Commit that file and copy the folder with it: browsers keep the files for good. `report` counts buildings, measured heights and
+what is missing by place. When a neighbourhood joins `areas.json`, run `land relief` and `tiles` again: the light ground
+then ends at that neighbourhood's own heights (`ISLAND_AREAS` names another public folder to read them from).
+
+Who draws what is decided at run time by the numbers of the city's quarters, so a neighbourhood that appears only hides
+stretches of an index. Bridges are the exception: no neighbourhood has decks of its own, so those of the island always stay.
+`openCity.ts` opens and closes the tiles around the viewer, and `furnish.ts` parks cars and lights lamps only where no
+neighbourhood does. `tiles.ts` and `shapes.ts` are pure and run in a worker. `looks.ts` holds the materials.
 
 ## Loading homes by area
 
@@ -249,4 +277,4 @@ After the web build, stage only the blocks named in app/route-data.json and app/
 
 ## The zone built in detail
 
-`public/place/zone.json` holds its name and outline, which the wall of light follows. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.
+`public/place/zone.json` holds its name and outline, by which the page tells where someone is and which areas to bring up. After the map grows, run `python -m neighbourhood.zone <name>` from the repository root (it needs numpy and shapely, and reads `public/district/district.bin` and `public/around/around.bin`). Then run `python -m neighbourhood.plain_streets <folder with roads.json>` in the Python environment of the transfer notes: it writes the sidewalks, roadways and centre lines outside that outline to `public/around/streets.bin`.

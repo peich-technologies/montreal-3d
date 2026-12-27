@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DataUtils } from "three";
 import { atOnce } from "./app/villeray/chores.ts";
-import { fieldSize, half, headOf, lampField, poolOf, wide } from "./app/villeray/lampField.ts";
+import { fieldSize, half, headOf, frameOf, lampField, poolOf, wide } from "./app/villeray/lampField.ts";
 
 const read = (field, x, z) => {
   const at = (v) => ((Math.floor(v) % fieldSize) + fieldSize) % fieldSize;
@@ -126,6 +126,42 @@ test("the light of the whole district reaches the chip even when nearer light is
   assert.equal(rows.size, 2 * fieldSize);
 });
 
+test("it tells whether light is still missing, so that a page at rest goes on until all of it is there", async () => {
+  const { cityLamps } = await import("./app/villeray/cityLamps.ts");
+  const lit = cityLamps(() => 0, 0);
+  const settled = () => {
+    let n = 0;
+    for (; lit.waiting(); n++) lit.follow(0, 0, 0);
+    return n;
+  };
+  assert.equal(settled(), 1);
+  lit.join([[200, 20, 0, 0]], [], true);
+  assert.ok(settled() > 64);
+  const { leave } = lit.join([[10, 20, 0, 0]], [], true);
+  assert.ok(lit.waiting() && settled() > 0);
+  leave();
+  assert.ok(lit.waiting());
+  lit.dispose();
+});
+
+test("from high up the light of a part that comes up goes before the tiles around the viewer", async () => {
+  const { cityLamps } = await import("./app/villeray/cityLamps.ts");
+  const { cityLights } = await import("./app/villeray/cityLights.ts");
+  const rows = (x) => Array.from({ length: 300 }, (_, i) => [x + (i % 20) * 40, Math.floor(i / 20) * 60, 0, 0]);
+  /** How many turns until the wide map reaches both parts, seen from so far. */
+  const turns = (away) => {
+    const lit = cityLamps(() => 0, 0);
+    lit.join(rows(0));
+    while (cityLights.lampWide.value[0] !== 380) lit.follow(0, 0, 0, away);
+    lit.join(rows(3000));
+    let n = 0;
+    for (; cityLights.lampWide.value[0] !== 1880; n++) lit.follow(0, 0, 0, away);
+    lit.dispose();
+    return n;
+  };
+  assert.ok(turns(3000) < turns(50) / 2);
+});
+
 test("light of shops that changes keeps showing until the new one is worked out", () => {
   const field = lampField([], () => 0);
   for (let next; (next = field.missing(0, 0)); ) for (const _ of field.fill(...next.tile));
@@ -159,4 +195,45 @@ test("lamps of another part of the city come and go while the light of the other
   settle(field, 0, 0);
   assert.equal(read(field, own.x, own.z)[1], before);
   assert.ok(read(field, 60, 20)[1] < 0.05);
+});
+
+test("lamps that only count close by are in the near map and not in the wide one", () => {
+  const field = lampField([], () => 0),
+    lamp = [10, 20, 0, 0, 1],
+    { x, z } = headOf(lamp);
+  field.join([lamp], [], true);
+  settle(field, 0, 0);
+  for (const _ of field.survey());
+  assert.ok(read(field, x, z)[1] > 0.9);
+  assert.ok(field.picture.subarray(fieldSize * fieldSize * 4).every((v, k) => k % 4 === 3 || !v));
+  field.leave([lamp]);
+  settle(field, 0, 0);
+  assert.equal(read(field, x, z)[1], 0);
+});
+
+test("the wide map reaches every lamp of the parts that stand, however far apart, and is as sharp as that allows", () => {
+  const few = frameOf([[10, 20, 0, 0], [30, 60, 0, 0]]);
+  assert.deepEqual(few.middle, [20, 40]);
+  assert.deepEqual(few.steps, [...wide.steps]);
+  const lamps = [
+      [-1880, -1510, 0, 0, 1],
+      [-1880, 2130, 0, 0, 1],
+      [3700, -1510, 0, 0, 1],
+      [3700, 2130, 0, 0, 1],
+      [900, 300, 0, 0, 1],
+    ],
+    { middle, steps } = frameOf(lamps);
+  const field = lampField(lamps, () => 0);
+  for (const _ of field.survey(middle, steps));
+  const light = lamps.map((lamp) => {
+    const { x, z } = headOf(lamp),
+      i = Math.floor((x - middle[0]) / steps[0] + wide.size / 2),
+      j = Math.floor((z - middle[1]) / steps[1] + wide.size / 2);
+    assert.ok(i > 1 && i < wide.size - 2 && j > 1 && j < wide.size - 2, `${x}, ${z}`);
+    let sum = 0;
+    for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) sum += DataUtils.fromHalfFloat(field.picture[((fieldSize + Math.min(511, Math.max(0, j + b))) * fieldSize + Math.min(511, Math.max(0, i + a))) * 4 + 1]) || 0;
+    return sum;
+  });
+  // A larger point holds the mean of what falls on it, so no lamp is brighter for where it stands.
+  assert.ok(Math.max(...light) < 1.15 * Math.min(...light), light.join());
 });

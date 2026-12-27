@@ -37,13 +37,12 @@ function meet(one: Point[], other: Point[]) {
     }
   return best;
 }
-const saints = (text: string) => text.replace(/\bst(e?)[-. ]+(?=\S)/gi, "Saint$1-");
 
 /** The corners that words like "Saint-Denis et Beaubien" ask for, the surest first. */
 export function cornersOf(streets: readonly NamedStreet[], words: string): Place[] {
-  const parts = saints(words).replace(/^\s*(?:au\s+)?coin\s+(?:de\s+)?/i, "").split(both).map((part) => part.trim());
+  const parts = words.replace(/^\s*(?:au\s+)?coin\s+(?:de\s+)?/i, "").split(both).map((part) => part.trim());
   if (parts.length !== 2 || parts.some((part) => part.length < 2)) return [];
-  const [ones, others] = parts.map((part) => search([...streets], part));
+  const [ones, others] = parts.map((part) => search(streets, part));
   const found: { place: Place; apart: number }[] = [];
   for (const one of ones)
     for (const other of others) {

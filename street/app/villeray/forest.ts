@@ -5,20 +5,21 @@ import type { District } from "./geo";
 
 export type Forest = {
   species: [string, string][];
-  records: [number, number, number, number, number, number, number][];
+  /** Kind, width of the trunk in cm, years surveyed and planted, height and radius in metres, seen by the laser, and 1 where nobody measured the trunk. */
+  records: [number, number, number, number, number, number, number, number?][];
   beds: [number, number, number, number][];
   /** Trees that lean away from a wall beside them: the tree, the twentieths of its width that it lost, and its lean in fiftieths. */
   besideWalls?: [number, number, number, number][];
 };
 
 export function treeInfo(forest: Forest, index: number) {
-  const [species, diameter, year, planted, height, radius, canopy] =
+  const [species, diameter, year, planted, height, radius, canopy, assumed] =
     forest.records[index];
   const [latin, name] = forest.species[species];
   return {
     latin,
     name,
-    diameter,
+    diameter: assumed ? undefined : diameter,
     year,
     planted,
     height,

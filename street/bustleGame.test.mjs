@@ -84,6 +84,16 @@ test("when more of the city comes up, everyone goes on where they are", () => {
   assert.ok(furthest < 0.75, `someone jumps ${furthest.toFixed(2)} m`);
 });
 
+test("life goes on when only a few streets are left of many", () => {
+  const { all } = lively(9);
+  all.start(...corner);
+  // Corners of the streets around still wait here for their sidewalks to be laid.
+  all.advance(1 / 30, ...corner, undefined, unseen);
+  const few = [...life.axes].sort(([a], [b]) => Math.hypot(a[0][0] - corner[0], a[0][1] - corner[1]) - Math.hypot(b[0][0] - corner[0], b[0][1] - corner[1])).slice(0, 3);
+  atOnce(all.relay({ ...life, axes: few }, undefined, ...corner))();
+  for (let k = 0; k < 300; k++) all.advance(1 / 30, ...corner, undefined, unseen);
+});
+
 test("cars that go with their part of the city leave, except those on their way", () => {
   const { all, fleet, restless } = lively(9);
   all.start(...corner);

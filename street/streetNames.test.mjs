@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { labelAnchors, placeLabels } from "./app/villeray/streetNames.ts";
+import { labelAnchors, merged, placeLabels } from "./app/villeray/streetNames.ts";
 const view = (changes = {}) => ({
   width: 1000,
   height: 800,
@@ -80,4 +80,10 @@ test("names behind buildings are left out", () => {
     ),
     [],
   );
+});
+test("a street that runs through more maps is one street, with the rank of its widest part", () => {
+  const [one, other] = [across("Rue Drolet", 0, 1), across("Rue Drolet", 900, 3)].map((street) => labelAnchors([street]));
+  const all = merged([one, other, labelAnchors([across("Rue Berri", 0)]), [{ name: "Rue Courte", rank: 0, anchors: [] }]]);
+  assert.deepEqual(all.map(({ name, rank }) => [name, rank]), [["Rue Drolet", 3], ["Rue Berri", 0]]);
+  assert.equal(all[0].anchors.length, one[0].anchors.length + other[0].anchors.length);
 });
