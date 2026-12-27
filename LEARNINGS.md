@@ -4,6 +4,15 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="rosemont-open-data"></a>
+## 2026-12-27 | Can two areas that touch each other be built from open data on one cloud machine?
+
+**Question.** Rosemont is larger than a map and counts as two areas. Does each part build beside the other from a clean clone, is their common edge clean once the first is built again, and which rules break in areas that nobody has looked at?
+
+**Inputs.** The archives of 27 December 2026 with the city's files, the 2018 orthophoto and the built areas beside both parts. No Mapillary key, no photo, no reading. A cloud machine with Ubuntu 24.04, 4 cores, 16 GB and no graphics chip. Code: branch `rosemont`, from 1e46f72.
+
+**Outcome.** Not known yet. The build is running.
+
 <a id="fast-build"></a>
 ## 2026-12-27 | How fast can a neighbourhood be built and tested without changing a byte?
 
