@@ -7,6 +7,7 @@ import json
 import time
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 SERVERS = (
     "https://overpass-api.de/api/interpreter",
@@ -16,6 +17,8 @@ SERVERS = (
 AGENT = {"User-Agent": "open-map-reader/1.0"}
 # Seconds before all of them are asked again, more each time, or as long as one of them asks for.
 PAUSE = 30
+# Until when each of them wants to be left alone, for the next step or build.
+NOTE = Path(__file__).resolve().parents[1] / "runs/areas/city/.openmap-rest.json"
 
 
 def wished(error):
@@ -29,22 +32,28 @@ def post(url, query):
     return urllib.request.urlopen(urllib.request.Request(url, body, AGENT), timeout=300).read()
 
 
-def ask(query, post=post, sleep=time.sleep, rounds=6):
-    """The JSON that one of the servers gives, as bytes."""
+def ask(query, post=post, sleep=time.sleep, rounds=6, now=time.time, note=NOTE):
+    """The JSON that one of the servers gives, as bytes. Each is left alone for as long as it says, also by the next build."""
     why = {}
+    rest = {u: t for u, t in (json.loads(note.read_text()) if note.exists() else {}).items() if t > now()}
     for turn in range(rounds):
-        wait = PAUSE * (turn + 1)
         for url in SERVERS:
+            if rest.get(url, 0) > now():
+                why.setdefault(url, f"wants to be left alone for {rest[url] - now():.0f} s")
+                continue
             try:
                 found = post(url, query)
                 remark = json.loads(found).get("remark")
                 if not remark:
                     return found
-                why[url] = remark
+                why[url], wish = remark, 0
             except (OSError, ValueError) as error:
-                why[url] = error
-                wait = max(wait, wished(error))
+                why[url], wish = error, wished(error)
+            rest[url] = now() + max(PAUSE * (turn + 1), wish)
+            if wish:
+                note.parent.mkdir(parents=True, exist_ok=True)
+                note.write_text(json.dumps({u: t for u, t in rest.items() if t > now()}))
             print(f"{url} does not answer: {why[url]}", flush=True)
         if turn < rounds - 1:
-            sleep(wait)
+            sleep(max(0, min(rest.values()) - now()))
     raise SystemExit("OpenStreetMap does not answer. " + "; ".join(f"{url}: {error}" for url, error in why.items()))
