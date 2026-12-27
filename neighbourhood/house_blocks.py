@@ -509,7 +509,7 @@ def covers(plan, box, rod, named, drawn):
             for i in range(count):
                 f = (i + 0.5) / count
                 box(x, y - rise * f, start + depth / 2, w * (1 - f), rise / count, depth, color)
-                box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("trim", edge))
+                box(x, y - rise * f, start + depth - 1, w * (1 - f) * 0.86, rise / count, 3, c.get("face") or c.get("trim", edge))
             named("crest", first, x, y - rise / 2, start + depth, w, rise, "peak", color)
         if kind != "flat" and rise >= 8:
             box(x, y + 4, start + depth - 1, w, 12, 3, edge)
@@ -648,7 +648,7 @@ def porch_gable(cover):
     a, b = (cover["left"] - 200) / 100, (cover["right"] - 200) / 100
     low, back = (860 - cover["y"]) / 100, cover.get("start", 0) / 100
     out, middle, high = back + cover["depth"] / 100, (a + b) / 2, low + cover["rise"] / 100
-    faces = [[shade(cover["color"], 0.9), [[a, low, out - 0.04], [b, low, out - 0.04], [middle, high, out - 0.04]]]]
+    faces = [[cover.get("face") or shade(cover["color"], 0.9), [[a, low, out - 0.04], [b, low, out - 0.04], [middle, high, out - 0.04]]]]
     for x in (a, b):
         faces.append([cover["color"], [[x, low, back], [x, low, out], [middle, high, out], [middle, high, back]]])
     return faces

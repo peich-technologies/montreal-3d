@@ -385,7 +385,9 @@ def fit(plan, parts, x, height, eye, doors, here):
     listed("dormers", [
         dict(x=round(x(d["x"])), width=round(w), top=height(d["top"]), bottom=height(d["bottom"]), color=d["color"])
         for d in parts["dormers"]
-        if here(d["x"]) and 50 <= (w := d["width"] * scale) <= 400 and 40 < height(d["bottom"]) - height(d["top"]) < 350
+        # A window read in a wall gable may come back as a dormer.
+        if not any("gable" in b and b["left"] < x(d["x"]) < b["right"] for b in plan.get("bays", []))
+        and here(d["x"]) and 50 <= (w := d["width"] * scale) <= 400 and 40 < height(d["bottom"]) - height(d["top"]) < 350
         and height(d["bottom"]) <= t + 5
     ])
     rows = []

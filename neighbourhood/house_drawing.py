@@ -55,6 +55,12 @@ DOOR, SHOWN, STEP_DOWN = 200, 60, 20
 LOW_DOOR, UNDER = 150, 15
 # A lower wing narrower than this many metres is not drawn on its own.
 NARROW, SLIVER = 1.2, 0.8
+# A mapped wall narrower than this many metres beside the front is a strip, too narrow for a roof or a bay of its own.
+STRIP = 1.3
+# A mapped wall this many metres before the next one stands forward.
+PROUD = 0.3
+# The measured edge of a roof is a band from this many centimetres on, and ends this far above the openings.
+BAND, ABOVE_HEADS = 12, 6
 # An end belongs to two homes when it leaves out this share of an opening and this many metres of a balcony.
 SEVERED, OVERHANG = 0.25, 1
 # An end read this close to the edge of the picture, in metres, is only where the picture stops.
@@ -586,6 +592,16 @@ def dress(plan, finish, height, surfaces):
                 details.append([(a + c) / 2, h - 15, c - a + 41, 29, 2 + lift, 10, plan["stone"]])
 
 
+def edge_band(plan, bottom, color):
+    """The measured edge of a roof that is neither a cornice nor sloped: a flat band along the top of every section."""
+    drop = bottom - plan["wall"][1]
+    for left, right, top, bay in segments(plan):
+        heads = [o[2] for o in holes(plan) if left <= (o[1] + o[3]) / 2 < right]
+        if drop < BAND or bay and ("slant" in bay or "gable" in bay or top > plan["wall"][1] + drop) or top + drop > min(heads, default=math.inf) - ABOVE_HEADS:
+            continue
+        plan.setdefault("bands", []).append(dict(left=left, right=right, top=top, bottom=top + drop, color=color))
+
+
 def climbs(stairs, scale):
     """The outside stairs that come down to the ground: the first one, and those that start from the same storey."""
     return stairs[:1] + [s for s in stairs[1:] if abs(s["level"] - stairs[0]["level"]) < LEVEL_WITH * scale]
@@ -634,7 +650,7 @@ def draw(house, reading, level=None):
     # The viewer draws a front 20 cm before the mapped wall, which brings the road closer.
     yard = min(YARD, max(260, round((house.get("curb") or 9) * 100) - 20))
     if site and trim:
-        trim = house_site.angled(site, trim)
+        trim = house_site.angled(site, trim, reading["edges"]["ground"])
     if trim:
         gables = reading.get("gables")
         trim = house_trim.one_peak(trim)
@@ -651,12 +667,22 @@ def draw(house, reading, level=None):
     # Homes under one mapped roof share its height, so the photo decides how high this one is.
     highest = max((frame.y(o["box"][1]) for o in reading["openings"]), default=0)
     top = float(np.clip(frame.y(reading["edges"]["roof"]), max(LOWEST, highest + 0.25), house["height"] + ABOVE - 0.2))
-    # A pitched roof is drawn over one plain front. A gable to the street is part of its wall.
-    slope = house_site.roof(site, frame, eyes(house).get("front")) if site and len(walls) - len(lower) == 1 else None
+    # A pitched roof and bays are drawn on one plain front, with nothing beside it but strips.
+    whole = [w[0] for w in walls if w[0] not in lower]
+    whole = [w[0] for w in walls if w[0] in whole and w[2] - w[1] > STRIP] if len(whole) > 1 else whole
+    # A gable to the street is part of its wall.
+    slope = house_site.roof(site, frame, eyes(house).get("front")) if site and len(whole) == 1 else None
     if slope:
         eave, peak = slope
         gabled = site["roof"]["kind"] == "gable_to_street"
         top = peak if gabled else eave
+    if trim and len(walls) - len(lower) > 1 and len(whole) == 1:
+        # A strip that stands forward where a section was read is the map's drawing of that section.
+        front = next(w for w in walls if w[0] == whole[0])
+        ahead = [w for w in walls if w[0] not in {*whole, *lower} and w[3] - front[3] > PROUD]
+        trim = {**trim, "projecting": [
+            p for p in trim["projecting"] if not any(frame.x(p["left"]) < w[2] and frame.x(p["right"]) > w[1] for w in ahead)
+        ]}
     if len({w[0] for w in house["walls"]}) != len(house["walls"]):
         raise ValueError("Repeated wall")
 
@@ -707,7 +733,9 @@ def draw(house, reading, level=None):
         }
 
     if slope:
-        (name, plan), = ((n, p) for n, p in plans.items() if n not in lower)
+        name, plan = whole[0], plans[whole[0]]
+        for strip in plans.keys() - {name, *lower}:
+            plans[strip]["wall"][1], plans[strip]["cornice"] = 860 - round(eave * 100), False
         l, _, r, _ = plan["wall"]
         look = site["roof"]
         plan["roof"] = dict(
@@ -766,7 +794,7 @@ def draw(house, reading, level=None):
     for name, plan in plans.items():
         l, t, r, b = plan["wall"]
         sections = [(l, r, t)]
-        if trim and len(plans) - len(lower) == 1 and name not in lower:
+        if trim and [name] == whole:
             found = house_trim.bays(plan, trim, lambda px: local(name, frame.x(px)), height, marks[name], eye_at(name))
             if found:
                 for bay in found:
@@ -1024,6 +1052,11 @@ def draw(house, reading, level=None):
             if name in lower:
                 seen = {**seen, "roofline": {**seen["roofline"], "raised": [], "piers": []}}
             house_trim.fit(plan, seen, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own)
+    if finish["roof_edge"] == "plain" and finish["roof_edge_bottom"] is not None:
+        for name, plan in plans.items():
+            covered = any(c["y"] < height(finish["roof_edge_bottom"]) + BAND for c in plan.get("covers", []))
+            if name not in lower and not covered:
+                edge_band(plan, height(finish["roof_edge_bottom"]), finish["roof_edge_color"])
     if site:
         for name, plan in plans.items():
 

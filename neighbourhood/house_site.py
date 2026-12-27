@@ -38,6 +38,8 @@ SCHEMA = thing(
     ),
 )
 RIDGE = 5
+# A square section this many times as large as an angled one before it is more than the same bay read twice.
+LARGER = 2
 TALLEST = {"iron_fence": 1.8, "picket_fence": 1.6, "chain_link": 1.8, "low_wall": 1.1, "hedge": 1.6}
 
 
@@ -69,12 +71,21 @@ def roof(site, frame, eye):
     return eave, peak
 
 
-def angled(site, trim):
-    """Projecting sections, where an angled reading takes the place of a square one it overlaps."""
+def angled(site, trim, ground):
+    """Projecting sections, where an angled reading takes the place of a square one it overlaps.
+
+    A much larger square one stays, and the angled part before it goes: a front holds one section at a time.
+    """
+
+    def crossing(p, a):
+        return p["left"] < a["right"] and a["left"] < p["right"]
+
+    def size(p):
+        return (p["right"] - p["left"]) * (ground - p["top"])
+
     found = [a for a in site["angled"] if a["projection_m"] >= 0.3 and a["right"] - a["left"] > 2.6 * a["side"] > 0]
-    square = [
-        p for p in trim["projecting"] if not any(p["left"] < a["right"] and a["left"] < p["right"] for a in found)
-    ]
+    found = [a for a in found if not any(crossing(p, a) and size(p) > LARGER * size(a) for p in trim["projecting"])]
+    square = [p for p in trim["projecting"] if not any(crossing(p, a) for a in found)]
     spires = [a for a in found if a["spire_top"] is not None]
     line = trim["roofline"]
     clear = {

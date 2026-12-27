@@ -250,6 +250,10 @@ def with_gables(trim, edges, gables, wall):
         sections = [s for s in sections if shared(s, part) < 0.3 or "side" in s]
         raised = [r for r in raised if r["shape"] != "peak" or shared(r, part) < 0.3]
         covers = [c for c in covers if c["kind"] != "gable" or shared(c, part) < 0.5 or c["wall_y"] - low > 0.5 * (high - low)]
+    porches = [(dict(left=g["left_foot"][0], right=g["right_foot"][0]), g["face"]) for g in gables if g["kind"] == "porch"]
+    covers = [
+        {**c, **next(({"face": face} for part, face in porches if c["kind"] == "gable" and shared(c, part) > 0.5), {})} for c in covers
+    ]
     return {**trim, "projecting": sections + found, "covers": covers, "roofline": {**line, "raised": raised}}
 
 
@@ -372,7 +376,7 @@ def fit(plan, trim, x, height, eye, doors):
             continue
         cover = dict(
             left=a, right=b, y=y, depth=round(depth * 100), rise=rise, kind=c["kind"],
-            color=c["color"], postColor=c["post_color"],
+            color=c["color"], postColor=c["post_color"], **({"face": c["face"]} if "face" in c else {}),
         )
         bay = house_blocks.bay_at(plan, middle, y)
         # Measured from the main wall, a cover reaches past the section it hangs on.
