@@ -342,7 +342,7 @@ def steps():
     step("crown_sizes", [district, forest, canopy, ground, PHOTO], [forest], arguments=[DATA, PHOTO], views=town_only | {forest: undrawn}, hands=3)
     step("yard_trees", [MAP, district, forest, canopy, ground, PHOTO], [yard_trees], arguments=[DATA, PHOTO], views=town_only | {forest: undrawn}, hands=3)
     step("widen", [district, forest, BESIDE, ground], [district, forest])
-    step("street_life", [MAP, *city, osm, parks_map, LANDMARKS, trees, PHOTO, district, streets, forest, yard_trees], [life, district, streets, forest, yard_trees], arguments=[STREET], views=town_only | {forest: undrawn})
+    step("street_life", [MAP, *city, osm, parks_map, LANDMARKS, trees, PHOTO, district, streets, forest, yard_trees], [life, district, streets, forest, yard_trees], arguments=[STREET], views=town_only | {forest: undrawn}, hands=3)
     step("walking-signals", [life, district, crossings], [life], arguments=[crossings], script="street/walking-signals.mjs", views=town_only)
     step("street_signs", [life, STREET / "features.json", STREET / "gtfs.zip"], [wayside], arguments=[STREET])
     step("bixi", [district, life, streets], [bikes], arguments=[STREET / "bixi"], views=town_only)

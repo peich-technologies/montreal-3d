@@ -17,7 +17,7 @@ import numpy as np
 import shapely as sh
 import shapely.ops
 
-from neighbourhood import area, clear_ways, cycle_lanes, seam
+from neighbourhood import area, clear_ways, cycle_lanes, hands, seam
 from neighbourhood.area import E, N
 from neighbourhood.measure import lanes as lane_count
 
@@ -120,6 +120,10 @@ class Sources:
         read = lambda n: json.loads(gzip.open(PUBLIC / f"{n}.bin").read())
         self.map, self.streets = read("district"), read("streets")
         self.edge = seam.local(seam.reach())
+        # The same ground with 300 m around it, in metres and in degrees.
+        x0, z0, x1, z1 = self.edge.bounds
+        self.metres = E + x0 - 300, N - z1 - 300, E + x1 + 300, N - z0 + 300
+        self.degrees = Transformer.from_crs(2950, 4326, always_xy=True).transform_bounds(*self.metres)
         self.osm = json.loads((folder / "osm.json").read_text())["elements"]
         self.foot = json.loads(
             (area.PARKS / "district-osm.json").read_text()
@@ -136,10 +140,15 @@ class Sources:
     def city(self, name, metric=False):
         """Features in the district as (shape, properties)."""
         rows = []
-        x0, z0, x1, z1 = self.edge.bounds
+        west, south, east, north = self.metres if metric else self.degrees
         for f in json.loads((self.folder / f"{name}.json").read_text())["features"]:
             if not f["geometry"]:
                 continue
+            # Most of the city lies elsewhere, and a look at the numbers of a point is enough to tell.
+            if f["geometry"]["type"] == "Point":
+                x, y = f["geometry"]["coordinates"][:2]
+                if not (west < x < east and south < y < north):
+                    continue
             g = sh.geometry.shape(f["geometry"])
             move = (
                 (lambda c: np.c_[c[:, 0] - E, N - c[:, 1]])
@@ -496,6 +505,7 @@ def islands(src):
     shapes = lambda rows: sh.union_all([sh.Polygon(r[0], r[1:]).buffer(0) for r in rows])
     road = shapes(src.map["road"] + src.map["junction"]).buffer(0.02)
     walk = shapes(src.map["walk"]).buffer(0.05)
+    around_road = road.buffer(0.15)
     kerbed, bare = [], []
     with rasterio.open(src.folder / "district.tif") as photo:
         def tones(shape):
@@ -515,7 +525,7 @@ def islands(src):
                 if len(ring) < 3:
                     continue
                 wide = 2 * sh.maximum_inscribed_circle(part).length
-                beside = part.exterior.intersection(road.buffer(0.15)).length / part.exterior.length
+                beside = part.exterior.intersection(around_road).length / part.exterior.length
                 if beside < 0.7 or part.area < 0.3:
                     # A sliver between the roadway and a kerb is asphalt too.
                     if wide < 1 and beside > 0.25:
@@ -584,8 +594,8 @@ def build(folder):
             continue
         s = Street(line, tags, f"{ids[0]}-{ids[-1]}")
         s.ends = ids[0], ids[-1]
-        s.measure(tree, walks, paved)
         streets.append(s)
+    hands.together(lambda s: s.measure(tree, walks, paved), streets)
     axis_tree = sh.STRtree([sh.LineString(s.line.points) for s in streets])
 
     for i, s in enumerate(streets):
@@ -768,12 +778,14 @@ def build(folder):
     cars, lamps, posts, signals, plates = [], [], [], [], []
     axes, bollards, bike_signs, medians, lane_ends, lane_ground = [], [], [], [], [], []
     rides = cycle_lanes.layouts([s for s in streets if None not in s.usual.values()])
+    ridden = [s for s in streets if id(s) in rides]
+    paved_to = dict(zip(map(id, ridden), hands.together(lambda s: asphalt(s, paved), ridden)))
     for s in streets:
         if None in s.usual.values():
             continue
         ride = rides.get(id(s))
         sides = ride["sides"] if ride else {}
-        edges = {k: v for k, v in asphalt(s, paved).items() if k not in sides} if ride else {}
+        edges = {k: v for k, v in paved_to[id(s)].items() if k not in sides} if ride else {}
         beside_lanes = cycle_lanes.standing(s, sides, edges) if ride else None
         legal = parking(s, blocked[id(s)], beside_lanes)
         cars += park(s, legal)
