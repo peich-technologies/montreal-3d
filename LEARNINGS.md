@@ -4,6 +4,30 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="cloud-build"></a>
+## 2026-12-26 | Does a neighbourhood build on a cloud machine, and what breaks there?
+
+**Question.** Every build so far ran on a Mac. Can a Claude Code cloud session (Ubuntu 24.04, 4 cores, 16 GB, no graphics chip) build Parc-Extension from open data alone, and which rules break in an area that shares an edge with both built ones?
+
+**Inputs.** The archives of 26 December with the city's files, the 2018 orthophoto and the built neighbours. OpenStreetMap of the same evening. No Mapillary key, no photo, no reading. The dated BIXI lists came in an archive, as the web archive refuses the machine. Code: branch `parc-extension`, from 35695a7.
+
+**Outcome.** It works. The 42 steps take 15 minutes of work, a quarter of it waiting for OpenStreetMap. The step with the largest memory is `around`, with 3.4 GB. Nothing was killed. What broke on the way was the network: two hosts reset every connection and one refuses a file now and then ([list](CONTRIBUTING.md#8-on-linux-or-in-a-claude-code-cloud-session)). La Petite-Patrie passes all its rules on the same machine.
+
+**What changed for every area.**
+
+- OpenStreetMap is asked through three servers, and a busy one is left alone for as long as it says.
+- Lanes are counted in `measure.py` like widths and heights. `4;3` lanes used to count as unknown.
+- A yard fence stops before a trunk that stands just past its end, and before a thick one half a metre behind its line. Three stood in trunks here.
+- Six rules leaned on Villeray or on the machine: a line at x = 172, seven streets round a block, buses on main streets, a parked car in the way of some station, headings compared without the full turn, and a value read before Node 22 had reached it.
+
+**Counterexample.** The side streets with a bus looked like stops given to the wrong street. The STM's names say otherwise: 54 of 56 stops stand on the street that is named first, and the lines do use Bloomfield, Champagneur and Ogilvy. Two are wrong, Jean-Talon / Wiseman and Jarry / de l'Acadie, because a stop goes to the street whose middle is nearest and a wide avenue has its middle farther away.
+
+**Still reported.** Four rules of `bustle`. One crossroads that the city does not list with walking signals shows a walker the light of the other street. At one six-legged crossroads 13 of 47 people set out late. One car touched one walker at a painted crossing in five minutes. One of five people who wait looks away, as they do at a quarter of the crossings in all three areas (Villeray 13 of 51), but the rule looks at a single one.
+
+**Limits.** No picture was compared with a photo. Without a key the area has no traffic signs from photos. Pictures were drawn by the processor at half size.
+
+**Next test.** Build the next area from a clean session with the repaired code, without a stop. Give a stop to the street that its name puts first.
+
 <a id="spirals-towers-rows"></a>
 ## 2026-12-26 | Can rows of homes settle a displaced photo, and what do spiral stairs and towers need?
 

@@ -8,7 +8,7 @@ You end with a pull request. Xavier checks the edges, joins it to the map and pu
 
 | | |
 | --- | --- |
-| Computer | A Mac with Apple silicon and 16 GB of memory. Ubuntu on x86 is prepared for (see section 8) and not tried yet. Windows is not |
+| Computer | A Mac with Apple silicon and 16 GB of memory. Ubuntu 24.04 on x86 works for everything but reading and judging homes (see section 8). Windows is not |
 | Disk | At least 20 GB free for the build and one batch at a time. City files and the build take about 3 GB, packages 1.5 GB, a batch of 260 homes 2.5 GB. All photos of a neighbourhood come to 15 to 40 GB, and those of a finished batch can go |
 | Programs | `brew install uv node git gh`, and [Claude Code](https://claude.com/claude-code) |
 | Claude | Your own subscription. Run `claude auth login` once |
@@ -161,7 +161,15 @@ The pull request says: homes in the area, homes drawn from photos, what the rule
 
 ## 8. On Linux, or in a Claude Code cloud session
 
-`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses Chrome where `CHROMIUM` or `CHROME_PATH` names it. **Nobody has run it there yet**, so expect to repair something, and write here what it was. The first suspects are the LightGlue package, which comes from another GitHub repository, and the fonts of the signs.
+`setup.sh` knows Ubuntu 24.04 on x86_64. It takes the torch without graphics card support, installs fonts for the street signs and uses Chrome where `CHROMIUM` or `CHROME_PATH` names it. Parc-Extension was the first area built there, on 26 December 2026. The packages, the fonts of the signs, the build, the site and the rules all work. What was in the way came from the network:
+
+| Host | What it does to a cloud session | What happens now |
+| --- | --- | --- |
+| `overpass-api.de` | Resets every connection | The build asks OpenStreetMap France and overpass.private.coffee next, and waits as long as they say (`neighbourhood/openmap.py`) |
+| `web.archive.org` | Resets every connection. It holds the three dated lists of BIXI stations | They have to come in an archive, to `runs/areas/<slug>/work/street/bixi/`. Put them there before the build |
+| `montreal3d.com` | Refuses a file now and then (403), as it takes the session for a robot | `setup.sh` goes on and names what is missing. Run it again later. Only radio logos were missing |
+
+Node 22, which comes with such a session, prints test results in another form when nobody looks. Write `--test-reporter=spec` to read what failed.
 
 A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it may reach. One neighbourhood takes about 9 GB there: 1.5 of packages, 3.5 of city files and the build, 0.6 of archives and 2.5 for one batch of photos. Add these hosts to the environment and keep the default list ticked:
 
@@ -169,6 +177,8 @@ A cloud session has 30 GB of disk, no graphics chip and a list of hosts that it 
 donnees.montreal.ca
 spectrum.montreal.ca
 overpass-api.de
+overpass.openstreetmap.fr
+overpass.private.coffee
 www.stm.info
 tiles.maps.eox.at
 web.archive.org
