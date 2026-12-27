@@ -1,6 +1,8 @@
 import json
 import math
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import shapely as sh
 
@@ -84,6 +86,38 @@ class PublishedTest(unittest.TestCase):
         town = bixi.published()
         for r in self.rows:
             self.assertFalse(bixi.footprint(r).buffer(-0.2).intersects(town.houses), r["name"])
+
+
+class ListsTest(unittest.TestCase):
+    """Three dated copies of the feed, or what there is of them."""
+
+    def setUp(self):
+        self.city = Path(self.enterContext(TemporaryDirectory()))
+        self.own = self.city / "own"
+
+    def write(self, name, *stations):
+        (self.city / name).write_text(json.dumps({"data": {"stations": [{"short_name": s} for s in stations]}}))
+
+    def refuse(self, _):
+        raise ConnectionResetError("reset by peer")
+
+    def test_copies_of_the_city_folder_serve_every_area(self):
+        for name in bixi.LISTS:
+            self.write(f"bixi-{name}.json", name)
+        self.assertEqual([list(s) for s in bixi.lists(self.own, self.city, self.refuse)], [["spring"], ["autumn"], ["winter"]])
+
+    def test_a_copy_that_is_fetched_is_kept_for_the_next_area(self):
+        copy = json.dumps({"data": {"stations": [{"short_name": "6003"}]}}).encode()
+        bixi.lists(self.own, self.city, lambda taken: copy)
+        self.assertEqual(len(bixi.lists(self.own, self.city, self.refuse)[0]), 1)
+
+    def test_where_the_archive_is_out_of_reach_the_feed_of_the_day_stands_in(self):
+        self.write("bixi.json", "6003")
+        self.assertEqual([list(s) for s in bixi.lists(self.own, self.city, self.refuse)], [["6003"]] * 3)
+
+    def test_without_any_list_the_step_stops(self):
+        with self.assertRaisesRegex(SystemExit, "reset by peer"):
+            bixi.lists(self.own, self.city, self.refuse)
 
 
 if __name__ == "__main__":

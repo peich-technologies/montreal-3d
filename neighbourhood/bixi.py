@@ -1,7 +1,7 @@
 """Set the real BIXI stations along the streets of the district.
 
 Usage: python -m neighbourhood.bixi FOLDER
-FOLDER keeps the station lists of BIXI Montréal's open feed. The live feed only knows the stations
+FOLDER, or else the folder of the city, keeps the station lists of BIXI Montréal's open feed. The live feed only knows the stations
 that stand today, so both networks come from dated copies: spring and autumn of 2026 for the season,
 December for the winter one.
 
@@ -232,15 +232,30 @@ def published():
     return Town(life["axes"], polygons(plan["walk"]), life["plates"], life["names"], life["hydrants"], houses, road, plan["trees"], standing)
 
 
-def lists(folder):
-    folder.mkdir(parents=True, exist_ok=True)
+def archived(taken):
+    request = urllib.request.Request(FEED.format(taken), headers={"User-Agent": "open-map-reader/1.0"})
+    data = urllib.request.urlopen(request, timeout=90).read()
+    return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+
+
+def lists(folder, city=area.CITY, archived=archived):
+    """The stations of each date. The copies lie in the folder of the area or of the whole city, and are fetched when absent.
+
+    Some networks cannot reach the archive. The feed of the day, which comes with the city's files, then stands in: in
+    December it has the winter network, nearly all of which stands in summer too. The other summer stations are missing."""
     found = []
     for name, taken in LISTS.items():
-        path = folder / f"stations-{name}.json"
-        if not path.exists():
-            request = urllib.request.Request(FEED.format(taken), headers={"User-Agent": "open-map-reader/1.0"})
-            data = urllib.request.urlopen(request, timeout=90).read()
-            path.write_bytes(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
+        shared = city / f"bixi-{name}.json"
+        path = next((p for p in (folder / f"stations-{name}.json", shared) if p.exists()), None)
+        if not path:
+            try:
+                shared.write_bytes(archived(taken))
+                path = shared
+            except OSError as error:
+                path = city / "bixi.json"
+                if not path.exists():
+                    raise SystemExit(f"No list of BIXI stations for {name}: {error}") from None
+                print(f"The archive does not answer ({error}). The feed of the day stands in for {name}: stations that were away on that day are missing", flush=True)
         found.append({s["short_name"]: s for s in json.loads(path.read_text())["data"]["stations"]})
     return found
 
