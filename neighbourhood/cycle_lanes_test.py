@@ -60,6 +60,13 @@ class SupposedTest(unittest.TestCase):
         self.assertEqual(cl.supposed(route("painted"), [], self.forms)["south"], "beside-parking")
         self.assertEqual(cl.supposed(route("protected", direction="reverse"), [], self.forms)["north"], "posts")
 
+    def test_a_lane_seen_on_one_carriageway_lends_its_form_and_not_its_side(self):
+        seen = [{"name": "Rue Longue", "ids": [5], "seen": "2024", "photo": "9", "south": "posts"}]
+        ways = lambda **more: {w: cl.supposed(route("protected", "Rue Longue", "Piste unidirectionnelle", **more), seen, self.forms).get(w) for w in ("both", "south", "north")}
+        self.assertEqual(ways(direction="both"), {"both": "posts", "south": None, "north": None})
+        self.assertEqual(ways(direction="forward"), {"both": None, "south": "posts", "north": None})
+        self.assertEqual(ways(direction="reverse"), {"both": None, "south": None, "north": "posts"})
+
     def test_a_way_off_the_road_is_a_path(self):
         self.assertTrue(cl.supposed(route("offroad"), [], self.forms)["path"])
 
