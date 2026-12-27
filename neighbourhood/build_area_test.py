@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from neighbourhood.build_area import Build, Step, code_files
+from neighbourhood.build_area import Build, Step, call, code_files, digest
 from neighbourhood.drawn import undrawn
 
 
@@ -151,6 +151,21 @@ class Code(unittest.TestCase):
         self.assertLessEqual({"crown_sizes.py", "yard_trees.py", "area.py"}, names)
         self.assertNotIn("roofs.py", names)
         self.assertIn("facades.ts", {p.name for p in code_files("street/homes.mjs")})
+
+
+class Repeats(unittest.TestCase):
+    def test_a_map_file_that_is_written_twice_has_the_same_bytes(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        code = f"""
+import time
+import geopandas as gp
+import shapely as sh
+for name in ("one", "two"):
+    gp.GeoDataFrame({{"a": [1]}}, geometry=[sh.box(0, 0, 1, 1)], crs=2950).to_file(f"{folder}/{{name}}.gpkg", layer="roofs", driver="GPKG")
+    time.sleep(0.01)
+"""
+        call([sys.executable, "-c", code], log=folder)
+        self.assertEqual(digest(folder / "one.gpkg"), digest(folder / "two.gpkg"))
 
 
 class Publish(unittest.TestCase):

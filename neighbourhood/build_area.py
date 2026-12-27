@@ -38,6 +38,8 @@ STREET = WORK / "street"
 AROUND = AREA_RUNS / "around"
 DISTRICT, GREENERY = PUBLIC / "district", PUBLIC / "greenery"
 LANDMARKS = area.PARKS / "landmarks-osm.json"
+# GeoPackage notes when a layer was written. With a day that stands still, the same layers are the same file.
+STILL = {"OGR_CURRENT_DATE": "2000-01-01T00:00:00.000Z"}
 
 
 @dataclass
@@ -235,12 +237,11 @@ def size(path):
     return sum(size(p) for p in path.iterdir()) if path.is_dir() else path.stat().st_size
 
 
-def call(command, folder=ROOT, env=None):
-    log = WORK / "log"
+def call(command, folder=ROOT, env=None, log=WORK / "log"):
     log.mkdir(parents=True, exist_ok=True)
     name = next((c.rsplit(".", 1)[-1] for c in command if c.startswith("neighbourhood.")), Path(command[-1]).stem)
     with open(log / f"{name}.log", "w") as out:
-        done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
+        done = subprocess.run(command, cwd=folder, env=(env or os.environ) | STILL, stdout=out, stderr=subprocess.STDOUT)
     if done.returncode:
         tail = (log / f"{name}.log").read_text().splitlines()[-12:]
         raise SystemExit("\n".join([f"{name} stopped. The end of {log / f'{name}.log'}:", *(line[:300] for line in tail)]))
