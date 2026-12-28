@@ -442,11 +442,16 @@ export function dressingLook(snow: { value: number }) {
         .replace(
           "#include <emissivemap_fragment>",
           `if ( stuff == ${glsl(stuffs.lamp)} ) totalEmissiveRadiance += vec3( 1., .8, .52 ) * 3. * nightNow.y;
-          if ( stuff == ${glsl(stuffs.beacon)} ) totalEmissiveRadiance += paint * 4. * nightNow.y;`,
+          if ( stuff == ${glsl(stuffs.beacon)} ) totalEmissiveRadiance += paint * 4. * nightNow.y;
+          // Behind some of the panes of a large building somebody left the light on.
+          if ( stuff == ${glsl(stuffs.window)} ) {
+            vec2 room = floor( vec2( dot( spot.xz, normalize( vec2( facing.z, -facing.x ) + 1e-4 ) ) / 4.2, spot.y / 4.55 ) );
+            totalEmissiveRadiance += vec3( 1., .8, .52 ) * mix( .05, .34 + .2 * dot2( room + 9. ), step( .3, dot2( room ) ) ) * nightNow.y;
+          }`,
         )
         .replace(
           "#include <opaque_fragment>",
-          /* glsl */ `if ( stuff == ${glsl(stuffs.glass)} ) {
+          /* glsl */ `if ( stuff == ${glsl(stuffs.glass)} || stuff == ${glsl(stuffs.window)} ) {
             vec3 eye_ = normalize( vViewPosition );
             float grazing = pow( 1. - abs( dot( eye_, normalize( vNormal ) ) ), 3. );
             outgoingLight += dayNow.rgb * mix( vec3( .008, .01, .013 ), vec3( .3, .36, .42 ), grazing );

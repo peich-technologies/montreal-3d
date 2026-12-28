@@ -1495,11 +1495,11 @@ export default function Viewer() {
                   {t("Le code de Montréal 3D est libre", "Montréal 3D is open source")}
                 </a>
                 {t(". Vous pouvez aussi dessiner la ville. Une création de", ", and you can help draw the city. Made by")}{" "}
-                {contributors.map(({ name, github, built }, i) => (
+                {contributors.map(({ name, github, built = [], landmarks = [] }, i) => (
                   <Fragment key={github}>
                     {i > 0 && ", "}
                     <a href={`https://github.com/${github}`}>{name}</a>
-                    {built.length > 0 && ` (${built.join(", ")})`}
+                    {built.length + landmarks.length > 0 && ` (${[...built, ...landmarks].join(", ")})`}
                   </Fragment>
                 ))}
                 .

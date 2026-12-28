@@ -37,8 +37,8 @@ export default function Credits() {
           <button type="button" aria-label={t("Fermer", "Close")} onClick={() => dialog.current?.close()}>×</button>
         </div>
         <p><Project />.</p>
-        {contributors.map(({ name, github, built }) => (
-          <p key={github}><a href={`https://github.com/${github}`} target="_blank" rel="noopener">{name}</a> · {built.join(", ")}</p>
+        {contributors.map(({ name, github, built = [], landmarks = [] }) => (
+          <p key={github}><a href={`https://github.com/${github}`} target="_blank" rel="noopener">{name}</a> · {[...built, ...landmarks].join(", ")}</p>
         ))}
         <h3>{t("Contribuer au projet", "Get involved")}</h3>
         <p>

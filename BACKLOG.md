@@ -191,7 +191,8 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 
 The records give a plain block, or nothing, for these. Each needs a shape of its own.
 
-- [ ] Olympic Stadium: the leaning tower, its cables and the opening of the ring.
+- [x] [Olympic Stadium](docs/stade-olympique.md): the leaning tower, the ribs, the roof of 2028 and its cables.
+- [ ] The Biodôme beside it, and the edge of the esplanade, whose base shows as white plates along Pierre-De Coubertin.
 - [ ] Biosphère, Saint Joseph's Oratory (copper dome), Mount Royal's cross.
 - [ ] Champlain Bridge (pylon and stays), Jacques-Cartier and Victoria bridges (steel trusses).
 - [ ] Place Ville Marie (cross plan, colour), Farine Five Roses (sign), Clock Tower, Casino.

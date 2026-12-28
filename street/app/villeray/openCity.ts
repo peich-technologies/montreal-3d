@@ -27,7 +27,11 @@ import { levelAt, plans, shownParts, type Part, type Shape } from "./island/shap
 import { ownerOf, type Index, type Tile } from "./island/tiles.ts";
 
 type Kind = keyof typeof plans;
-type Outlines = Pick<Tile, "x" | "z" | "rings" | "corners" | "home" | "touch" | "waterRings" | "waterX" | "waterZ"> & { rink?: number; footing?: Standing };
+type Outlines = Pick<Tile, "x" | "z" | "rings" | "corners" | "home" | "touch" | "waterRings" | "waterX" | "waterZ"> & {
+  /** Buildings that stand in nobody's way, and what does so in their place. */
+  absent: number[];
+  footings?: Standing[];
+};
 /** A tile as the worker hands it over, ready to be drawn. */
 export type Opened = {
   ground: Shape;
@@ -563,7 +567,10 @@ export async function openCity(
       key = far ? "far" : keyOf(kind, i, j);
     const wide = far ? (phone ? 2048 : 4096) : coarse;
     const made = await ask("open", address(key), kind, {
-      i, j, wide,
+      // The file of the whole island begins in the middle of a square of its own size.
+      i: far ? index.corner[0] / plan.size[0] : i,
+      j: far ? index.corner[1] / plan.size[1] : j,
+      wide,
       high: Math.round((wide * plan.size[1]) / plan.size[0]),
       across: far ? farWide + 1 : undefined,
       every,
@@ -714,7 +721,7 @@ export async function openCity(
         [x0, x1] = [Math.min(x0, x[k]), Math.max(x1, x[k])];
         [z0, z1] = [Math.min(z0, z[k]), Math.max(z1, z[k])];
       }
-      if (b !== tile.outlines!.rink && !ownerOf(home[b], touch[b], known))
+      if (!tile.outlines!.absent.includes(b) && !ownerOf(home[b], touch[b], known))
         for (let i = Math.floor(x0 / 10 / cell); i <= Math.floor(x1 / 10 / cell); i++)
           for (let j = Math.floor(z0 / 10 / cell); j <= Math.floor(z1 / 10 / cell); j++) {
             const list = squares.get(i + " " + j);
@@ -796,7 +803,7 @@ export async function openCity(
       if (!tile?.outlines) return [];
       const [u, v] = tile.corner,
         found = squaresOf(tile).get(Math.floor((x - u) / cell) + " " + Math.floor((z - v) / cell)) ?? [];
-      const all: Standing[] = tile.outlines.footing ? [tile.outlines.footing] : [];
+      const all: Standing[] = [...(tile.outlines.footings ?? [])];
       for (let k = 0; k < found.length; k += 2) {
         const [ring, at] = [found[k], found[k + 1]];
         let one = tile.known.get(ring);

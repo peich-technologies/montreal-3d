@@ -5,6 +5,7 @@ import { dressing, standing } from "./island/dressing.ts";
 import { crowns } from "./island/looks.ts";
 import { namedStreets } from "./island/names.ts";
 import { paveRink, royal } from "./island/royal.ts";
+import { stade } from "./island/stade.ts";
 import { bodies, decks, ground, levelAt, plans, type Plan } from "./island/shapes.ts";
 import { tileOf, unzipped, type Tile } from "./island/tiles.ts";
 import { serve } from "./tasks.ts";
@@ -44,11 +45,12 @@ serve<IslandTasks>({
     const plan = plans[kind],
       url = mountainTile(kind, i, j),
       [tile, park] = await Promise.all([read(address, across), url ? readPark(url) : undefined]),
-      mountain = royal(tile, kind, i, j);
+      mountain = royal(tile, kind, i, j),
+      stadium = stade(tile, kind, i, j);
     const found: Opened = {
       ground: ground(tile, plan),
-      bodies: bodies(tile, plan, mountain?.replaced),
-      landmarks: mountain?.shape,
+      bodies: bodies(tile, plan, mountain?.replaced ?? stadium?.replaced),
+      landmarks: mountain?.shape ?? stadium?.shape,
       decks: tile.deckPoints.length ? decks(tile, plan) : undefined,
       park,
       cover: await painted(tile, plan, wide, high, i, j, park?.paths),
@@ -63,7 +65,7 @@ serve<IslandTasks>({
         homes: tile.treeHome.filter((_, i) => i % every === 0),
       };
       const { x, z, rings, corners, home, touch, waterRings, waterX, waterZ } = tile;
-      found.outlines = { x, z, rings, corners, home, touch, waterRings, waterX, waterZ, rink: mountain?.rink, footing: mountain?.footing };
+      found.outlines = { x, z, rings, corners, home, touch, waterRings, waterX, waterZ, absent: mountain?.rink === undefined ? (stadium?.absent ?? []) : [mountain.rink], footings: mountain?.footing ? [mountain.footing] : stadium?.footings };
       found.street = { ...standing(tile, plan), names: namedStreets(tile, plan) };
     }
     const { heights, outlines, street, ...shapes } = found;

@@ -4,6 +4,18 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+## 2026-12-28 | Can a landmark be measured in the city’s laser scan?
+
+**Question.** Photos leave the curve of a rib or the lean of a tower to the eye. Does the [aerial scan of 2015](https://donnees.montreal.ca/dataset/lidar-aerien-2015) hold enough of a large building to measure them?
+
+**Inputs.** Square 300-5046, 16.8 million points, 206 MB. The archive around it has 23 GB, but the server answers requests for a range of bytes, so one square can be fetched alone. The plain LAS file needs no library to read.
+
+**Outcome.** The Olympic Stadium has 3.4 million points. Turning the cloud until both sides match gives its axis. Each of the 34 ribs follows a curve of three numbers, with a median miss of 0.02 to 0.15 m. Most eastern and western ribs agree to about 0.3 m. The model lies over photos of 2026 whose cameras were worked out from the same points. See [docs/stade-olympique.md](docs/stade-olympique.md).
+
+**Limits.** The scan sees from above: overhangs, undersides and glass are missing or thin. It shows 2015, so everything newer has to come from photos.
+
+**Next test.** Saint Joseph’s Oratory and the Biosphère, whose shapes the plain blocks miss as well.
+
 ## 2026-12-27 | What does Parc Jarry’s level of detail cost on the mountain?
 
 **Test.** Compare `d5c7523` with `9391322` in the public checkout. The [park survey](docs/mont-royal.md) covers four parcels. Use the summit loop at `?at=2661,4113,120,4.6,1.23&clock=off&hour=13`. With Chrome emulating an iPhone 12, zoom out five times to 1,258 m and back in to 120 m. Repeat once. Count allocations for WebGL buffers, textures and renderbuffers.

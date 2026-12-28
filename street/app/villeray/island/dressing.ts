@@ -29,6 +29,7 @@ export const stuffs = {
   beacon: 6,
   fieldstone: 7,
   paving: 8,
+  window: 9,
 } as const;
 /** Added to the class of a street whose middle lies in another tile. */
 const guest = 128;
@@ -106,8 +107,8 @@ export class Pieces {
     this.normal = larger(this.normal, new Int8Array(this.room * 4));
     this.look = larger(this.look, new Uint8Array(this.room * 4));
   }
-  /** A flat piece whose corners turn against the clock for those who see its front. */
-  face(corners: readonly Spot[], colour: Tone, stuff: number = stuffs.plain) {
+  /** A flat piece whose corners turn against the clock for those who see its front. A curved surface says which way each corner looks. */
+  face(corners: readonly Spot[], colour: Tone, stuff: number = stuffs.plain, facing?: readonly Spot[]) {
     const step = this.step;
     const [ux, uz] = this.way,
       [x, y, z] = this.from;
@@ -117,19 +118,17 @@ export class Pieces {
     const [p, q, r] = [corners[0], corners[1], corners[many - 1]];
     const [a, b, c] = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
     const [d, e, f] = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-    const [n, up, m] = [b * f - c * e, c * d - a * f, a * e - b * d];
-    const long = Math.hypot(n, up, m) / 127 || 1;
-    const nx = Math.round((n * ux - m * uz) / long),
-      ny = Math.round(up / long),
-      nz = Math.round((n * uz + m * ux) / long);
+    const flat: Spot = [b * f - c * e, c * d - a * f, a * e - b * d];
     for (let k = 0, at = first * 4; k < many; k++, at += 4) {
-      const s = corners[k];
+      const s = corners[k],
+        [n, up, m] = facing?.[k] ?? flat;
+      const long = Math.hypot(n, up, m) / 127 || 1;
       this.position[at] = Math.round((x + s[0] * ux - s[2] * uz) / step);
       this.position[at + 1] = Math.round((y + s[1]) / step);
       this.position[at + 2] = Math.round((z + s[0] * uz + s[2] * ux) / step);
-      this.normal[at] = nx;
-      this.normal[at + 1] = ny;
-      this.normal[at + 2] = nz;
+      this.normal[at] = Math.round((n * ux - m * uz) / long);
+      this.normal[at + 1] = Math.round(up / long);
+      this.normal[at + 2] = Math.round((n * uz + m * ux) / long);
       this.look[at] = colour[0];
       this.look[at + 1] = colour[1];
       this.look[at + 2] = colour[2];
