@@ -5,7 +5,7 @@ import { useText } from "./language";
 import Credits, { Project } from "./Credits";
 import StartScreen from "./StartScreen";
 import { startingAt, startLink, type StartingPoint } from "./startingPoints";
-import { recall } from "./keepsake";
+import { recall, takeSeat } from "./keepsake";
 import contributors from "./contributors.json";
 import {
   Fragment,
@@ -654,7 +654,8 @@ export default function Viewer() {
     entitle();
     const point = startingAt(here, location.search);
     showDestination(point);
-    const waiting = seat.current ?? (!resumed && frontDoor(location) ? point?.seat ?? startOf(here) : undefined);
+    takeSeat(sessionStorage);
+    const waiting = seat.current ?? resumed?.seat ?? (!resumed && frontDoor(location) ? point?.seat ?? startOf(here) : undefined);
     seat.current = undefined;
     drive(Boolean(waiting));
     setSeason(resumed?.season ?? seasonFrom(params.get("season")));
@@ -750,7 +751,7 @@ export default function Viewer() {
           trial?.observations,
           city,
           lost,
-          waiting ? undefined : resumed,
+          resumed,
           waiting,
           { menu: choosing, progress },
         );

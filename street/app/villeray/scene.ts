@@ -915,6 +915,17 @@ export async function start(
   const beat = cadence();
   const meter = params.get("fps") === "1" ? frameMeter(canvas, signal) : undefined;
   const stir = speck(canvas, signal);
+  // When the place of whoever plays is written down next. A page that dies before that opens on the menu.
+  let noting = Infinity;
+  /** A phone short of memory ends the page without a word, so it always knows where to go on. */
+  function noteSeat(time: number) {
+    const at = me();
+    if (!whole || atMenu || !at) return void (noting = Infinity);
+    noting = Math.min(noting, time + 8000);
+    if (time < noting) return;
+    noting = time + 2000;
+    remember(sessionStorage, { address: addressOf(location), season: shown.season, hour: day.clock.hour, stance: stance(), seat: [at.x, at.z] });
+  }
   function draw(time: number) {
     const began = performance.now();
     frame = 0;
@@ -1115,6 +1126,7 @@ export async function start(
     }
     canvas.dataset.frames = String(lens.taken);
     meter?.(whole && !atMenu && !paused && Boolean(wheel || foot));
+    noteSeat(time);
     const waiting =
       up.some(({ architecture, blocks }) => architecture.waiting() || blocks.waiting(90)) || work.waiting();
     // Something missing right beside the viewer is worth telling apart.

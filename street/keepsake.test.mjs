@@ -70,3 +70,23 @@ test("flight can resume before the first picture, even when a reload interrupts 
   forget(shelf);
   assert.equal(recall(shelf), undefined);
 });
+
+test("a drive that the phone cut short goes on where it was, once", async () => {
+  const { remember, takeSeat } = await import("./app/villeray/keepsake.ts");
+  const shelf = shelfOf();
+  const view = { address: "/?area=petite-patrie", season: "winter", hour: 21, stance: { eye: [1100, 60, 900], yaw: 1, pitch: 0 }, seat: [1100, 900] };
+  remember(shelf, view);
+  assert.equal(opening("?area=petite-patrie", "navigate", { ...Object.fromEntries(shelf.held), "villeray-alive": "1" })[0], "kept");
+  assert.deepEqual(takeSeat(shelf), [1100, 900]);
+  // A place that the page cannot stand up again must not be tried over and over.
+  assert.equal(takeSeat(shelf), undefined);
+  assert.equal(opening("?area=petite-patrie", "reload", Object.fromEntries(shelf.held))[0], "linked");
+});
+
+test("a view of the map holds no seat and stays", async () => {
+  const { remember, takeSeat } = await import("./app/villeray/keepsake.ts");
+  const shelf = shelfOf();
+  remember(shelf, { address: "/", season: "summer", stance: { eye: [1, 2, 3], target: [4, 5, 6] } });
+  assert.equal(takeSeat(shelf), undefined);
+  assert.ok(recall(shelf));
+});

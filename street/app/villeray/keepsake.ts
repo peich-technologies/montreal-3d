@@ -1,3 +1,4 @@
+import type { Point } from "./geo";
 import type { Season } from "./seasons";
 
 /** Where the camera stands: over a spot, or at eye level looking along an angle. */
@@ -11,10 +12,12 @@ export type Keepsake = {
   /** On the clock of the streets. */
   hour?: number;
   stance: Stance;
+  /** Where someone was driving or walking, in the metres of the page. */
+  seat?: Point;
   picture?: string;
 };
 /** What a view goes on with that was left before. */
-export type Resumed = Pick<Keepsake, "season" | "hour"> & { stance?: Stance };
+export type Resumed = Pick<Keepsake, "season" | "hour" | "seat"> & { stance?: Stance };
 type Shelf = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const shelfName = "villeray-keepsake",
@@ -57,6 +60,12 @@ export function recall(shelf: Shelf): Keepsake | undefined {
 }
 /** Drops the last view, once someone has driven away from it. */
 export const forget = (shelf: Shelf) => shelf.removeItem(shelfName);
+/** Where a drive or a walk was cut short. It is only told once, since the page may not survive that place. */
+export function takeSeat(shelf: Shelf) {
+  const seat = recall(shelf)?.seat;
+  if (seat) forget(shelf);
+  return seat;
+}
 /** Marks the tab as alive until it is left in the usual way. */
 export function live(shelf: Shelf, window: EventTarget, signal: AbortSignal) {
   const mark = () => shelf.setItem(alive, "1");
