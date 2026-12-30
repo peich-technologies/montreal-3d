@@ -322,4 +322,4 @@ def compile_grounds(park, known, source):
             roof = min(known["buildings"], key=lambda r: math.dist(r["center"], middle))
             if math.dist(roof["center"], middle) < 6:
                 shelters.append((roof["id"], roof["h"], roof["color"], P.rings(shape)[0]))
-    return shelters, [P.rings(g) for g in sh.get_parts(border)]
+    return shelters, features

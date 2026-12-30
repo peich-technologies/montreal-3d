@@ -784,7 +784,13 @@ def build():
         park, shelters, arena, replaced = Park(None), [], sh.Polygon(), []
     known = json.loads(gzip.decompress((OUT.parent / "district.bin").read_bytes()))
     with rasterio.open(PHOTO) as source:
-        others, _ = compile_grounds(park, known, source)
+        others, features = compile_grounds(park, known, source)
+    ponds = []
+    if area.SLUG == "le-plateau-mont-royal-1":
+        from neighbourhood import la_fontaine
+
+        ponds, levels, roofs = la_fontaine.draw(park, known, features)
+        replaced.extend(roofs)
     shelters += others
     replaced = sorted({*replaced, *(s[0] for s in others)})
     merged = {}
@@ -802,6 +808,9 @@ def build():
         "replaced": replaced,
         "shore": {"level": WATER, **{k: traced.get(k, []) for k in ("reeds", "stones")}},
     }
+    if ponds:
+        record["outlines"]["pond"] = ponds
+        record["shore"]["levels"] = levels
     # No grass grows under the stadium either.
     record["outlines"]["arena"] = [rings(g) for g in sh.get_parts(arena.simplify(0.1)) if not g.is_empty]
     raw = json.dumps(record, separators=(",", ":"), allow_nan=False).encode()

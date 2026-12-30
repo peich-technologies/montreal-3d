@@ -212,7 +212,7 @@ def openings():
     data = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
     fields = json.loads(gzip.decompress((PUBLIC / "district/parks.bin").read_bytes()))
     pond = data.get("jarry", {}).get("pond")
-    rings = [*([pond] if pond else []), *fields["outlines"].get("pool", [])]
+    rings = [*([pond] if pond else []), *fields["outlines"].get("pond", []), *fields["outlines"].get("pool", [])]
     return [
         sh.Polygon(np.array(r[0]) * [1, -1] + [E, N], [np.array(h) * [1, -1] + [E, N] for h in r[1:]])
         for r in rings

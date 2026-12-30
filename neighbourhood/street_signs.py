@@ -16,9 +16,10 @@ import zipfile
 
 import numpy as np
 import pandas as pd
+import shapely as sh
 from pyproj import Transformer
 
-from neighbourhood import area
+from neighbourhood import area, clear_ways
 from neighbourhood.area import PUBLIC, WORK, hand
 
 # What each class of detection really is on these streets, checked against the photos themselves.
@@ -167,13 +168,47 @@ def beyond_kerb(streets, at):
     return None if any(inside) or np.hypot(*(spot - at)) > 6 else spot
 
 
-def bus_lines(archive, buses, local):
+def clear_posts(signs, district, life):
+    """Clear buildings and traffic lanes. A divider can carry a sign on pavement."""
+    ways = clear_ways.Ways(district, life)
+    posts = []
+    for row in signs:
+        if row[2] == "own" and ways.bad(sh.Point(row[:2])) in ("building", "lane"):
+            kept, _, _ = clear_ways.clear_furniture([row], 0.45, ways)
+            posts.extend(kept)
+        else:
+            posts.append(row)
+    return posts
+
+
+def bus_lines(archive, buses, local, osm=()):
     """Rows of x, z and the calls at each stop: line and direction, day lines first."""
     pack = zipfile.ZipFile(archive)
     rows = lambda name: csv.DictReader(io.TextIOWrapper(pack.open(name), "utf-8-sig"))
-    stops = {r["stop_id"]: np.array(local(float(r["stop_lon"]), float(r["stop_lat"]))) for r in rows("stops.txt")}
+    stops, codes = {}, {}
+    for r in rows("stops.txt"):
+        if r.get("location_type") not in (None, "", "0"):
+            continue
+        stops[r["stop_id"]] = local(float(r["stop_lon"]), float(r["stop_lat"]))
+        if r.get("stop_code"):
+            codes.setdefault(r["stop_code"], set()).add(r["stop_id"])
+    if not stops:
+        return []
+    posts = [
+        (local(e["lon"], e["lat"]), e["tags"].get("ref"))
+        for e in osm
+        if e["type"] == "node" and e.get("tags", {}).get("highway") == "bus_stop"
+    ]
     near, places = {}, np.array(list(stops.values()))
     for x, z, *_ in buses:
+        # Street furniture moves to the curb. A unique nearby post can still
+        # name a timetable point farther along the same corner by its STM code.
+        refs = [ref for point, ref in posts if math.dist(point, (x, z)) < 8]
+        if len(refs) == 1:
+            matches = [k for k in codes.get(refs[0], ()) if math.dist(stops[k], (x, z)) < 40]
+            if len(matches) == 1:
+                near[(x, z)] = matches[0]
+                continue
         away = np.hypot(*(places - (x, z)).T)
         far, stop = min((float(d), k) for d, k in zip(away, stops) if d == away.min())
         if far < 15:
@@ -234,7 +269,10 @@ def build(folder):
         # On the grass, across the sidewalk, and read by who walks along the street.
         spot = foot + np.array([-d[1], d[0]]) * (right + 4.2 if off > 0 else -left - 4.2)
         boards.append([round(float(spot[0]), 2), round(float(spot[1]), 2), round(math.atan2(-d[1], d[0]), 2), face])
-    return {"signs": signs, "boards": boards, "lines": bus_lines(folder / "gtfs.zip", life["buses"], local)}
+    district = json.loads(gzip.decompress((PUBLIC / "district/district.bin").read_bytes()))
+    signs = clear_posts(signs, district, life)
+    osm = json.loads((folder / "osm.json").read_text())["elements"]
+    return {"signs": signs, "boards": boards, "lines": bus_lines(folder / "gtfs.zip", life["buses"], local, osm)}
 
 
 if __name__ == "__main__":

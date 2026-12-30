@@ -40,7 +40,7 @@
 {"id": "6188", "name": "de Mentana / Marie-Anne", "docks": 27, "x": -110.32, "z": 465.86, "heading": -2.145, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6197", "name": "de Bordeaux / Masson", "docks": 19, "x": -470.96, "z": -977.99, "heading": -2.147, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6220", "name": "Rachel / de Brébeuf", "docks": 29, "x": 301.19, "z": 375.09, "heading": 2.517, "panel": -1, "raised": true, "summer": true, "winter": true, "seen": false},
-{"id": "6236", "name": "Fabre / Laurier", "docks": 27, "x": -459.62, "z": -481.9, "heading": 0.972, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
+{"id": "6236", "name": "Fabre / Laurier", "docks": 27, "x": -459.06, "z": -482.73, "heading": 0.972, "panel": -1, "raised": true, "summer": true, "winter": false, "seen": false},
 {"id": "6237", "name": "Chambord / Gilford", "docks": 27, "x": -366.83, "z": -144.33, "heading": -2.174, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6241", "name": "Dorion / Gauthier", "docks": 23, "x": 783.26, "z": -62.98, "heading": -2.16, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
 {"id": "6274", "name": "Christophe-Colomb / St-Joseph", "docks": 27, "x": -619.13, "z": -18.51, "heading": -2.133, "panel": -1, "raised": false, "summer": true, "winter": false, "seen": false},
@@ -64,6 +64,5 @@
 {"id": "8239", "name": "Calixa-Lavallé / Rachel", "docks": 30, "x": 377.84, "z": 280.95, "heading": -2.139, "panel": 1, "raised": false, "summer": true, "winter": true, "seen": false},
 {"id": "8245", "name": "Roy / St-André", "docks": 23, "x": 474.64, "z": 967.99, "heading": 2.568, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
 {"id": "8303", "name": "des Érables / Rachel", "docks": 31, "x": 740.91, "z": -362.12, "heading": -2.164, "panel": -1, "raised": false, "summer": true, "winter": true, "seen": false},
-{"id": "8326", "name": "St-Hubert / du Mont-Royal", "docks": 20, "x": -359.9, "z": 508.62, "heading": -2.116, "panel": 1, "raised": true, "summer": true, "winter": true, "seen": false},
 {"id": "6169", "name": "du Mont-Royal / Christophe-Colomb", "docks": 11, "x": -219.98, "z": 266.38, "heading": -0.589, "panel": -1, "raised": false, "summer": false, "winter": true, "seen": false}
 ]

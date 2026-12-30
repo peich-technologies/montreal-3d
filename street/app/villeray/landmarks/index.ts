@@ -17,6 +17,8 @@ export type Party = {
 };
 export type Site = {
   name: string;
+  /** Shop bays drawn as part of the landmark, still listed in address search. */
+  shopKeys?: string[];
   /** Spruces on its lawn that the tree inventory leaves out: place, height and radius. */
   spruces?: [u: number, v: number, height: number, radius: number, colour: "blue" | "green"][];
   /** The mapped roofs this building stands for. */
@@ -33,6 +35,10 @@ export type Site = {
    * They take the place of its outline, and of the outline of every other roof in the list.
    */
   closed?: Point[][];
+  /** Surveyed bounds of a rebuilt structure, in its area's coordinates [minX, minZ, maxX, maxZ]. */
+  surveyBounds?: [number, number, number, number];
+  /** Walking elevation in the same frame as the model, or the rail that bounds it. */
+  deck?: (u: number, v: number, ground: Kit["ground"]) => number | "rail" | undefined;
   build: (kit: Kit) => void;
 };
 
@@ -50,6 +56,20 @@ export type Models = {
 const modelled: Record<string, () => Promise<{ models: Models }>> = {
   villeray: () => import("./villeray.ts"),
   "petite-patrie": () => import("./petite-patrie.ts"),
+  "le-plateau-mont-royal-1": async () => {
+    const [{ verdure }, { cascade, fountain }, { art1 }, { business1 }, { architecture1 }] = await Promise.all([
+      import("./plateau/verdure.ts"), import("./plateau/fontaine.ts"), import("./plateau/art/index.ts"),
+      import("./plateau/business/index.ts"), import("./plateau/architecture/index.ts"),
+    ]);
+    return { models: { sites: [verdure, cascade, fountain, ...art1, ...business1, ...architecture1] } };
+  },
+  "le-plateau-mont-royal-2": async () => {
+    const [{ royal }, { baptiste }, { laurier }, { art2 }, { business2 }, { architecture2 }] = await Promise.all([
+      import("./plateau/royal.ts"), import("./plateau/baptiste.ts"), import("./plateau/laurier.ts"),
+      import("./plateau/art/index.ts"), import("./plateau/business/index.ts"), import("./plateau/architecture/index.ts"),
+    ]);
+    return { models: { sites: [royal, baptiste, laurier, ...art2, ...business2, ...architecture2] } };
+  },
 };
 /** The models of an area, `east` and `south` metres from where its own map has them. */
 export async function modelsOf(slug: string, [east, south]: Point = [0, 0]): Promise<Models> {

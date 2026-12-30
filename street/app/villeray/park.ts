@@ -29,7 +29,7 @@ export type Park = {
   shelters: [number, number, string, Point[]][];
   // Rinks that the city floods on a field every winter: x, z, angle, length and width.
   winter: number[][];
-  shore: { level: number; reeds: Point[][]; stones: Point[][] };
+  shore: { level: number; levels?: number[]; reeds: Point[][]; stones: Point[][] };
   replaced: number[];
 };
 

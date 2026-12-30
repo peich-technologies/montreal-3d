@@ -25,7 +25,7 @@ import type { WholeGround } from "./wholeGround";
 import { buildings, frontsUpTo } from "./blocks";
 import { backLanes } from "./lanes";
 import { network, signs, type signSheet } from "./streetFurniture";
-import { visibleStores } from "./shops";
+import { genericStores, visibleStores } from "./shops";
 import { shopStreet } from "./storefront";
 import type { Foliage } from "./foliage";
 import { planting } from "./gardens";
@@ -54,6 +54,7 @@ import type { Breakables, Breaker } from "./driving/breaking";
 import { lightThings } from "./driving/loose";
 import { drivenTown, type DrivenTown, type WholeTown } from "./driving/town";
 import { benches, stoops, type Seat } from "./bustle/seats";
+import { footbridges } from "./onfoot/bridges";
 import type { floors } from "./onfoot/floors";
 import { breath, inTurns } from "./breath";
 import { touched } from "./touch";
@@ -173,14 +174,15 @@ export async function quarter(
   const own: Pick<Chores, "give"> & Chores = { ...work, give: (name, chore) => work.give(`${slug} ${name}`, chore) };
   const { data, fields, shops, edges, facts, models, fuelStations, stations } = town;
   const { homes: faces, lent, plans, hedges, walks } = town.town;
-  const pond = footprint(data.jarry.pond);
+  const ponds = [data.jarry.pond, ...(fields?.outlines.pond ?? [])].filter((rings) => rings.length).map(footprint);
+  const pond = (x: number, z: number) => ponds.some((contains) => contains(x, z));
   const zone = outlineOf(plot.area, facts.zone, plot.middle);
   if (forest.records.length !== data.trees.length) throw Error("Tree inventory does not match the map");
   // The inventory leaves some trees at the middle of their park, on artificial turf.
   const turf = (fields?.outlines.turf ?? []).map(footprint);
   forest.records.forEach((record, i) => {
     const [x, z] = data.trees[i];
-    if (turf.some((contains) => contains(x, z)) || onForecourt(x, z)) record[4] = record[5] = 0.01;
+    if (pond(x, z) || turf.some((contains) => contains(x, z)) || onForecourt(x, z)) record[4] = record[5] = 0.01;
     data.trees[i][2] = record[4];
   });
   data.heights.own = cellsInside(data.heights, data.boundary);
@@ -260,7 +262,8 @@ export async function quarter(
   const drawings = bindDrawings(data.buildings, faces);
   const fitted = [...new Set(drawings.values())];
   const byName = tourFrames(fitted.filter((d) => !d.side));
-  const activeShops = visibleStores(shops, fitted);
+  const generic = genericStores(shops, models.sites);
+  const activeShops = visibleStores(generic, fitted);
   const { explore = [], also = [], about = [], aboutFr = about } = spots ?? {};
   const rows = [...shops, ...places(data, drawings, also)];
   await pause();
@@ -333,7 +336,7 @@ export async function quarter(
   const fronts = shopStreet(
     data,
     [...fitted, ...lent],
-    (every) => (every ? shops : activeShops),
+    (every) => (every ? generic : activeShops),
     borrowers,
     step,
     streets.poles,
@@ -613,7 +616,7 @@ export async function quarter(
       if (far?.park?.setRange(range, x, z)) renewed = parked = true;
       far?.approach(x, z, range);
       far?.arena?.follow(stage.camera.position);
-      far?.water?.setRange(range);
+      far?.water?.setRange(range, x, z);
       showDrives.value = architecture.visible;
       if (trees.frontage) trees.frontage.visible = architecture.visible && !snow.value;
       paths.courts.visible = paths.sidewalk.visible = range < 165;
@@ -670,7 +673,8 @@ export async function quarter(
       if (roads || signal.aborted || !side.life) return;
       const turn = breath();
       await turn.take();
-      const closed = (x: number, z: number) => pond(x, z) || Boolean(far?.solid(x, z));
+      const crossing = footbridges(models.sites, data.heights);
+      const closed = (x: number, z: number) => crossing?.(x, z) !== undefined || pond(x, z) || Boolean(far?.solid(x, z));
       const own = (roads = drivenTown(
         { ...data, unwalked: side.life.unwalked },
         roofs,
@@ -696,7 +700,7 @@ export async function quarter(
           })());
         });
       });
-      leave.push(whole.join({ town: own, heights: data.heights, closed }));
+      leave.push(whole.join({ town: own, heights: data.heights, closed, crossing }));
       // The photograph from above shows crowns, and one that hangs over the road has its trunk elsewhere.
       for (const { x, z, height, index, girth } of trees.yards) {
         if (turn.due()) await turn.take();

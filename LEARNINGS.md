@@ -4,6 +4,84 @@
 
 Use this log to decide which results transfer to another street. Keep detailed methods beside the code. For each experiment record the date, question, input cohort, exclusions, code revision, results, counterexamples and next test. Distinguish measurements, estimates and visual judgments.
 
+<a id="plateau-christophe"></a>
+## 2026-12-28 | Which fronts on avenue Christophe-Colomb survive the private build?
+
+**First 39 fronts.** At `ff819274`, 34 drawings kept all 307 openings. We inspected desktop and phone previews, then compared the frozen drawings with 50 views from nine reserved cameras. The upper roof towers are too square. At several doors the views agree on the stair direction but vehicles hide the foot. We held five fronts back. One lost a basement light with only 16 cm visible. One lacked steps between staggered decks. One entrance faced a return. An opaque screen hid another ground floor. The last had a three-sided bay whose outer windows need separate measurements. Test the stair connection and bay faces on another block. These counts describe coverage, with no accuracy estimate.
+
+**Can a batch resume when a flat camera has no panorama match?** In part 2, batch 01 had 1,711 panoramas and 239 perspective frames. The matcher omits flat frames it cannot place. Saving every input ID raised a key error on the second group of 30. We reproduced it with one isolated perspective frame. At `88e4799c` the checkpoint keeps unmatched IDs separate from usable camera positions. The isolated frame stayed excluded on resume, alongside a panorama and when the source set changed. The house and camera suites passed 322 tests. Verify the full batch on its scheduled retry and inspect the count of fronts without two usable views.
+
+**Can several photographs agree on the wrong house?** On the next 39 fronts at `ea012ab5`, the same white crest and wooden doors appeared at two addresses. The registered cameras had moved about one lot along the street. We compared pairs of flattened working views at their original camera positions on both sides of the block. The private staging check now flags shifts of at least half a frontage when they affect the alignment or at least half the views, or leave fewer than two views below that threshold. Of 14 flagged fronts, we held 13. The remaining one matched its number plate and the adjoining porch in both independent crops. Two other fronts failed review. One was too wide for its plot and a deep balcony hid enough of the other to leave doors only 1.37 m tall.
+
+**Result.** The private build kept all 226 openings across 24 drawings. We checked desktop and phone previews and compared the frozen drawings with 27 views from six reserved cameras. The two narrow stairs beside the projecting bays remain distinct. The renderer shows glass beside a brown door where the working photos suggest a solid panel. The shift check catches a risk, and cannot tell us which camera position is correct. Test it on another street before using it to estimate how often a drawing lands on the wrong plot.
+
+**Do angled bays and staggered landings survive on the next block?** At `0faf903a` we reviewed 36 more fronts on Christophe-Colomb. The private build kept all 336 openings in 30 drawings. We inspected the desktop and phone views, then compared the frozen drawings with 47 views from eight reserved cameras. Both projecting bays kept windows on all three faces. Five dormer peaks disappeared where they rose above the sloped band.
+
+**Six holds.** Two more camera groups shifted 10.5 m along the street. Trees hid the lower entrances of a four-unit building. The crops cut off a rounded corner. One recessed portal lost a door in the build. A balcony outside a window had no way in because the model left out two steps to the neighbouring landing. Test whether each raised deck has a door or a route to one on a different street.
+
+**Do the staggered decks have doors?** At `f9f09c31` we checked 33 more fronts on Christophe-Colomb and three on De Lorimier. The raised decks had doors, though the drawings omit short steps between adjacent platforms. The private build kept 426 openings across 33 drawings. We checked desktop and phone previews against 47 views from 11 reserved cameras after freezing the drawings. We held three fronts. One lost a basement opening under 22 cm high. At dusk, even 11 views left the entrance layout unclear on another. The last had a corner tower wider than the mapped frontage allowed.
+
+**Did the camera retry recover the full batch?** Part 2, batch 01 finished at `f9f09c31`. Of 1,950 working cameras, 1,711 matched and 239 remained separate. None belonged to the reserved set. Of 436 fronts, 390 had at least two distinct matched cameras. Five had one and 41 had none.
+
+**First 12 fronts on avenue Casgrain.** The desktop and phone previews kept all 130 openings in 11 drawings. We compared them with 18 views from four reserved cameras after freezing. The six dormer peaks survived, but the preview leaves too much space between the peaks and the windows below. A cedar hid the approach to a door beside a passage. We held the twelfth front despite a passing geometry check. Its three storeys measured about 11.6 m in the photos against 7.52 m on the map. Treat this block as development data. On the next block compare the height of each storey with the mapped volume before accepting the roofline.
+
+**Can people reach the doors when the drawing keeps every opening?** At `09d59488` we reviewed 12 fronts on De Lorimier and 24 on Casgrain. Two upper stairs crossed the steps below with only 37 and 81 cm of clearance. At two adjoining homes the landing on one side had a rail across the only route to the shared flight. We held all four. The private check looks for an upper tread edge crossing more than 10 cm of a low step with less than 1.85 m overhead. It checks 28 cm deep steps. It misses the shared rail and needs a separate test on side flights.
+
+**Eight holds on Casgrain.** The model put a 24 cm divider down the middle of one carriage passage shared by two homes. Another gate narrowed to 1.15 m in a 2.24 m opening. Two three-storey buildings exceeded their mapped heights. A corner shop needs a separate entrance face. One stepped wall lost a balcony door and another frontage ran into a neighbour’s passage. Check shared openings across lot lines on another block.
+
+**Private result.** The remaining 24 drawings kept 256 openings. We checked desktop and phone previews and compared the frozen drawings with 34 views from 13 reserved cameras. Glare and snow still hide some thresholds. The green window awnings and the two independent straight stairs match the photographs. The shingled canopy over the paired red doors looks too far to the left.
+
+**Can a doorway survive while a step or canopy blocks it?** At `d5cb1151`, a stair running along the wall on De Lorimier left only 1.54 m above the basement approach. The private check now measures the space under 28 cm treads in the first 1.2 m outside narrow wells. A second check found balcony canopies cutting through doors on De Gaspé and De Lorimier, with 1.38 m and 1.74 m of clearance. Applying the same check to the earlier Christophe-Colomb drawings found one more canopy at 1.65 m. We held all four. Both checks look at one wall at a time. Test approaches that cross a corner next.
+
+**Private build.** Of 48 more fronts on De Lorimier, De Gaspé and Duluth, 17 drawings kept all 200 openings and 31 remain on hold. We inspected desktop and phone previews and compared the frozen drawings with 25 views from 16 reserved cameras. The spiral stair follows the left edge of the balconies. The Duluth shopfronts keep their awnings, but blocks of colour stand in for the mural. Two neighbouring fronts on De Lorimier still need one lower flight that branches at the landing. The model gives each home a stair down to the ground.
+
+**Does the top step meet the balcony?** At `05f25c76`, four curved stairs on De Lorimier looked connected from the street. From above, the last tread ran perpendicular to the balcony edge. One end stood 3 cm beyond the deck and the other 83 cm. The inside handrail crossed the exit. We held all four and checked the other 322 private drawings. Overhead previews and working side views confirmed the same problem on 15 earlier drawings. We set those aside too. The check only considers the first flight on a wall and looks for a depth difference over 65 cm across the tread at deck height. Test angled approaches and second flights on a fresh block.
+
+**Private build.** Of 48 fronts reviewed on De Lorimier and Henri-Julien, 17 kept all 164 openings. We inspected desktop and phone previews and compared the frozen drawings with 27 views from 13 distinct reserved cameras. Trees still hide part of the duplex beside the red garage. Four homes on Henri-Julien need short steps between upper doors at different heights. Of the earlier drawings, one more lost its entrance fit as the group changed. The two private districts now contain 307 drawings with 3,419 openings. Their fitted heights can shift as the group changes, by up to 19 cm in this last check.
+
+<a id="plateau-drawings"></a>
+## 2026-12-28 | Do the openings on rue De La Roche survive the district build?
+
+**Sample.** We first inspected 24 of the 55 pilot fronts using several flattened Mapillary views per address range. We held back one uncertain party wall and a corner shop whose door faces another wall. The pilot and adjacent blocks are development data.
+
+**Drawings.** The private build bound 38 wall pieces to 22 fronts. All 206 openings survived drawing. Across the 22 fronts the selected views credited 52 cameras. After freezing the readings, we compared the drafts and the held width case with 25 views from 11 reserved cameras. The runs agreed on the positions of the exterior stairs and the pair of blue doors over the shop. Parked cars still hide some bottom steps. The doorway below the landing at 4408 remains an inference. A second reading of the wells at 4402 and 4408 was needed to represent the entrances below grade. The desktop and phone previews use level ground and plain materials. We have no accuracy score for this sample.
+
+**Low stoops.** At `68b6d7c6` the drawing omits rails for clearly visible flights of two or three risers when the detail reading finds no ironwork. Hidden flights and taller stairs retain the height rule. Replaying 1,369 La Petite-Patrie readings from batches 08 and 10 through 15 against `8068032a` changed 18 plans and left 1,351 unchanged. We inspected 21 candidate crops including those with no plan change. At least one was partly obscured. The comparison measures the reach of the rule. Test it on a fresh block in each half before estimating how often it matches the photographs.
+
+**Walk.** The [sign audit](docs/plateau-signs.md) through `eeca41c4` found 38 posts inside buildings and moved them clear. The [church](docs/plateau-baptiste.md) at `b928403f` shares a roof with its neighbours. The [La Fontaine trial](docs/plateau-fontaine.md) at `98fe444c` exposed a dip under the bridge. At `2c42ec85` the walker followed both ramps and the deck in both directions, also with the district translated. Check the whole route in the game with sloping ground, textures and vehicles, including stair feet, curb clearance and crossings.
+
+**Pilot results.** We reviewed all 55 fronts. The private build kept 575 openings across 47 drawings. We compared the frozen drawings with reserved views and checked the geometry at desktop and phone sizes. Eight fronts remain on hold for uncertain boundaries, missing views of returns or upper floors, obscured stairs or unresolved entrances. At 4433–4437 the curved approaches leave room for two basement doors. The drawing treats both as windows. Test the stair footprints against the wells before admitting that front.
+
+**Balcony guards.** Why did two lower balconies disappear beside recessed entrances? Each wall has its own origin. A landing on one wall matched a balcony on the next. At `ff819274` we matched doors to platforms on their own wall. Replaying 48 pilot readings including one hold against `5a4ce0da` changed those two plans. The drawings kept all 12 guards visible in the photos and all 41 openings. Of 1,369 La Petite-Patrie readings in batches 08 and 10 through 15, 24 plans changed and three gained a platform. No wall lost openings. We inspected three views of each of those three fronts. Foliage obscures some railings. Check landing heights on a fresh block with recessed entrances before estimating accuracy.
+
+**Stations.** Did the boundary split leave two copies of a BIXI row? In the two private builds, assigning each site to one district removed four duplicate summer records. The [seasonal inventory](docs/plateau-signs.md) at `1a1098f3` retained 161 summer and 45 winter stations with no duplicate IDs within a season. Five summer stations lie just outside the core. The placement checks moved three rows to clear other docks, bollards and a post. Compare the resulting curb positions with photographs. The [Laurier model](docs/plateau-laurier.md) at `d50abf1c` covers the north entrance. Verify the other entrance against the school footprint before cutting its shared roof.
+
+<a id="plateau-cameras"></a>
+## 2026-12-28 | How much of the Plateau can we see from the street?
+
+**Question.** Which fronts have enough independent street views to attempt a reconstruction? What already works on the walk from métro Mont-Royal to Parc La Fontaine?
+
+**Inputs.** The two municipal districts built from `3064a210`, the 2018 Québec aerial and the December Mapillary index. The search found 120,425 camera records in the combined district and a 90 m margin. We matched photos within 40 m of residential walls and checked viewing angles and intervening buildings. We used the La Petite-Patrie photo selection rules, including a preference for panoramas taken without leaves. The [reservation rule](neighbourhood/photo_reserve.py) at `0506b342` protects sparse views. Across the two districts 2,386 camera IDs are held out. None occurs in the 32,977 working IDs, including the adjacent frames used to place a drive.
+
+| Fronts by address range | Part 1 | Part 2 | Combined |
+| --- | ---: | ---: | ---: |
+| Named street fronts | 6,555 | 7,652 | 14,207 |
+| Outside the residential selection | 561 | 1,075 | 1,636 |
+| Only a projected wall | 394 | 679 | 1,073 |
+| Under 4.4 m of joined frontage | 43 | 55 | 98 |
+| Eligible | 5,557 | 5,843 | 11,400 |
+| No candidate view | 1,777 | 1,447 | 3,224 |
+| One candidate | 96 | 250 | 346 |
+| At least two candidates | 3,684 | 4,146 | 7,830 |
+
+**District boundary.** The table counts fronts before joining the districts. We checked all 8,176 selected address ranges against the roof IDs and addresses in the joined files. One roof belongs to Outremont. Its images remain in the coverage count and the private report excludes that front from Plateau review.
+
+**First check.** On rue De La Roche between Mont-Royal and Rachel we selected 55 fronts with several views. Fourteen cameras were held out. All 55 have readable views from multiple cameras, including 54 with at least five aligned images. This sample favours clear views. It cannot predict the yield on another street. Treat these blocks as development data. Validate addresses, openings and stairs against independent views before counting any home as drawn.
+
+**Street checks.** The [median and bus platform trials](docs/plateau-medians.md) at `b153608e` and `ab03aceb` retained 13 centre trees on five Saint-Denis medians and removed eight platform overlaps. The [station](docs/plateau-royal.md) at `5644e800` extends beyond the 2016 roof. The [theatre](docs/plateau-verdure.md) at `3a6db212` occupies three mapped outlines. Both load from their own area at `a284317d`. An empty list of area facts passed a boolean as the district outline during pedestrian signal generation. At `ae539b8f` the builder leaves undeclared facts absent.
+
+**Next test.** Compare the first drawings to the reserved cameras. Select an unseen block in each part and retain the coverage gaps in the results. Check the full walk, the crossing missing a signal in the part 1 build, BIXI locations without space and the edge of the theatre stage before publishing.
+
 ## 2026-12-27 | What does Parc Jarry’s level of detail cost on the mountain?
 
 **Test.** Compare `d5c7523` with `9391322` in the public checkout. The [park survey](docs/mont-royal.md) covers four parcels. Use the summit loop at `?at=2661,4113,120,4.6,1.23&clock=off&hour=13`. With Chrome emulating an iPhone 12, zoom out five times to 1,258 m and back in to 120 m. Repeat once. Count allocations for WebGL buffers, textures and renderbuffers.

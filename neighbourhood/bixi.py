@@ -188,7 +188,7 @@ class Town:
             print("no free kerb for", name)
         return self.at_kerb(axis, spot, side, long, -axis.way(spot) * away)
 
-    def off_the_road(self, at, out, corner, docks, seen=False):
+    def off_the_road(self, at, out, corner, docks, seen=False, occupied=None):
         """The nearest place where its bicycles touch neither the road nor a house nor what stands there.
 
         A row that a photo shows only gives way to trees, and stays close by."""
@@ -203,6 +203,8 @@ class Town:
             for k, j in spots:
                 row = self.row(at + way * k + right_of(way) * j, way, corner, WALK)
                 ground = footprint({"x": row[0], "z": row[1], "heading": row[2], "docks": docks})
+                if occupied is not None and ground.dwithin(occupied, 0.3):
+                    continue
                 if not (ground.dwithin(self.road, 0.2) or ground.dwithin(self.houses, 1) or ground.dwithin(standing, 0.3)):
                     return row
         print("no free ground at", at)
@@ -233,7 +235,7 @@ def published():
     plan, life = read("district"), read("streetlife")
     houses = sh.union_all(polygons([b["rings"] for b in plan["buildings"]]))
     road = sh.union_all(polygons(plan["road"]) + polygons(plan["junction"]))
-    standing = [row for kind in ("hydrants", "lamps", "poles", "signals", "stops", "buses", "racks", "post") for row in life[kind]]
+    standing = [row for kind in ("hydrants", "lamps", "poles", "signals", "stops", "buses", "racks", "post", "plates", "bollards", "bikeSigns") for row in life[kind]]
     return Town(life["axes"], polygons(plan["walk"]), life["plates"], life["names"], life["hydrants"], houses, road, plan["trees"], standing)
 
 

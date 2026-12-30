@@ -94,6 +94,12 @@ export function shopRange(w: number, aspect: number) {
   return Math.min(17, Math.max(9, (w + 1.4) / wide));
 }
 
+/** The shops that need a storefront even when their shared roof has a landmark. */
+export function genericStores(shops: ShopPlace[], sites: readonly Pick<import("./landmarks").Site, "shopKeys">[]) {
+  const modelled = new Set(sites.flatMap((site) => site.shopKeys ?? []));
+  return modelled.size ? shops.filter((p) => !modelled.has(p.shop.key)) : shops;
+}
+
 // Keep observed openings in place when the sign has its own measured bounds,
 // and leave out the generic shop front where the photos gave the real one.
 export function visibleStores(

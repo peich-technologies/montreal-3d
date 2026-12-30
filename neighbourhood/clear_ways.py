@@ -632,11 +632,11 @@ FILES = {
 }
 
 
-def main(folder):
+def main(records):
     data = {name: read(PUBLIC / path) for name, path in FILES.items()}
     if len(data["forest"]["records"]) != len(data["district"]["trees"]):
         raise ValueError("The forest and the district come from different bakes")
-    report = correct(**data, records=inventory(Path(folder)))
+    report = correct(**data, records=records)
     for name, path in FILES.items():
         write(PUBLIC / path, data[name])
     for name, done in report.items():
@@ -644,4 +644,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(inventory(Path(sys.argv[1])))

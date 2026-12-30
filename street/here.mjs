@@ -30,5 +30,10 @@ const problems = [],
   // A step of a build names in FACTS what it may know, so that nothing depends on what an earlier build left behind.
   told = process.env.FACTS?.split(" "),
   knows = (path) => !told || told.some((name) => path.endsWith(`/${name}.json`));
-await settleIn(await factsOf(area, async (path) => knows(path) && read(path).catch((error) => (problems.push(`${path}: ${error.message}`), undefined)), base));
+await settleIn(await factsOf(area, async (path) => {
+  if (!knows(path)) return;
+  return read(path).catch((error) => {
+    problems.push(`${path}: ${error.message}`);
+  });
+}, base));
 if (problems.length) throw Error(problems.join("\n"));

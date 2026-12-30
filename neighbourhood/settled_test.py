@@ -7,6 +7,32 @@ from neighbourhood.clear_ways_test import at, band, town
 
 
 class SettledTests(unittest.TestCase):
+    def test_two_rows_on_a_square_need_separate_ground_only_in_the_same_season(self):
+        first = dict(x=0, z=0, heading=0, panel=1, docks=35, raised=True, seen=False, summer=True, winter=False)
+        second = first | dict(z=14, summer=False, winter=True)
+        town = bixi.Town([], [], [], [], [])
+        self.assertEqual(settled.clear_stations([first, second], town), 0)
+        second["summer"] = True
+        self.assertEqual(settled.clear_stations([first, second], town), 1)
+        self.assertGreater(bixi.footprint(first).distance(bixi.footprint(second)), 0.25)
+        self.assertEqual(settled.clear_stations([first, second], town), 0)
+
+    def test_a_bollard_at_the_last_dock_shifts_a_road_station_along_the_kerb(self):
+        row = dict(x=0, z=0, heading=0, panel=1, docks=15, raised=False, seen=False, summer=True, winter=False)
+        town = bixi.Town([], [], [], [], [], road=sh.box(-0.45, -30, 8, 30), standing=[[0, 6]])
+        self.assertEqual(settled.clear_stations([row], town), 1)
+        self.assertEqual(row["x"], 0)
+        self.assertGreater(bixi.footprint(row).distance(town.standing), 0.25)
+        self.assertTrue(town.road.covers(bixi.footprint(row)))
+
+    def test_the_rear_wheels_clear_the_bollards_of_a_parallel_cycle_track(self):
+        row = dict(x=0, z=0, heading=0, panel=1, docks=39, raised=False, seen=False, summer=True, winter=False)
+        town = bixi.Town([], [], [], [], [], road=sh.box(-0.42, -50, 8, 50), standing=[[1.5, z] for z in range(-50, 51, 10)])
+        self.assertEqual(settled.clear_stations([row], town), 1)
+        self.assertEqual(row["z"], 0)
+        self.assertGreater(bixi.footprint(row).distance(town.standing), 0.06)
+        self.assertTrue(town.road.covers(bixi.footprint(row).buffer(-0.1)))
+
     def test_a_tree_on_the_kerb_of_an_island_goes_to_where_a_pit_has_room(self):
         island = band(-10, 10, -1.5, 1.5)
         moved = settled.trees_on_kerbs([at(0, 1.45), at(3, 0), at(0, 8)], [island])

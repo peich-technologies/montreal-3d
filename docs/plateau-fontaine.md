@@ -1,0 +1,16 @@
+# Parc La Fontaine
+
+## Measurements and references
+
+- OpenStreetMap contributors, [upper lake](https://www.openstreetmap.org/relation/14474534) and [lower lake](https://www.openstreetmap.org/relation/14482536). The two polygons cover about 9,692 and 19,124 m². The first wraps around the [Théâtre de Verdure](plateau-verdure.md). Median ground samples at least 9 m inside each shoreline put the surfaces at −10.88 and −13.38 m on the district grid. These are estimates from the [city terrain model](https://donnees.montreal.ca/fr/dataset/modele-numerique-de-terrain-mnt).
+- The [municipal guide, p. 10](https://ville.montreal.qc.ca/pls/portal/docs/PAGE/CONS_PAT_MTL_FR/MEDIA/DOCUMENTS/GUIDE%20PARC%20LA%20FONTAINE_DEPT_CPM_15JUIN2012.PDF#page=10) describes the 1992 wooden bridge. [Wilfredor’s view from downstream](https://commons.wikimedia.org/wiki/File:Footbridge_over_the_cascade_in_La_Fontaine_Park,_black_and_white.jpg) shows the dark rails, four lanterns and concrete weir. The [mapped span](https://www.openstreetmap.org/way/433686256) measures 15.23 m. The 4.28 m width and 2.8 m paths along the outside of the bends are estimates from the district’s 2018 orthophoto. I found no measured elevation drawing or clear reverse elevation.
+- The [municipal proceedings, p. 8](https://ville.montreal.qc.ca/pls/portal/docs/PAGE/CONS_PAT_MTL_FR/MEDIA/DOCUMENTS/ACTES-COLLOQUE-CPM_15JUIN2012.PDF#page=8) date the Westinghouse fountain to 1929. The aerial and [municipal outlines](https://donnees.montreal.ca/fr/dataset/batiment-2d) show an octagon about 8.2 m across. The rim height, jets and spillway are approximations. The spray moves, the cascade is static and the model has no coloured fountain lights.
+- The [city lists 14 courts](https://montreal.ca/lieux/terrains-de-tennis-et-de-pickleball-du-parc-la-fontaine). The aerial and mapped footprints put them in two rows of seven. Both use green surfacing in the viewer. The exact division between synthetic grass and acrylic needs confirmation.
+
+## Checks
+
+Build Plateau part 1 through the parks and ground steps with the area's water relations present. With AREA and FILES set for the build, run `node --test plateau-park.test.mjs plateau-verdure.test.mjs plateau-bridge.test.mjs` from street. The geographic checks require the real district files.
+
+I compared an isolated rendering of the park with the aerial, the downstream view of the bridge and the view through the stage. The preview used the district height grid, park data, water and landmark renderers, with simple ground colours and no surrounding forest or city. A second pass at 390 × 844 checked the bridge and sightline from the stands. The two ponds share a reflection pass. Bird placement has a bounded search because a bend in the lower lake leaves one flock's entire initial search area on land.
+
+Pedestrians can cross in both directions. The walking surface follows the deck and its two sloping approaches above the 8 m terrain grid. The railings block the edges. Motor vehicles stop before the approaches. I tested both directions with the walking simulation and compared the foot height to the rendered geometry on three lines across the deck. Check the rebuilt ground textures, trees, lighting and traversal together in the full district before publishing.

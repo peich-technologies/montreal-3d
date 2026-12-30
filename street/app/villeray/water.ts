@@ -2,21 +2,20 @@ import * as T from "three";
 import { mirror } from "./mirror";
 import { skyLight, type SkyUniforms } from "./sky";
 import { rippleGlsl, rippleTexture } from "./waves";
-import type { Point } from "./geo";
-
-export type Basin = { rings: Point[][]; level: number };
+import { ringBounds, type Point } from "./geo";
+import { nearestLevel, type Basin } from "./ponds";
+export type { Basin } from "./ponds";
 type Shared = Record<string, T.IUniform>;
 
 const cell = 0.75;
 
 /** Metres from the bank over a pond, on a grid the shader reads as a picture. */
 export function bankDistances(rings: Point[][], reach = 12) {
-  const xs = rings[0].map((p) => p[0]),
-    zs = rings[0].map((p) => p[1]);
-  const x0 = Math.min(...xs) - cell * 2,
-    z0 = Math.min(...zs) - cell * 2;
-  const w = Math.ceil((Math.max(...xs) - x0) / cell) + 2,
-    h = Math.ceil((Math.max(...zs) - z0) / cell) + 2;
+  const [left, top, right, bottom] = ringBounds(rings);
+  const x0 = left - cell * 2,
+    z0 = top - cell * 2;
+  const w = Math.ceil((right - x0) / cell) + 2,
+    h = Math.ceil((bottom - z0) / cell) + 2;
   const far = new Float32Array(w * h).fill(reach);
   // Each length of bank only reaches the cells around it.
   for (const ring of rings)
@@ -52,7 +51,7 @@ const surface = `
 ${rippleGlsl}
 ${skyLight}
 uniform sampler2D mirrored, banks;
-uniform float snow, near, turn, lively;
+uniform float snow, near, turn, lively, mirrorLevel;
 uniform vec3 sunWay, sunLight;
 uniform mat4 mirrorView;
 uniform vec4 bankFrame;
@@ -128,7 +127,7 @@ const finish = (pond: boolean) => `
   ${
     pond
       ? `
-  if ( near > 0. ) {
+  if ( near > 0. && abs( spot.y - mirrorLevel ) < .01 ) {
     // What stands around is some way off, so the bounce is followed that far before it is looked up.
     vec4 p = mirrorView * vec4( spot + bounce * 42., 1. );
     vec2 uv = p.xy / p.w * .5 + .5;
@@ -219,7 +218,7 @@ function sheet(basins: Basin[]) {
 
 /** Open water: a murky pond that mirrors its banks, and clear blue pools. There is at least one of them. */
 export function waters(
-  pond: Basin | undefined,
+  ponds: Basin[],
   pools: Basin[],
   sky: SkyUniforms,
   sun: { way: T.Vector3; light: T.Color },
@@ -227,7 +226,7 @@ export function waters(
   phone: boolean,
 ) {
   const glass = mirror(phone);
-  const { x0, z0, w, h, far, reach } = pond ? bankDistances(pond.rings) : { x0: 0, z0: 0, w: 1, h: 1, far: [0], reach: 1 };
+  const { x0, z0, w, h, far, reach } = ponds.length ? bankDistances(ponds.flatMap((pond) => pond.rings)) : { x0: 0, z0: 0, w: 1, h: 1, far: [0], reach: 1 };
   const banks = new T.DataTexture(
     Uint8Array.from(far, (d) => (d / reach) * 255),
     w,
@@ -248,6 +247,7 @@ export function waters(
     lively: { value: 1 },
     turn: { value: 0 },
     near: { value: 0 },
+    mirrorLevel: { value: 0 },
     mirrored: glass.map,
     mirrorView: glass.view,
     banks: { value: banks },
@@ -276,7 +276,7 @@ export function waters(
     group.add(mesh);
     return mesh;
   };
-  const lake = pond && water([pond], true),
+  const lake = ponds.length ? water(ponds, true) : undefined,
     basins = pools.length ? water(pools, false) : undefined,
     open = lake ?? basins!;
   open.geometry.computeBoundingSphere();
@@ -317,11 +317,13 @@ export function waters(
     ) {
       const away = camera.position.distanceTo(ball.center) - ball.radius;
       uniforms.near.value = 0;
-      if (!pond || snow.value || !inView(camera, mirrorReach)) {
+      if (!lake || snow.value || !inView(camera, mirrorReach)) {
         fresh = true;
         return false;
       }
-      const whole = glass.draw(render, world, camera, pond.level, [group, ...hidden], travelling ? 4e5 : undefined);
+      const level = nearestLevel(ponds, camera.position.x, camera.position.z);
+      uniforms.mirrorLevel.value = level;
+      const whole = glass.draw(render, world, camera, level, [group, ...hidden], travelling ? 4e5 : undefined);
       if (!travelling || fresh) strength = whole ? 1 : 0;
       else if (whole) strength = Math.min(1, strength + 0.06);
       fresh = false;

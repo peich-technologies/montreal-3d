@@ -1018,16 +1018,16 @@ def draw(house, reading, level=None):
         name = owner(house, frame, frame.x((b["left"] + b["right"]) / 2))
         a, c = local(name, frame.x(b["left"])), local(name, frame.x(b["right"]))
         level = min(858, feet["deck", i])
-        on = [
-            o
-            for o in placed.values()
-            if o[0] in DOORS and abs(o[4] - level) < 30 and a - 20 <= (o[1] + o[3]) / 2 <= c + 20
-        ]
+        # Each wall has its own horizontal origin.
+        on = {
+            key: o
+            for key, o in placed.items()
+            if where[key] == name and o[0] in DOORS and abs(o[4] - level) < 30 and a - 20 <= (o[1] + o[3]) / 2 <= c + 20
+        }
         ground = b["raised_patio"] or level > 860 - 190
-        entry = [s for s in reading["entrance_steps"] if s["door"] in placed and placed[s["door"]] in on]
-        if entry or c - a < 50:
+        if any(s["door"] in on for s in reading["entrance_steps"]) or c - a < 50:
             continue
-        for o in on:
+        for o in on.values():
             o[4] = level
         deck = [a, c, level, before(plans[name], a, c, level, measured[i] or DEPTH), "plain"]
         plans[name]["decks"].append(deck)
@@ -1106,11 +1106,19 @@ def draw(house, reading, level=None):
         plan.setdefault("approaches", []).append(
             [foot, min(span or 114, 2 * min(foot - a, b - foot) - (0 if span else 6)), count]
         )
-    risers = [s["risers"] for s in reading["entrance_steps"]]
+    risers = max((s["risers"] for s in reading["entrance_steps"]), default=0)
+    # The landing and step rails share one setting across the front. A hidden
+    # flight or a tall stoop keeps the rise-based rule for the whole group.
+    steps = [reading.get("steps", {}).get(s["door"], {}) for s in reading["entrance_steps"] if s["risers"] >= 2]
+    bare = (
+        risers <= 3
+        and (reading.get("detail") or {}).get("ironwork", {}).get("style") == "none"
+        and all(s.get("kind") == "steps" and s.get("sure") and 1 < s["risers"] <= 3 for s in steps)
+    )
     for name, plan in plans.items():
         pace(plan, yard)
-        plan["railFree"] = max(risers, default=0) < 2
-        plan["unrailedSteps"] = max(risers, default=0) <= 2
+        plan["railFree"] = bare or risers < 2
+        plan["unrailedSteps"] = bare or risers <= 2
         # The kit pairs approaches with low landings in order.
         plan["decks"].sort(key=lambda d: d[4] == "low")
 

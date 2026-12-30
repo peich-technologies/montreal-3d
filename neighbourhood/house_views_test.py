@@ -116,6 +116,24 @@ class HouseViewsTest(unittest.TestCase):
             (Path(folder) / hv.CAMERAS).write_text(json.dumps({"a": {"shift": [3, 0]}}))
             self.assertEqual(hv.cameras(Path(folder), {}, {"a"}), {"a": {"shift": [3, 0]}})
 
+    def test_a_flat_frame_without_a_panorama_match_stays_out_on_resume(self):
+        from neighbourhood import photo_reach
+
+        flat = dict(frame(1, 30, 0), model="phone", camera_type="perspective", camera_parameters="[0.4,0,0]",
+                    width=4032, height=3024, creator="person", lon=-73.57, lat=45.51)
+        (x, y, _), _ = hv.projection.camera(flat)
+        rows = [wall("a", x - 4, x + 4, y - 12)]
+        with tempfile.TemporaryDirectory() as folder:
+            district = Path(folder) / "district.json"
+            district.write_text(json.dumps({"buildings": []}))
+            path = Path(folder) / "phone.json"
+            path.write_text(json.dumps(flat))
+            saved = Path(folder) / hv.CAMERAS
+            with mock.patch.object(photo_reach, "DISTRICT", district):
+                self.assertEqual(hv.placed(rows, hv.houses(rows), {"phone": path}, saved), {})
+                self.assertEqual(json.loads(saved.read_bytes()), {})
+                self.assertEqual(hv.placed(rows, hv.houses(rows), {"phone": path}, saved), {})
+
     def test_a_drive_without_a_steady_lean_keeps_its_records(self):
         records = {f"u{i}": frame(i, 30, 0) for i in range(24)}
         records |= {f"t{i}": frame(100 + i, 30, 30) for i in range(3)}

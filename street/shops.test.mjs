@@ -122,3 +122,18 @@ test("a shop knows the short walls that it stands on, and not those around the c
   assert.ok(!alongside(shop, { a: [2, 0], b: [2, 12] }), "the corner");
   assert.ok(!alongside(shop, { a: [2, 3], b: [10, 3] }), "a wall further back");
 });
+
+test("a landmark takes only its own shop bays and leaves every address searchable", { skip: !pilot }, async () => {
+  const { genericStores } = await import("./app/villeray/shops.ts");
+  const asset = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`district/${name}.bin`, files))));
+  const shops = shopPlaces(asset("shops"), asset("district").buildings);
+  const shared = [...Map.groupBy(shops, (p) => p.roof).values()].find((group) => group.length >= 3);
+  const keys = shared.slice(0, 2).map((p) => p.shop.key);
+  const before = shops.length;
+  const generic = genericStores(shops, [{ shopKeys: keys }, {}]);
+  assert.equal(generic.length, before - 2);
+  assert.deepEqual(generic.filter((p) => p.roof === shared[0].roof), shared.slice(2));
+  assert.equal(shops.length, before);
+  for (const p of shared) assert.ok(search(shops, p.shop.address).includes(p));
+  assert.equal(genericStores(shops, []), shops);
+});

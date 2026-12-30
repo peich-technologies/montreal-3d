@@ -47,6 +47,22 @@ class SignsTests(unittest.TestCase):
 
 
 class PermitSectorTest(unittest.TestCase):
+    def test_resident_sectors_use_the_number_in_the_borough_label(self):
+        self.assertEqual(signs.sector_number({"SECTEUR_NO": "Secteur 20"}), 20)
+        self.assertEqual(signs.sector_number({"Description": "Secteur 01"}), 1)
+        with self.assertRaises(ValueError):
+            signs.sector_number({"Description": "Zone 02"})
+
+    def test_sidewalk_poles_can_stand_just_outside_the_zone_of_their_parking_lane(self):
+        zones = [(sh.box(0, 1, 10, 8), 19)]
+        point = sh.Point(5, 0)
+        # The sign faces the road to the north (negative z).
+        self.assertEqual(signs.permit_sector(point, [], zones, [0, -1]), 19)
+        self.assertIsNone(signs.permit_sector(point, [], zones, [0, 1]))
+        self.assertIsNone(signs.permit_sector(sh.Point(5, -5), [], zones, [0, -1]))
+        zones.append((sh.box(0, 1.5, 10, 9), 20))
+        self.assertIsNone(signs.permit_sector(point, [], zones, [0, -1]))
+
     def test_segment_beside_the_pole_wins_over_the_zone(self):
         segments = [(sh.box(0, 0, 10, 2), 383)]
         zones = [(sh.box(-50, -50, 50, 50), 20), (sh.box(40, -50, 90, 50), 33)]

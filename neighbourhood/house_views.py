@@ -448,21 +448,32 @@ def placed(rows, groups, paths, saved=None):
     reach = Reach(level)
     near = {c["id"] for w in groups.values() for c in reach.near(w[0])}
     known = json.loads(saved.read_bytes()) if saved and saved.exists() else {}
+    unmatched = saved.with_suffix(".unmatched.json") if saved else None
+    if unmatched and unmatched.exists() and saved.exists():
+        # A flat drive is matched as a whole. A different set of sources can supply missing matches.
+        if known.keys() | set(json.loads(unmatched.read_bytes())) == level.keys():
+            return known
     known = {k: m for k, m in known.items() if k in level}
+    panoramas = {k: m for k, m in level.items() if m["camera_type"] == "spherical"}
     near -= known.keys()
     if not near:
-        return level | known
+        return panoramas | known
     records = measured(rows, level, reach, near, paths)
     if saved:
         # A drive is measured whole, and flat photos all at once.
         whole = any(level[k]["camera_type"] != "spherical" for k in near)
-        done = level.keys() if whole else near | {
-            f["id"] for part in drives(level) if any(f["id"] in near for f in part) for f in part
-        }
-        known |= {k: records[k] for k in done}
+        if whole:
+            known = records
+        else:
+            done = near | {
+                f["id"] for part in drives(panoramas) if any(f["id"] in near for f in part) for f in part
+            }
+            known |= {k: records[k] for k in done}
         saved.parent.mkdir(parents=True, exist_ok=True)
         saved.write_text(json.dumps(known))
-    return level | known if saved else records
+        if whole:
+            unmatched.write_text(json.dumps(sorted(level.keys() - known.keys())))
+    return panoramas | known if saved else records
 
 
 def measured(rows, level, reach, near, paths):
@@ -470,6 +481,8 @@ def measured(rows, level, reach, near, paths):
     flat = {k: m for k, m in level.items() if m["camera_type"] != "spherical"}
     walls = [w[0] for w in houses(rows).values()]
     around = near | ({c["id"] for w in walls for c in reach.near(w)} - flat.keys() if near & flat.keys() else set())
+    if len(flat) == len(level):
+        return {}
     records = located({k: m for k, m in level.items() if k not in flat}, paths, around)
     if not near & flat.keys():
         return records

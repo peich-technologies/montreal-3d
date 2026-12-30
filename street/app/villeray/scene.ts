@@ -1271,7 +1271,7 @@ export async function start(
     if (at) at.unseen = wheel!.at.camera.view === "bonnet" && !joining;
     return at;
   }
-  const treads = floors((x, z) => roads!.level(x, z));
+  const treads = floors((x, z) => roads!.footLevel(x, z));
   /** Benches, and the steps of stairs that are there so far. */
   const seats = (x: number, z: number, room: number) => up.flatMap((q) => q.seats(x, z, room)).concat(city?.seats(x, z, room) ?? []);
   const climb = (x: number, z: number) => up.forEach((q) => q.climb(x, z, treads));
@@ -1284,7 +1284,7 @@ export async function start(
     const { fleet } = street;
     const ways: Ways = {
       hold: roads!.solid.hold,
-      shut: (x, z) => roads!.closed(x, z) || roads!.roofed(x, z),
+      shut: roads!.shut,
       floor: treads.under,
       blocked: treads.blocked,
       cars: (x, z) =>
@@ -1307,7 +1307,7 @@ export async function start(
           return slid ? [slid.vx, slid.vz] : (life.speedOf(car) ?? [0, 0]);
         },
       },
-      (x, z) => roads!.level(x, z),
+      roads!.footLevel,
       (x, z, reach) => up.flatMap((q) => q.cycles(x, z, reach)),
     ));
   }

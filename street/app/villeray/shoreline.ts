@@ -1,7 +1,8 @@
 import * as T from "three";
 import type { Daylight } from "./light";
 import type { SkyUniforms } from "./sky";
-import type { District } from "./geo";
+import { inside, ringBounds, type District } from "./geo";
+import { pondLevels } from "./ponds";
 import type { Park } from "./park";
 import type { pavement } from "./pavement";
 import { pavementHeight } from "./slabs";
@@ -22,38 +23,48 @@ export function openWater(
   phone: boolean,
 ) {
   const y = (x: number, z: number) => pavementHeight(data.heights, x, z);
-  const pond: Basin | undefined = data.jarry.pond.length
-    ? { rings: data.jarry.pond, level: fields.shore.level }
-    : undefined;
+  const ponds = pondLevels(data.jarry.pond, fields);
   const pools: Basin[] = (fields.outlines.pool ?? []).map((rings) => ({
     rings,
     level: Math.min(...rings[0].map(([x, z]) => y(x, z))) - 0.09,
   }));
-  if (!pond && !pools.length) return;
+  if (!ponds.length && !pools.length) return;
   const sun = { way: light.direction, light: light.color };
-  const water = waters(pond, pools, sky, sun, paths.snow, phone);
-  const banks = shore(
-    pond,
-    pools,
-    {
-      reeds: fields.shore?.reeds ?? [],
-      stones: fields.shore?.stones ?? [],
-      fountain: fields.items.fountain ?? [],
-    },
-    ["concrete", "asphalt"].flatMap((kind) => fields.outlines[kind] ?? []),
-    y,
-    paths.ground,
-    paths.scans,
-    water.uniforms.waterTime,
+  const water = waters(ponds, pools, sky, sun, paths.snow, phone);
+  const paving = ["concrete", "asphalt"].flatMap((kind) => fields.outlines[kind] ?? []);
+  const banks = (ponds.length ? ponds : [undefined]).map((pond, i) =>
+    shore(
+      pond,
+      i === 0 ? pools : [],
+      {
+        reeds: fields.shore?.reeds ?? [],
+        stones: fields.shore?.stones ?? [],
+        fountain: (fields.items.fountain ?? []).filter(([x, z]) => pond && inside([x, z], pond.rings)),
+      },
+      paving,
+      y,
+      paths.ground,
+      paths.scans,
+      water.uniforms.waterTime,
+      phone,
+    ),
   );
+  const bounds = ponds.map(({ rings }) => ringBounds(rings));
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const group = new T.Group();
-  group.add(water, banks);
+  group.add(water, ...banks);
   let touched = 0,
     shown = 0;
   return Object.assign(group, {
-    setWinter: banks.setWinter,
-    setRange: banks.setRange,
+    setWinter: (on: boolean) => banks.forEach((bank) => bank.setWinter(on)),
+    setRange(range: number, x: number, z: number) {
+      banks.forEach((bank, i) => {
+        if (!bounds[i]) return;
+        const [x0, z0, x1, z1] = bounds[i];
+        const distance = Math.hypot(Math.max(x0 - x, x - x1, 0), Math.max(z0 - z, z - z1, 0));
+        bank.setRange(Math.max(range, distance), x, z);
+      });
+    },
     frame: water.frame,
     reflect: water.reflect,
     drain: water.drain,

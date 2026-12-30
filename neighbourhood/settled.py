@@ -32,16 +32,49 @@ def trees_on_kerbs(trees, islands):
     return moved
 
 
+def kerb_space(s, town, nearby):
+    """Try the kerb first, then slide along the street without crossing traffic."""
+    c, d = math.cos(s["heading"]), math.sin(s["heading"])
+    # A flexible bollard has a 7 cm radius. Leave the dock 28 cm from
+    # the kerb, allowing the back edge of its base to overhang slightly.
+    back = bixi.FROM_KERB - 0.28
+    candidate = s | dict(x=round(s["x"] - c * back, 2), z=round(s["z"] + d * back, 2))
+    ground = bixi.footprint(candidate)
+    if not (ground.dwithin(town.standing, 0.07) or ground.dwithin(nearby, 0.3)) and town.road.covers(ground.buffer(-0.1)):
+        return candidate
+    for offset in (sign * step / 2 for step in range(1, 61) for sign in (1, -1)):
+        candidate = s | dict(x=round(s["x"] + d * offset, 2), z=round(s["z"] + c * offset, 2))
+        ground = bixi.footprint(candidate)
+        if ground.dwithin(town.standing, 0.3) or ground.dwithin(nearby, 0.3):
+            continue
+        if town.road.covers(ground):
+            return candidate
+
+
 def clear_stations(stations, town):
-    """Sets each station on a sidewalk that something stands in on the nearest free ground. One that a photo shows stays."""
+    """Keep each station clear of street furniture and other rows present in its season."""
     moved = 0
     for s in stations:
-        if not s["raised"] or s["seen"] or not bixi.footprint(s).intersects(town.standing):
+        if s["seen"]:
+            continue
+        nearby = sh.GeometryCollection([
+            bixi.footprint(other) for other in stations
+            if other is not s and math.hypot(other["x"] - s["x"], other["z"] - s["z"]) < 100
+            and any(s.get(k) and other.get(k) for k in ("summer", "winter"))
+        ])
+        ground = bixi.footprint(s)
+        if not (ground.intersects(town.standing) or ground.intersects(nearby)):
             continue
         c, d = math.cos(s["heading"]), math.sin(s["heading"])
-        x, z, heading, panel, _ = town.off_the_road(np.array([s["x"], s["z"]]), np.array([c, -d]), np.array([d, c]) * s["panel"], s["docks"])
-        s |= {"x": round(x, 2), "z": round(z, 2), "heading": round(heading, 3), "panel": panel}
-        moved += 1
+        if s["raised"]:
+            x, z, heading, panel, _ = town.off_the_road(np.array([s["x"], s["z"]]), np.array([c, -d]), np.array([d, c]) * s["panel"], s["docks"], occupied=nearby)
+            if (round(x, 2), round(z, 2), round(heading, 3)) != (s["x"], s["z"], s["heading"]):
+                s |= {"x": round(x, 2), "z": round(z, 2), "heading": round(heading, 3), "panel": panel}
+                moved += 1
+            continue
+        if candidate := kerb_space(s, town, nearby):
+            s.update(candidate)
+            moved += 1
     return moved
 
 

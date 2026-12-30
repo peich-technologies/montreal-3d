@@ -49,7 +49,7 @@ export async function outskirts(
   }
   let arena = stage.immediate && models.arena ? await buildArena(models.arena) : undefined;
   await pause();
-  const nearWater = fields && waterInView(data.jarry.pond, fields.outlines.pool ?? []);
+  const nearWater = fields && waterInView(data.jarry.pond, [...(fields.outlines.pond ?? []), ...(fields.outlines.pool ?? [])]);
   let water = stage.immediate && fields ? await buildWater(fields) : undefined;
   let askedArena = stage.immediate, askedWater = stage.immediate, winter = false;
   const unavailable = (e: unknown) => {

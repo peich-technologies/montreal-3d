@@ -1,3 +1,4 @@
+import type { Crossing } from "../onfoot/bridges.ts";
 import { inside, ringBounds, type Point } from "../geo.ts";
 import { pavementHeight, sidewalkRise } from "../slabs.ts";
 import { covers as onGrid, owns, type Heights } from "../grid.ts";
@@ -193,7 +194,7 @@ export function wholeTown(
   /** The city where no map is up. */
   beyond: () => Beyond | undefined = () => undefined,
 ) {
-  type Sheet = { town: DrivenTown; heights: Heights; closed: (x: number, z: number) => boolean };
+  type Sheet = { crossing?: Crossing; town: DrivenTown; heights: Heights; closed: (x: number, z: number) => boolean };
   const maps = new Set<Sheet>();
   /** The heights of the map whose ground a place is on, or that at least knows them. */
   const mapAt = (x: number, z: number, has = owns) => {
@@ -203,8 +204,14 @@ export function wholeTown(
     for (const map of maps) if (ask(map)) return true;
     return false;
   };
+  const crossing: Crossing = (x, z) => {
+    for (const map of maps) {
+      const floor = map.crossing?.(x, z);
+      if (floor !== undefined) return floor;
+    }
+  };
   const walk = (x: number, z: number) => some(({ town }) => town.under(x, z) === "walk");
-  return {
+  const roads = {
     solid,
     maps: maps as ReadonlySet<Sheet>,
     /** A map comes up. Gives a way to take it down again. */
@@ -239,6 +246,17 @@ export function wholeTown(
       if (land) return land.ground(x, z) + rise;
       const map = own ?? mapAt(x, z, onGrid);
       return (map ? pavementHeight(map, x, z) : 0) + rise;
+    },
+  };
+  return {
+    ...roads,
+    shut(x: number, z: number) {
+      const floor = crossing(x, z);
+      return roads.roofed(x, z) || (floor === undefined ? roads.closed(x, z) : floor === "rail");
+    },
+    footLevel(x: number, z: number) {
+      const floor = crossing(x, z);
+      return typeof floor === "number" ? floor : roads.level(x, z);
     },
   };
 }

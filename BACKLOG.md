@@ -150,6 +150,68 @@ On 20 December 2026, the municipal input to the viewer had five windows and one 
 - [ ] Check panorama alignment and visibility before processing a whole street. Try the [smaller photo budget](neighbourhood/block_trial.md) first. Revisit Berri where trees or camera drift hide the façades.
 - [ ] Once entrances line up, compare brick colour, cornices, glazing and ironwork under consistent lighting. Test the cost of streaming a second detailed street on a phone.
 
+<a id="plateau"></a>
+## Le Plateau-Mont-Royal
+
+**Objectif.** Du Mile End au parc Baldwin, on doit pouvoir reconnaître sa rue à pied, traverser le quartier en voiture et survoler les deux secteurs sans voir où la carte change de fichier.
+
+### What we have
+
+Both parts are claimed. Their municipal boundaries cover 3.93 and 4.22 km². Part 1 includes La Fontaine and Sir-Wilfrid-Laurier. Part 2 includes Mile End, Jeanne-Mance and square Saint-Louis. The [open-data trial](LEARNINGS.md#plateau-parts) joined them with borrowed façades. The public map at `af0ccd9` still uses the island layer here. Neither part has a released district. The street-photo credits in that checkout contain only the heading.
+
+The [local camera survey](LEARNINGS.md#plateau-cameras) found multiple candidate views for 7,830 fronts before the districts were joined. The [55 pilot fronts](LEARNINGS.md#plateau-drawings) on rue De La Roche yielded 47 private drafts and eight holds. Check how curved stairs clear basement entrances. Check [métro Mont-Royal](docs/plateau-royal.md), [Église Saint-Jean-Baptiste](docs/plateau-baptiste.md), [Parc La Fontaine](docs/plateau-fontaine.md) and [Théâtre de Verdure](docs/plateau-verdure.md) in the furnished district.
+
+| Public reference at `af0ccd9` | Named street fronts | With a photo reading | Share | Shop records | Hand-built site entries | Menu starts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Villeray | 9,428 | 2,896 | 30.7% | 646 | 36 | 4 |
+| La Petite-Patrie | 8,561 | 2,567 | 30.0% | 1,101 | 62 | 3 |
+
+Count distinct nonempty `address` values on non-side faces of `district.bin` buildings. Match them to distinct non-side names with `read` set in `facades.bin`. A range of civic numbers counts once. Shops come from `shops.bin`. A market can occupy several entries in `models.sites`, and Stade IGA loads separately. Use the counts to compare coverage. Judge the work at street level.
+
+**Proposed target.** Aim for at least 30% by that measure in each part. Publish the figures by street as well, with the number of eligible homes, missing views, rejected readings and borrowed fronts. Keep streets with zero readings in the report. Set the number of drawings after the inventory. Each roof can span several homes.
+
+### 1. Recover both builds and set the baseline
+
+- [x] Restore both private builds, aerials and traffic-sign inputs. Check [parking permits, route plates and both sign sheets](docs/plateau-signs.md).
+- [ ] Check the three inferred sectors and 16 unlabelled stops against street photos. Recheck the sign sheets after the next bake.
+- [ ] Build both districts privately with the same city data and adjacent areas. Count streets, named fronts, corner sides, shops, parks, station entrances and photo coverage by block. Deduplicate shared features and camera IDs. Record the dates of the surveys.
+- [ ] Save matching views of the island layer and both detailed builds. Record cold start, downloaded bytes, memory and frame times on a phone and desktop. Repeat the same routes in the two published districts for comparison.
+- [ ] Recheck the trial's 11 stairs reaching side lanes, 102 tree crowns reaching walls, road through two buildings and missing planted medians on Saint-Denis. Reproduce each remaining failure, test the common rule and check the other districts after each fix.
+
+### 2. Finish one walk before scaling up
+
+- [ ] Start at [métro Mont-Royal and place Gérald-Godin](https://montreal.ca/lieux/place-gerald-godin). Walk east on avenue du Mont-Royal Est, cross the file boundary at rue Saint-Hubert, then follow rue De La Roche south to rue Rachel Est and Parc La Fontaine. Check the join in both directions. Compare the station, a corner shop, both sides of a residential block and a park entrance with dated references. Keep a different block in each part unseen for evaluation.
+- [ ] Drive a parallel route on open streets. Follow the [city's seasonal pedestrian arrangements](https://montreal.ca/articles/la-future-place-gerald-godin-23595) for the map date. Check the station exit, crossings, bus diversions and a legal place to start driving. Distinguish built work from proposals for the square.
+
+### 3. Draw ordinary streets in both parts
+
+- [ ] Index Mapillary coverage, favour clear leaf-off runs, and reserve validation cameras across neighbouring fronts before fitting. Prepare several [flattened views](neighbourhood/PHOTO-TO-MODEL.md) per home. Check wall alignment against the two neighbours. Keep original photos and crops private.
+- [ ] Use the La Petite-Patrie ChatGPT workflow in continuous, resumable batches. Read the whole building, then openings, doors, steps, stairs, gables and stonework. Measure colours and scale. Inspect overlays and compare renders with reserved views. Keep uncertain homes on borrowed fronts and record the reason.
+- [ ] Check winding stairs, stacked balconies, cornices, grey stone, coloured trim, basements, setbacks and entrances level with sloping sidewalks. Include corner returns, walls above shops, attached rows, apartment blocks, factories, garden fences, rear galleries and green lanes.
+- [ ] Inspect 40 sampled homes per batch using the [review rules](NEIGHBOURHOOD.md). Investigate any rejection reason above 3% or repeated fault in two of the 40. Test shared fixes on fresh streets. Check accepted names and all openings survive the merged build. Compare geometry and collisions with the previous batch.
+
+### 4. Make the districts recognizable
+
+- [ ] Survey storefronts along Mont-Royal, Saint-Denis, Saint-Laurent, Rachel, Duluth, Laurier, du Parc, Saint-Viateur and Fairmount. Match businesses to the correct bays and entrances. Check signs, awnings, terraces, corner windows, lighting and empty units. Give prominent independents their own fronts. Record sources and permission for any artwork or mural reproduced.
+- [ ] Check Mont-Royal and [Laurier north](docs/plateau-laurier.md) at sidewalk level. Resolve the shared school roof at the Saint-Joseph entrance and model Sherbrooke. Check every exit against STM plans, including secondary entrances, shelters, railings, wayfinding and accessible paths.
+- [ ] Survey [Mile End](https://www.mtl.org/en/experience/mile-end) around the Rialto, the former town hall, St-Viateur Bagel, Fairmount Bagel, Wilensky's and Café Olimpico. Include the industrial blocks near de Gaspé and the rail edge. Check the east and south separately, including Église Saint-Jean-Baptiste, the houses around square Saint-Louis, La Banquise, Schwartz's and the streets by parc Baldwin. Verify candidates against the boundary and survey date.
+- [ ] For each landmark collect all sides, aerial views, drawings and measured dimensions with sources. Compare matching views, replace only its own roof and preserve attached neighbours. Test collisions, stairs, night lighting and distant silhouettes. Load models only near their area.
+- [ ] Give [Parc La Fontaine](https://montreal.ca/lieux/parc-la-fontaine) the Parc Jarry treatment. Trace shorelines, bridges, paths, pitches, fences and grade changes. Model the chalet and [Théâtre de Verdure](https://montreal.ca/lieux/theatre-de-verdure). Check tree species, canopy, benches, lamps, textures and winter surfaces against the inventory and photos.
+- [ ] Repeat the park inventory for Jeanne-Mance, Sir-Wilfrid-Laurier, Baldwin, square Saint-Louis, Champ des Possibles and smaller squares. Check access to the existing mountain paths. Keep the mountain and its landmarks visible exactly once.
+
+### 5. Make the whole area playable
+
+- [ ] Check one-way streets, medians, the Saint-Denis cycle lanes, curbs, markings, crosswalks, turn restrictions, alleys, rail underpasses, parked cars and construction. Verify traffic signals, signs, hydrants, poles, wires, bins, BIXI stations, bike racks and street trees leave room to pass.
+- [ ] Follow people, cyclists and vehicles through busy intersections, parks and station plazas. Validate STM stops, direction, day and night service, dates and detours against the timetable. Follow a bus and a car across the join and into La Petite-Patrie.
+- [ ] Check both sides of every border against the adjacent detailed area or the island layer. Look for missing ground, height jumps, duplicate roofs, interrupted routes and disappearing trees. Show the blue warning only at the outer edge of detailed coverage in map, flight and street views.
+- [ ] Offer one Plateau menu group in French and English. Try starts at métro Mont-Royal, Parc La Fontaine, Mile End and square Saint-Louis. Capture sharp thumbnails and close-ups for the four-second rotation. Check load progress, address and landmark search, shared links, map rotation and zoom, the landing marker and the actual car position. Verify that old links still work.
+
+### 6. Decide what can ship
+
+- [ ] Run the area rules and border tests with both parts present and neither skipped. Verify the area files, translated plots, distant shells, close-up tiles and island cutouts agree. Repeat desktop and phone walkthroughs in daylight, at night, in summer and winter. Compare held-out views and ordinary blocks alongside the best locations.
+- [ ] Test sustained 30 fps on a physical phone and 60 fps on desktop. Record median and 95th-percentile frame time, long stalls, memory after repeated crossings, time to playable and bytes fetched before starting. Fly out and back several times. Reject reloads, lost WebGL contexts and new downloads of the whole neighbourhood at startup.
+- [ ] Recount fronts and holds in each part. Preserve the published drawings in both older districts. Add photo credits and data licences, check a clean install from the matching map archive, and keep a rollback copy. Review remaining failures and before/after views before marking either part released. Verify the public files and repeat the routes after deployment.
+
 ## Next · Other neighbourhoods
 
 - [x] [Have two neighbourhoods stand in one scene, without a veil](LEARNINGS.md#one-continuous-city).

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { flockPoint, nearbyGrass } from "./ponds";
 import { cityLights } from "./cityLights";
 import { footprint, inside, ringBounds, type Point } from "./geo";
 import { landGlsl, type Land } from "./land";
@@ -471,7 +472,7 @@ function reedBeds(
       return [[x, z, r, 0.8 + 1.1 * thick(), 0.8 + 0.5 * thick()]];
     });
   });
-  stand(reedPicture(54, 77), dense);
+  if (dense.length) stand(reedPicture(54, 77), dense);
   if (apart.length) stand(reedPicture(9, 41), apart);
   return Object.assign(group, {
     /** Dry, bent and dusted with snow, the reeds stand through the winter. */
@@ -603,6 +604,7 @@ function stones(
   const material = new T.MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.snow = snow;
+    shader.uniforms.waterLevel = { value: level };
     shader.vertexShader =
       "varying vec3 rock;varying vec3 topside;\n" +
       shader.vertexShader.replace(
@@ -610,13 +612,13 @@ function stones(
         "#include <begin_vertex>\nrock=(instanceMatrix*vec4(position,1.)).xyz;topside=mat3(instanceMatrix)*normal;",
       );
     shader.fragmentShader =
-      "uniform float snow;varying vec3 rock;varying vec3 topside;\nfloat fleck(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n" +
+      "uniform float snow, waterLevel;varying vec3 rock;varying vec3 topside;\nfloat fleck(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n" +
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         float mark=.5*fleck(rock*9.)+.3*fleck(rock*23.)+.2*fleck(rock*61.);
         diffuseColor.rgb*=.74+.5*mark;
-        diffuseColor.rgb*=mix(.4,1.,smoothstep(.0,.13,rock.y-${level.toFixed(2)}));
+        diffuseColor.rgb*=mix(.4,1.,smoothstep(.0,.13,rock.y - waterLevel));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.81,.88),snow*smoothstep(.3,.6,normalize(topside).y));`,
       );
   };
@@ -877,7 +879,7 @@ const drake = {
 function birds(water: (p: Point) => boolean, pond: Basin) {
   const group = new T.Group(),
     rand = numbers(29);
-  const [x0, z0, x1, z1] = ringBounds(pond.rings);
+  const box = ringBounds(pond.rings);
   const flocks: [T.BufferGeometry, number, number, number][] = [
     [bird(drake), 9, 0.4, 0.45],
     [bird(hen), 8, 0.42, 0.47],
@@ -887,19 +889,16 @@ function birds(water: (p: Point) => boolean, pond: Basin) {
   for (const [g, count, u, v] of flocks) {
     const mesh = new T.InstancedMesh(g, material, count),
       m = new T.Matrix4();
-    for (let i = 0; i < count;) {
-      const near = i % 3 ? 26 : 90;
-      const p: Point = [
-        x0 + (x1 - x0) * u + (rand() - 0.5) * near,
-        z0 + (z1 - z0) * v + (rand() - 0.5) * near * 0.7,
-      ];
-      if (!water(p)) continue;
+    mesh.count = 0;
+    for (let i = 0; i < count; i++) {
+      const p = flockPoint(box, u, v, i % 3 ? 26 : 90, water, rand);
+      if (!p) continue;
       m.makeRotationY(1 + (rand() - 0.5) * 3).setPosition(
         p[0],
         pond.level,
         p[1],
       );
-      mesh.setMatrixAt(i++, m);
+      mesh.setMatrixAt(mesh.count++, m);
     }
     mesh.castShadow = true;
     mesh.computeBoundingSphere();
@@ -918,6 +917,7 @@ export function shore(
   land: Land,
   scans: ReturnType<typeof pavingScans>,
   time: { value: number },
+  phone: boolean,
 ) {
   const group = new T.Group();
   const pads = paved.map((rings) => ({ contains: footprint(rings), box: ringBounds(rings) }));
@@ -938,6 +938,7 @@ export function shore(
         !built && !reedy([x + nx * 0.8, z + nz * 0.8]),
     );
   const sedge = bankGrass(open, pond.level, y);
+  const follow = nearbyGrass(sedge, phone ? 48 : 76);
   const lots = numbers(83);
   const sunk = open
     .filter(
@@ -994,7 +995,7 @@ export function shore(
     pond.level,
     land.snow,
   );
-  const pebbles = stones(washed, pond.level, land.snow, 1);
+  const pebbles = stones(washed, pond.level, land.snow, phone ? 0 : 1);
   const flock = birds((p) => inside(p, pond.rings) && !reedy(p), pond);
   const jets = new T.Group();
   for (const site of plan.fountain) jets.add(fountain(site, pond.level, time));
@@ -1005,9 +1006,10 @@ export function shore(
       sedge.visible = pebbles.visible = !on;
       beds.setWinter(on);
     },
-    setRange(range: number) {
+    setRange(range: number, x: number, z: number) {
       flock.visible = !land.snow.value && range < 300;
       sedge.visible = !land.snow.value && range < 160;
+      if (sedge.visible) follow(x, z);
       pebbles.visible = !land.snow.value && range < 110;
       rocks.visible = range < 900;
     },

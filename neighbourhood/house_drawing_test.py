@@ -99,6 +99,31 @@ class HouseDrawingTest(unittest.TestCase):
         self.assertTrue(hd.one_front(house(7.0, 8.0, 1.4), rail))
         self.assertFalse(hd.one_front(house(7.0, 8.0, -1.4), rail))
 
+    def test_a_landing_on_a_recessed_wall_leaves_the_next_walls_balcony_in_place(self):
+        house = {**HOUSE, "walls": [["entry", 0, 2.5, -0.65], ["f1", 2.5, 8, 0]]}
+        doors = [opening("a", "glass_door", "entrance", .9, 1.9, 1.5, 3.6),
+                 opening("b", "sliding_door", "balcony", 3.1, 4.8, 1.5, 3.6)]
+        steps = [dict(door="a", risers=9, steps_x=px(1.4), landing_left=px(.6), landing_right=px(2.1))]
+        patio = platform(2.9, 5, 1.5, .5, patio=True)
+        plans, notes = hd.draw(house, reading(openings=doors, entrance_steps=steps, balconies=[patio]))
+        self.assertEqual(notes["dropped"], [])
+        self.assertEqual([d[4] for d in plans["entry"]["decks"]], ["low"])
+        self.assertEqual([d[4] for d in plans["f1"]["decks"]], ["plain"])
+
+    def test_visible_unrailed_steps_keep_their_open_sides(self):
+        from neighbourhood.house_craft_fit_test import detail
+
+        for count, style, sure, bare in [(3, "none", True, True), (3, "plain", True, False),
+                                          (3, "none", False, False), (6, "none", True, False)]:
+            door = opening("d", "glass_door", "entrance", 3.5, 4.5, .17 * count, 2.1 + .17 * count)
+            steps = [dict(door="d", risers=count, steps_x=px(4), landing_left=px(3), landing_right=px(5))]
+            close = {"d": dict(door="d", kind="steps", left=px(3), right=px(5), risers=count, sure=sure)}
+            seen = detail(openings=[])
+            seen["ironwork"]["style"] = style
+            plan = hd.draw(HOUSE, reading(openings=[door], entrance_steps=steps, steps=close, detail=seen))[0]["f1"]
+            self.assertEqual((plan["railFree"], plan["unrailedSteps"]), (bare, bare))
+            self.assertEqual(plan["approaches"][0][2], count)
+
     def test_steps_wider_than_usual_count_when_the_reader_is_sure(self):
         # Found on 6450 Christophe-Colomb, whose steps are 5.6 m wide.
         door = opening("d", "double_door", "entrance", 3.4, 4.6, 1.5, 3.7)

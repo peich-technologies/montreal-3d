@@ -1,5 +1,9 @@
 # Montréal 3D project map
 
+## Next neighbourhood · Le Plateau-Mont-Royal
+
+Treat [both parts of the Plateau](BACKLOG.md#plateau) as one place for visitors. Resume from the [1,916 reviewed façade drawings](docs/plateau-facades.md) and finish a walk from métro Mont-Royal across avenue du Mont-Royal to a residential block and Parc La Fontaine. Use the walk to check the join between the parts, shopfronts, stairs, park paths and phone performance before repeating the work across the neighbourhood, including Mile End.
+
 ## Fix the algorithm, then measure transfer
 
 Each surprising building is a test case. Identify the cause, change a reusable rule, regenerate from municipal inputs and compare across the full cohort. Freeze the method before testing another street. Record failures and coverage in the [experiment log](LEARNINGS.md). The [repository instructions](AGENTS.md) apply this rule to future sessions.

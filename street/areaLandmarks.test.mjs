@@ -3,17 +3,55 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { areas } from "./here.mjs";
+import { inside } from "./app/villeray/geo.ts";
 import { carve, clearSites, modelsOf, placed } from "./app/villeray/landmarks/index.ts";
+import { art1, art2 } from "./app/villeray/landmarks/plateau/art/index.ts";
+import { business1, business2 } from "./app/villeray/landmarks/plateau/business/index.ts";
+import { architecture1, architecture2 } from "./app/villeray/landmarks/plateau/architecture/index.ts";
 
 const limits = [180_000, 70_000, 14_500];
+
+test("the Plateau landmarks load only with their own part of the map", async () => {
+  const parts = await Promise.all([1, 2].map((i) => modelsOf(`le-plateau-mont-royal-${i}`)));
+  const names = parts.flatMap(({ sites }) => sites.map((s) => s.name));
+  assert.equal(new Set(names).size, names.length, "a Plateau landmark appears twice");
+  const collections = [[...art1, ...business1, ...architecture1], [...art2, ...business2, ...architecture2]];
+  for (const [i, expected] of collections.entries()) {
+    const { outline } = JSON.parse(readFileSync(`public/areas/le-plateau-mont-royal-${i + 1}/place/zone.json`));
+    for (const site of expected) {
+      assert.ok(parts[i].sites.includes(site), site.name);
+      assert.ok(inside(site.origin, [outline]), `${site.name} lies outside its district`);
+    }
+  }
+  for (const [i, name] of ["Théâtre de Verdure", "Métro Mont-Royal"].entries()) {
+    assert.equal(parts[i].sites.filter((site) => site.name === name).length, 1);
+    assert.ok(!parts[1 - i].sites.some((site) => site.name === name));
+  }
+});
 
 // Villeray has checks of its own in landmarks.test.mjs.
 for (const { slug, base } of areas.slice(1)) {
   const { sites } = await modelsOf(slug),
-    file = `public${base}/district/district.bin`;
+    folder = process.env.AREA === slug && process.env.FILES || `public${base}`,
+    file = `${folder}/district/district.bin`;
   if (!sites.length || !existsSync(file)) continue;
   const read = () => JSON.parse(gunzipSync(readFileSync(file)));
   const mapped = read();
+
+  const fronts = sites.filter((site) => site.shopKeys?.length);
+  if (fronts.length) test(`the landmark shops of ${slug} stand at their own mapped addresses`, () => {
+    const shops = JSON.parse(gunzipSync(readFileSync(`${folder}/district/shops.bin`)));
+    const used = new Set();
+    for (const site of fronts) for (const key of site.shopKeys) {
+      assert.ok(!used.has(key), `${key} already has a model`);
+      used.add(key);
+      const shop = shops.find((s) => s.key === key);
+      assert.ok(shop, site.name);
+      const [x, z] = site.origin;
+      const distance = Math.hypot((shop.a[0] + shop.b[0]) / 2 - x, (shop.a[1] + shop.b[1]) / 2 - z);
+      assert.ok(distance < site.radius, `${site.name} misses ${shop.address}`);
+    }
+  });
 
   for (const site of sites)
     test(`${site.name} builds at each distance`, () => {
@@ -96,7 +134,13 @@ for (const { slug, base } of areas.slice(1)) {
       const span = (rings, k) => [Math.min, Math.max].map((f) => f(...rings.flat().map((p) => p[k])));
       for (const k of [0, 1]) {
         const [now, then] = [span(b.rings, k), span(was.rings, k)];
-        assert.ok(now[0] > then[0] - 1 && now[1] < then[1] + 1, "a wall stands outside the mapped roof");
+        if (site.surveyBounds) {
+          assert.ok(now[0] < then[1] && now[1] > then[0], "the replacement misses its mapped building");
+          for (const end of [0, 1])
+            assert.ok(Math.abs(now[end] - site.surveyBounds[k + 2 * end]) < 1, "a wall misses the surveyed footprint");
+        } else {
+          assert.ok(now[0] > then[0] - 1 && now[1] < then[1] + 1, "a wall stands outside the mapped roof");
+        }
       }
     });
 }

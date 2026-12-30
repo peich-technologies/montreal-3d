@@ -97,8 +97,15 @@ test("a bus plate stacks its lines without gaps and keeps room for three", () =>
 
 test("every sign of the district has its face, and every post stands", () => {
   const plan = signPlan(life, wayside);
+  // The viewer tolerates incomplete sheets. A build must supply every face it asks for.
+  const sheet = new Proxy(faces, {
+    get(target, name) {
+      assert.ok(Object.hasOwn(target, name), `Missing sign face: ${name}`);
+      return target[name];
+    },
+  });
   const kit = new Kit(),
-    plates = new Placards(faces);
+    plates = new Placards(sheet);
   for (const post of plan.names) hangNames(kit.stand(...[post.at[0], 0, post.at[1]]), plates, post, true);
   for (const s of plan.signs) hangSigns(kit.stand(s[0], 0, s[1]), plates, s, 1);
   for (const [x, z, facing, face] of plan.boards) parkBoard(kit.stand(x, 0, z, facing), plates, facing, face);

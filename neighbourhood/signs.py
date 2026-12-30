@@ -1,6 +1,6 @@
 """Place municipal parking records on their poles and infer facing from the road edge.
 
-Resident permit sectors come from the borough's public map, which lists them by street segment.
+Resident permit sectors come from the street segments and zones on the borough's public map.
 """
 
 import csv
@@ -22,10 +22,13 @@ DIR = WORK / "curb"
 BOROUGH_MAP = "https://spectrum.montreal.ca/connect/analyst/controller/connectProxy/rest/Spatial/FeatureService"
 # Only some boroughs publish their sectors. The signs of the others carry no number.
 SECTOR_TABLES = {
+    "PLA": {"zones": "/06_PMR/CirculationStationnement/PMR_CircStat_SRRR_Sect"},
     "VSE": {"segments": "/19_VSMPE/Stationnement/VSP_TRA_SRRR_TRONCON", "zones": "/19_VSMPE/Stationnement/VSP_TRA_SRRR_SECTEUR"},
 }
 # Segments are drawn along the curb, a few metres from the pole.
 BESIDE = 6
+# Distance from a sidewalk pole to the parking lane, in metres.
+CURBSIDE = 2
 
 
 def survey():
@@ -49,22 +52,35 @@ def download_sectors(tables):
         (DIR / f"permit_{name}.json").write_bytes(text)
 
 
+def sector_number(properties):
+    label = properties.get("SECTEUR_NO") or properties["Description"]
+    kind, number = label.split()
+    if kind != "Secteur":
+        raise ValueError(f"Unknown permit sector label: {label}")
+    return int(number)
+
+
 def permit_areas(name):
     """Shapes and sector numbers of one table of the borough map, in the CSV's coordinates."""
     path = DIR / f"permit_{name}.json"
     features = json.loads(path.read_bytes())["features"] if path.exists() else []
     return [
-        (sh.geometry.shape(f["geometry"]), int(f["properties"]["SECTEUR_NO"].split()[-1]))
+        (sh.geometry.shape(f["geometry"]), sector_number(f["properties"]))
         for f in features
     ]
 
 
-def permit_sector(point, segments, zones):
-    """The sector of the permit segment beside a pole, or of the one zone around it."""
+def permit_sector(point, segments, zones, normal=None):
+    """Prefer the curb segment, then the zone of the pole or its parking lane."""
     distance, sector = min(((area.distance(point), n) for area, n in segments), default=(math.inf, None))
     if distance < BESIDE:
         return sector
     around = {n for area, n in zones if area.contains(point)}
+    if zones and not around and normal is not None:
+        # Some zones end at the curb. Local z increases south, projected y north.
+        dx, dz = normal
+        lane = sh.Point(point.x + CURBSIDE * dx, point.y - CURBSIDE * dz)
+        around = {n for area, n in zones if area.contains(lane)}
     return around.pop() if len(around) == 1 else None
 
 
@@ -127,7 +143,9 @@ def build():
             "arrow": int(r["FLECHE_PAN"]),
         }
         if "S3R" in sign["text"]:
-            sector = permit_sector(sh.Point(float(r["X"]), float(r["Y"])), segments, zones)
+            sector = permit_sector(
+                sh.Point(float(r["X"]), float(r["Y"])), segments, zones, poles[key]["normal"]
+            )
             if sector:
                 sign["sector"] = sector
         poles[key]["signs"].append(sign)

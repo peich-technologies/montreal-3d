@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
@@ -14,6 +15,16 @@ import { movedBy } from "./moved.mjs";
 
 const [villeray, patrie] = areas;
 const box = (x, z, w, h) => [[x, z], [x + w, z], [x + w, z + h], [x, z + h]];
+
+test("a build step without area facts uses the whole map until the boundary is available", () => {
+  const result = execFileSync(process.execPath, ["--input-type=module", "-e", `
+    import "./here.mjs";
+    import { zone } from "./app/villeray/zone.ts";
+    console.log(JSON.stringify(zone.outline));
+  `], { cwd: new URL(".", import.meta.url), env: { ...process.env, AREA: patrie.slug, FACTS: "" }, stdio: "pipe" });
+  const [w, h] = patrie.size;
+  assert.deepEqual(JSON.parse(result), box(-w / 2, -h / 2, w, h));
+});
 
 test("a link says which area it shows, and shows the first without one", () => {
   assert.equal(areaOf("").slug, "villeray");

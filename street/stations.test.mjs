@@ -1,4 +1,4 @@
-import { files, pilot } from "./here.mjs";
+import { area, files, pilot } from "./here.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import {
   crowds,
   footprint,
+  halfOf,
   layout,
   onGround,
   stationPosts,
@@ -66,11 +67,23 @@ test("no hydrant, lamp or tree stands in a station", () => {
   for (const [x, z] of plan.trees) assert.ok(!onGround(x, z, 0), `tree ${x} ${z}`);
 });
 
+function fitsCurb(displaced, rows) {
+  const roadway = rows.filter((s) => !s.raised);
+  // The parking generator reserves 5.2 m for an empty space.
+  const curbLength = roadway.reduce((m, s) => m + 2 * halfOf(s), 0);
+  return displaced <= Math.ceil(curbLength / 5.2) && (displaced > 0 || roadway.length < 30);
+}
+
+test("an area with only raised stations can keep every parking space", () => {
+  assert.ok(fitsCurb(0, Array(35).fill({ raised: true, summer: true, docks: 19 })));
+});
+
 test("parked cars leave room", () => {
   const free = life.cars.filter(([x, z, h]) => !crowds(x, z, h));
   for (const s of summer) for (const [x, z] of layout(s).docks) assert.ok(crowds(x, z, s.heading), `a car could stand on ${x} ${z}`);
-  // Among many stations some always stand where the lists have a parked car. A handful may not.
-  assert.ok(free.length > life.cars.length - 120 && (free.length < life.cars.length || summer.length < 30));
+  const displaced = life.cars.length - free.length;
+  if (pilot || area.slug === "petite-patrie") assert.ok(displaced < 120);
+  assert.ok(fitsCurb(displaced, stations), `${displaced} parked cars displaced`);
   for (const [x, z, h] of free)
     for (const u of [-2.2, 0, 2.2])
       assert.ok(!onGround(x + Math.cos(h) * u, z - Math.sin(h) * u, 0));

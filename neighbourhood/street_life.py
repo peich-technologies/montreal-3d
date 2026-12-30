@@ -556,7 +556,68 @@ def islands(src):
     return kerbed, bare
 
 
-def build(folder):
+def planted_gaps(gaps, trees, records):
+    """Road openings containing a trunk that the city lists on a median."""
+    trunks = sh.STRtree([
+        sh.Point(p[:2]) for p in trees
+        if records.get(clear_ways.key(*p[:2]), {}).get("Emplacement", "").lower().startswith("terre-plein")
+    ])
+    return sh.STRtree([
+        bed for bed in (clear_ways.outline(g[:1]) for g in gaps)
+        if bed.area >= 5 and len(trunks.query(bed, predicate="contains"))
+    ])
+
+
+def cycle_traffic(street, sides, edges, planted):
+    """Parking and through lanes between the bicycle lanes of a block."""
+    parked = cycle_lanes.standing(street, sides, edges)
+    flow = cycle_lanes.room(street, sides, set(parked), edges)
+    if street.oneway or len(flow["middles"]) != 2 or len(sides) != 2:
+        return parked, flow
+    line = sh.LineString(street.line.points)
+    hits = planted.query(line, predicate="intersects")
+    if not len(hits):
+        return parked, flow
+    # A median halfway along a block constrains both through lanes, even if
+    # all the kerb on one side is marked as available for parking.
+    points = sh.get_coordinates(planted.geometries[hits])
+    along = sh.line_locate_point(line, sh.points(points))
+    # An island that extends into the crossing may belong to the other street.
+    if min(along.min(), line.length - along.max()) < max(street.usual.values()):
+        return parked, flow
+    across = np.sum((points - street.line.place(along)) * right_of(street.line.heading(along)), axis=1)
+    left, right = float(across.min()), float(across.max())
+    width = cycle_lanes.ONE_LANE
+    keep = {
+        side: bay for side, bay in parked.items()
+        if (flow["hi"] - right if side == 1 else left - flow["lo"]) >= width
+    }
+    room = cycle_lanes.room(street, sides, set(keep), edges)
+    if len(room["middles"]) != 2:
+        return parked, flow
+    # The island is trimmed to the space left by the lanes. A trunk on the
+    # axis needs room to its kerb on either side.
+    lo, hi = room["lo"], room["hi"]
+    if min(-lo, hi) < width + clear_ways.TRUNK:
+        return parked, flow
+    room["middles"] = [max(lo + width / 2, (lo + left) / 2), min(hi - width / 2, (hi + right) / 2)]
+    return keep, room
+
+
+def boarding(street, side, form, flow):
+    """Fit the bus platform between the cycle track and the nearest lane."""
+    if form.get("bus") != "island":
+        return form
+    near, far = form["platform"]
+    middle = max(side * offset for offset in flow["middles"])
+    edge = street.usual[side] - middle - cycle_lanes.ONE_LANE / 2
+    # Where passengers have less than a metre to stand, mark the stop in paint.
+    if edge - near < 1:
+        return form | {"bus": "zigzag"}
+    return form | {"platform": [near, min(far, edge)]}
+
+
+def build(folder, records):
     src = Sources(folder)
     data = src.map
     walks = np.array(polygons(data["walk"]))
@@ -777,6 +838,8 @@ def build(folder):
 
     cars, lamps, posts, signals, plates = [], [], [], [], []
     axes, bollards, bike_signs, medians, lane_ends, lane_ground = [], [], [], [], [], []
+    kerbed, bare = islands(src)
+    planted = planted_gaps(kerbed + bare, data["trees"], records)
     rides = cycle_lanes.layouts([s for s in streets if None not in s.usual.values()])
     ridden = [s for s in streets if id(s) in rides]
     paved_to = dict(zip(map(id, ridden), hands.together(lambda s: asphalt(s, paved), ridden)))
@@ -786,10 +849,9 @@ def build(folder):
         ride = rides.get(id(s))
         sides = ride["sides"] if ride else {}
         edges = {k: v for k, v in paved_to[id(s)].items() if k not in sides} if ride else {}
-        beside_lanes = cycle_lanes.standing(s, sides, edges) if ride else None
+        beside_lanes, flow = cycle_traffic(s, sides, edges, planted) if ride else (None, None)
         legal = parking(s, blocked[id(s)], beside_lanes)
         cars += park(s, legal)
-        flow = cycle_lanes.room(s, sides, set(beside_lanes), edges) if ride else None
         width = sum(s.usual.values())
         lines = {}
         for inward in (1, -1):
@@ -875,6 +937,7 @@ def build(folder):
                     for side in (1, -1):
                         along(side * min(3.3, (s.usual[side] - 0.3) / 2), 0.12, WHITE, 3, 6)
             for side, form in sides.items():
+                form = boarding(s, side, form, flow)
                 drawn = cycle_lanes.draw(
                     s, side, form, a, b, openings[id(s)][side], halting[id(s)][side],
                     legal[side][0] if side in legal else (),
@@ -1120,7 +1183,6 @@ def build(folder):
         hit = beside(q)
         if hit:
             boxes.append(r2(*q, bearing(-right_of(hit[0].line.heading(hit[1])) * hit[2])))
-    kerbed, bare = islands(src)
     inside = src.edge
     sh.prepare(inside)
     drawn = lambda rows: [r for r in rows if inside.contains(sh.Point(r[:2]))]
@@ -1135,9 +1197,10 @@ def build(folder):
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
-    life = build(folder)
+    records = clear_ways.inventory(folder)
+    life = build(folder, records)
     raw = json.dumps(life, separators=(",", ":"), ensure_ascii=False).encode()
     out = PUBLIC / "streetlife.bin"
     out.write_bytes(gzip.compress(raw, 9, mtime=0))
     print({k: len(v) for k, v in life.items()}, out.stat().st_size // 1024, "KB")
-    clear_ways.main(folder)
+    clear_ways.main(records)
