@@ -90,12 +90,15 @@ export function world() {
   const bound = bindDrawings(data.buildings, homes),
     plans = code.readPlans(data, written, homes, patterns);
   const shown = [...new Set(bound.values())].map((d) => full.get(d) ?? d);
-  const lent = all(borrowed(data, plans, step, ground));
+  const lent = all(borrowed(data, plans, step, ground), plans);
   return { data, parks, life, bound, plans, shown, lent, ground, road, step };
 }
 /** The borrowed homes of every square of the map. */
-export function all(around) {
-  const lent = [];
-  for (let i = -26; i <= 25; i++) for (let j = -23; j <= 22; j++) lent.push(...around(i, j, 80));
-  return lent;
+export function all(around, plans) {
+  const size = 80, blocks = new Map();
+  for (const { a, b } of plans.keys()) {
+    const [i, j] = a.map((v, k) => Math.floor((v + b[k]) / 2 / size));
+    blocks.set(i + "/" + j, [i, j]);
+  }
+  return [...blocks.values()].sort(([i, j], [u, v]) => i - u || j - v).flatMap(([i, j]) => around(i, j, size));
 }

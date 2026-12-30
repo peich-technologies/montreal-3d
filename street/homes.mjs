@@ -95,7 +95,7 @@ function lay(drawings) {
 }
 /** A borrowed home is known by where it stands. */
 const standsAt = ({ a }) => a.map((v) => v.toFixed(3)).join();
-const lentBy = (plans) => all(borrowed(data, plans, step, ground));
+const lentBy = (plans) => all(borrowed(data, plans, step, ground), plans);
 /** Which homes stand in the stairs, balconies and porches of the next one. */
 const meeting = (drawings, { homes, bound, plans }) => {
   const shown = new Set(bound.values());

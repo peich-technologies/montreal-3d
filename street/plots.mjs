@@ -27,5 +27,6 @@ for (const area of shown.slice(1)) {
   for (const folder of ["district", "greenery", "signs"])
     for (const name of readdirSync(from + folder))
       if (/\.(webp|json)$/.test(name)) copyFileSync(`${from}${folder}/${name}`, `${to}${folder}/${name}`);
-  execFileSync("node", ["homes.mjs"], { env: { ...process.env, AREA: area.slug, FILES: to }, stdio: "inherit" });
+  const env = { ...process.env, AREA: area.slug, FILES: to, ACROSS: "" };
+  for (const script of ["homes.mjs", "plot-yards.mjs"]) execFileSync("node", [script], { env, stdio: "inherit" });
 }

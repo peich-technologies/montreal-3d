@@ -52,3 +52,15 @@ test("a rear flight can reach a projecting window beyond the end of the surveyed
   assert.ok(flight(7.9).length > 0);
   assert.equal(flight(7).length, 0);
 });
+
+test("the build visits every borrowed block once, even far from Villeray", async () => {
+  const { all } = await import("./clashes/world.mjs");
+  const faces = [
+    { a: [3500, 3000], b: [3510, 3000] },
+    { a: [3500, 3010], b: [3510, 3010] },
+    { a: [-16, 20], b: [8, 20] },
+  ];
+  const plans = new Map(faces.map((f) => [f, {}]));
+  const homes = all((i, j) => i === 43 && j === 37 ? ["far"] : i === -1 && j === 0 ? ["near"] : [], plans);
+  assert.deepEqual(homes.sort(), ["far", "near"]);
+});
