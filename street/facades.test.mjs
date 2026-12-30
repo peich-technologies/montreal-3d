@@ -652,3 +652,16 @@ test("a second outside stair starts where the first one has ended", () => {
   assert.deepEqual(steps.map((s) => s.last), [false, false, true, false, true]);
   assert.deepEqual(strides({ flight: [] }), []);
 });
+
+test("driveways on a distant plot keep their own ground cells", () => {
+  const middle = [2512, 2944];
+  const cuts = Array.from({ length: 6 }, (_, i) => ({
+    axis: { x: middle[0] + 8 * i, y: middle[1], z: 1, w: 0 },
+    span: { x: 1, y: -0.09, z: 2, w: 2 },
+  }));
+  const { data, width, height } = cutsNearby(cuts, middle).image;
+  for (let i = 0; i < cuts.length; i++) {
+    const at = ((height / 2) * width + width / 2 + 2 * i) * 4;
+    assert.equal(data[at], i + 1);
+  }
+});

@@ -6,9 +6,9 @@ A 3D map of Montréal that you can walk and drive through in a browser: **[montr
 
 ![Outside stairs on avenue Henri-Julien, in the map](docs/henri-julien.webp)
 
-Roofs, streets, trees and terrain come from the city's open data. The fronts of homes are drawn from street photos on Mapillary, read by Claude. Where no photo shows a home, it borrows the front of a similar one, so some stairs on the map have never existed.
+Roofs, streets, trees and terrain come from the city's open data. The fronts of homes are drawn from street photos on Mapillary, reviewed with Claude and ChatGPT. Where no photo shows a home, it borrows the front of a similar one, so some stairs on the map have never existed.
 
-You can walk all over the island. Villeray and La Petite-Patrie are drawn in detail, the rest is still plain blocks. That is where you come in.
+You can walk all over the island. Villeray, La Petite-Patrie and Le Plateau-Mont-Royal have detailed streets. [Start at métro Mont-Royal](https://montreal3d.org/?area=le-plateau-mont-royal-2&start=metro-mont-royal) or choose a different landmark from the menu. The Plateau includes 1,916 reviewed façades so far.
 
 > **En français.** Montréal 3D est une carte de la ville où l'on se promène à pied ou en voiture, dans le navigateur. Le code est ouvert et tout le monde peut aider : corriger un escalier, modéliser le Stade olympique ou bâtir son propre quartier. Pas besoin de savoir programmer : vous pouvez confier le travail à votre agent (Claude Code, Codex ou un autre), puis regarder le résultat et nous l'envoyer. Les documents sont en anglais, mais écrivez-nous en français si vous préférez.
 
@@ -42,7 +42,7 @@ You need git and [Node](https://nodejs.org) 22.18 or later. No account and no ke
 
 ```sh
 git clone https://github.com/peich-technologies/montreal-3d && cd montreal-3d
-./map.sh                 # downloads the finished map, about 160 MB
+./map.sh                 # downloads the finished map, about 270 MB
 cd street && npm ci
 npm run dev              # http://localhost:3000
 ```

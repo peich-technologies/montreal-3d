@@ -92,18 +92,22 @@ export function front(solids, d, owner, { data, ground, step }) {
 export function rears(solids, { data, bound, plans }) {
   const { places, things: thingsOf } = code.masonry(data, read("district/roofs"), new Map(), bound, plans, false);
   for (const key of places) {
-    for (const { kind, x, y, z, turn, size, street } of thingsOf(key)) {
-      if (street || !["deck", "rail", "post", "flight"].includes(kind)) continue;
-      const [w, h, d] = size,
-        [c, s] = [Math.cos(turn), Math.sin(turn)];
-      const name = `rear ${kind} ${x.toFixed(1)},${z.toFixed(1)}`;
-      if (kind === "deck") solids.upright("gallery", "rear", [x, y, z], [w, h, d], turn, name);
-      else if (kind === "rail") solids.upright("gallery", "rear", [x, y + 0.08, z], [w, 0.95, 0.05], turn, name);
-      else if (kind === "post") solids.upright("gallery", "rear", [x, y, z], [0.11, h, 0.11], turn, name);
-      else {
-        const end = (side) => [x + (side * s * d) / 2, y + (side < 0 ? h : 0), z + (side * c * d) / 2];
-        for (const [up, tall] of [[0.05, 0.2], [0.7, 0.6]]) solids.bar("gallery", "rear", end(-1).with(1, y + h + up), end(1).with(1, y + up), w, tall, name);
-      }
+    gallery(solids, thingsOf(key));
+  }
+}
+
+export function gallery(solids, parts) {
+  for (const { kind, x, y, z, turn, size, street } of parts) {
+    if (street || !["deck", "rail", "post", "flight"].includes(kind)) continue;
+    const [w, h, d] = size,
+      [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const name = `rear ${kind} ${x.toFixed(1)},${z.toFixed(1)}`;
+    if (kind === "deck") solids.upright("gallery", "rear", [x, y, z], [w, h, d], turn, name);
+    else if (kind === "rail") solids.upright("gallery", "rear", [x, y + 0.08, z], [w, 0.95, 0.05], turn, name);
+    else if (kind === "post") solids.upright("gallery", "rear", [x, y, z], [0.11, h, 0.11], turn, name);
+    else {
+      const end = (side) => [x + (side * s * d) / 2, y + (side < 0 ? h : 0), z + (side * c * d) / 2];
+      for (const [up, tall] of [[0.05, 0.2], [0.7, 0.6]]) solids.bar("gallery", "rear", end(-1).with(1, y + h + up), end(1).with(1, y + up), w, tall, name);
     }
   }
 }

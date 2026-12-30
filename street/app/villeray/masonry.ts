@@ -148,7 +148,9 @@ export function masonry(
   drawings: Drawings,
   borrowed: Typicals,
   phone: boolean,
+  inspectGallery?: (wall: string, parts: Thing[]) => void,
 ) {
+  const tightYards = new Set(data.tightYards);
   const step = (x: number, z: number) =>
     pavementHeight(data.heights, x, z) + sidewalkRise;
   const known: Volume[][] = [];
@@ -418,8 +420,12 @@ export function masonry(
           else if (use === "works") make.works(wall, false);
           else if (use === "shop") make.shop(wall, false);
           else if (use === "tower") make.tower(wall);
-          else if (back) make.rear(wall, wall.clear < foot);
-          else make.side(wall);
+          else if (back) {
+            const id = [b.id, v.layer, j, unit, from.toFixed(2)].join("/");
+            const start = things.length;
+            make.rear(wall, wall.clear < foot && !tightYards.has(id));
+            if (inspectGallery && things.length > start) inspectGallery(id, things.slice(start));
+          } else make.side(wall);
         }
       }
     }

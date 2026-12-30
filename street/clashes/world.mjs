@@ -63,14 +63,14 @@ export const joined = (life) => (across ? { ...life, ...Object.fromEntries(Objec
 
 /** Every home with its details, and the complete homes that others borrow, as the page puts them together. */
 function published() {
-  const { homes, plans, version, lanes } = read("district/homes");
+  const { homes, plans, version, lanes, tightYards } = read("district/homes");
   const patterns = new Map();
   // An area whose homes have no drawing of their own has no `homes` folder once it came through an archive.
   const folder = (name) => (existsSync(new URL(`district/${name}/`, files)) ? readdirSync(new URL(`district/${name}/`, files)) : []).filter((f) => f.startsWith(version)).map((f) => read(`district/${name}/${f.slice(0, -4)}`));
   for (const { homes: shells } of folder("shells")) for (const [i, shell] of shells) Object.assign(homes[i], shell);
   for (const [i, more] of read("district/patterns")) patterns.set(homes[i], { ...homes[i], ...more });
   const full = new Map(folder("homes").flatMap((square) => square.homes.map(([i, more]) => [homes[i], code.homes.complete(homes[i], more)])));
-  return { homes, plans, patterns, full, lanes };
+  return { homes, plans, patterns, full, lanes, tightYards };
 }
 
 /** Everything the audit needs, once. */
@@ -84,8 +84,9 @@ export function world() {
   const ground = (x, z) => height(heights, x, z),
     road = (x, z) => pavementHeight(heights, x, z),
     step = (x, z) => road(x, z) + sidewalkRise;
-  const { homes, plans: written, patterns, full, lanes } = published();
+  const { homes, plans: written, patterns, full, lanes, tightYards } = published();
   data.lanes = lanes;
+  data.tightYards = tightYards;
   const bound = bindDrawings(data.buildings, homes),
     plans = code.readPlans(data, written, homes, patterns);
   const shown = [...new Set(bound.values())].map((d) => full.get(d) ?? d);

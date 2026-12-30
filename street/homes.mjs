@@ -22,9 +22,9 @@ import { abroad, borrowed, borrowedShops, flush, models, typicalDrawings, typica
 import { looseDoors, upstairs, withoutLooseDoors } from "./app/villeray/upperDoors.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 import { crowded, overLanes, overWalls, tangled } from "./clashes/neighbours.mjs";
-import { Solids } from "./clashes/solids.mjs";
-import { front } from "./clashes/things.mjs";
-import { all } from "./clashes/world.mjs";
+import { Space, Solids } from "./clashes/solids.mjs";
+import { front, gallery } from "./clashes/things.mjs";
+import { all, code } from "./clashes/world.mjs";
 
 const folder = fileURLToPath(new URL("district/", files));
 // More patterns would slow the first visit and hardly change a street.
@@ -34,7 +34,7 @@ const read = readIn(folder);
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn)))));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn)), 0.04)));
 // The same walls with plain shop fronts, which decide who lends to whom.
 const common = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(withShops(d, stores))));
 const place = read("district"),
@@ -154,6 +154,20 @@ const { cuts, hedges, walks } = joinery(
   data,
   borrowed(data, plans, step, ground),
 ).outlines();
+// Test the whole staircase and deck, including the landing that projects beyond the wall.
+function tightYards() {
+  const space = new Space(), occupied = new Set();
+  const shown = new Set(bound.values());
+  const fronts = [...drawn.filter((_, i) => shown.has(homes[i])), ...lentBy(plans)];
+  space.put((s) => fronts.forEach((d, i) => front(s, d, i, { data, step, ground })));
+  const openings = new Set(["window", "door", "deck"]);
+  const inspect = (wall, parts) => {
+    if (space.met((s) => gallery(s, parts), (kind) => openings.has(kind) ? 0.02 : undefined).length) occupied.add(wall);
+  };
+  const scene = code.masonry({ ...data, lanes }, records, new Map(), bound, plans, false, inspect);
+  for (const key of scene.places) scene.things(key);
+  return [...occupied];
+}
 const blocks = shells(own, data.buildings, records);
 // Tenths of a millimetre are fine enough for the edge of a path.
 const fine = (value) =>
@@ -168,6 +182,7 @@ const town = {
   hedges: fine(hedges),
   walks: fine(walks),
   lanes,
+  tightYards: tightYards(),
 };
 const version = createHash("sha256")
   .update(JSON.stringify([drawn, portraits.plain, town, records]))

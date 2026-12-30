@@ -99,7 +99,10 @@ export const schwartz = storefront(
   "Schwartz’s",
   [915.88, 232.86, 926.51, 239.67],
   ["281429-00-106", "281426-10-128"],
-  (f) => {
+  (wall) => {
+    // Both entrances sit on the projecting ground floor under the two signs.
+    wall.box(0.55, 12.58, -0.25, 3.28, ["brick", "#9d4738"], 0.31);
+    const f = wall.turn(0, 0.31, 0);
     const orange = "#cc5d30",
       red = "#9b2824",
       steel = "#aea59a";

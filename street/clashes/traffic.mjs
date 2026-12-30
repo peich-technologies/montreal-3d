@@ -52,16 +52,17 @@ export function roadside(here = world()) {
  * Every thing that a vehicle touches on its way: which vehicle, what, how deep, and where. Whoever asks
  * several times about the same map hands in its `roadside`.
  */
-export function onTheWay(own = placed(), { map, space, inside } = roadside()) {
+export function onTheWay(own = placed(), { map, space, inside } = roadside(), trace) {
   const lists = { ...own, life: joined(own.life) };
   const parked = space.put((solids) => drawPlaced(solids, { ...lists, yardTrees: [], beds: [], lanes: { fences: [], things: [] } }, map));
   const network = laid(map.life, lists),
     served = code.atOnce(code.busLanes(network.lanes, map.life.buses));
   const found = new Map();
+  let lane;
   const note = (vehicle, on, name, kind, deep, x, z) => {
     const key = `${vehicle} ${name}`,
       old = found.get(key);
-    if (!old || old.deep < deep) found.set(key, { vehicle, on, name, kind, deep, at: [x, z] });
+    if (!old || old.deep < deep) found.set(key, { vehicle, on, name, kind, deep, at: [x, z], axis: lane.axis, offset: lane.offset });
   };
   const drive = (vehicle, on, spot, long, from) => {
     const [length, wide, tall] = sizes[vehicle],
@@ -73,6 +74,7 @@ export function onTheWay(own = placed(), { map, space, inside } = roadside()) {
         heading = Math.atan2(z - v, u - x),
         y = map.road(...mid) + 0.35;
       const box = (solids) => solids.upright(vehicle, "way", [mid[0], y, mid[1]], [length, tall - 0.35, wide], heading);
+      trace?.(mid, box);
       const { solids } = space;
       for (const [j, deep] of space.met(box, (kind) => (["car on the road", "shrub", "wire"].includes(kind) ? undefined : most)))
         note(vehicle, on, solids.names[j], solids.kinds[j], deep, ...mid);
@@ -87,7 +89,7 @@ export function onTheWay(own = placed(), { map, space, inside } = roadside()) {
   };
   for (const vehicle of Object.keys(sizes)) {
     const half = [sizes[vehicle][0] / 2, sizes[vehicle][1] / 2];
-    for (const lane of network.lanes) {
+    for (lane of network.lanes) {
       if (!code.suits(half, lane, served)) continue;
       drive(vehicle, "lane", (s) => pointAt(lane.drive, s), lane.drive.long, half[0]);
       const gladly = lane.turns.map((t) => code.liking(t, half)),

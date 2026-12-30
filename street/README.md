@@ -32,12 +32,14 @@ The Vercel project `peich/montreal-3d` builds the GitHub repository from `street
 
 French is the default. Choose English on the start screen, in Pause or in About. The browser remembers the choice. A shared link can set `?lang=en` or `?lang=fr`. Add `?fps=1` to see frame rate and the 95th percentile frame time while playing.
 
-Refresh the GitHub release `map` when the map changes. From the repository root, include only released districts and the island version named by the viewer.
+For a rebuild, keep a copy of the original district exports. In each fresh district run `node clear-traffic.mjs` after `node make-room.mjs`, with `AREA` and `FILES` set and `ACROSS` unset. From `street`, run `node join-areas.mjs le-plateau-mont-royal-1 le-plateau-mont-royal-2` once. It updates neighbouring files too. From the repository root, run `python -m neighbourhood.road_links le-plateau-mont-royal-2 petite-patrie path/to/street/osm.json` with the extract from the second area. Run `node plots.mjs` and `node beyond.mjs` in `street`. Check the result with `node --test border.test.mjs` and `node plateau-drive.cjs http://localhost:3000` against the running game.
+
+Refresh the GitHub release `map` when the map changes. Use a distinct filename for each release and set the same filename in `map.sh`. From the repository root, include only released districts and the island version named by the viewer.
 
 ```sh
 island=$(node -p 'require("./street/app/villeray/island/version.json").folder')
-COPYFILE_DISABLE=1 tar --format ustar -czf map.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district
-gh release upload map map.tar.gz --clobber
+COPYFILE_DISABLE=1 tar --format ustar -czf map-plateau.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district areas/le-plateau-mont-royal-1/district areas/le-plateau-mont-royal-2/district
+gh release upload map map-plateau.tar.gz
 ```
 
 ## Villeray district

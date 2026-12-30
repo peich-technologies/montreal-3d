@@ -77,6 +77,8 @@ export type District = {
   boundary: Point[][];
   /** The outlines of the back lanes. */
   lanes?: Point[][];
+  /** Rear walls without room for a gallery beside a neighbouring front. */
+  tightYards?: string[];
 };
 export type Place = {
   tree?: ReturnType<typeof import("./forest").treeInfo>;

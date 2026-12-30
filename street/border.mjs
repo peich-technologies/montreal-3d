@@ -242,11 +242,45 @@ const same = { cars: 1.5, bins: 0.4, paint: 0.05, "painted crossings": 0.3, plat
 const ofLots = ["fences", "things in lanes"];
 
 /** Both ends of every street of an area. */
-export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [line[0], line.at(-1)].map((at) => ({ at, side })));
+export const endsOf = (side) => side.lists.axes.flatMap(({ line }) => [{ at: line[0], from: line.at(-1), side }, { at: line.at(-1), from: line[0], side }]);
 /** The ends of streets from which none of these areas goes on. Three of them can meet at one crossing. */
 export function loose(ends, areas) {
   const meet = net(areas.flatMap(endsOf));
   return ends.filter(({ at }) => meet(at, 0.021).length < 2);
+}
+
+/** Streets can cross a railway in a single long span. Follow them to the junction on
+ * the far side. Side roads that stop before the tracks have no join to test. */
+export function streetEnds(p, q, all = [p, q], edge = sharedEdge(p, q)) {
+  const line = net(edge.map((at) => ({ at })));
+  const near = (at, reach) => line(at, reach).length > 0;
+  const ends = [p, q].flatMap(endsOf);
+  const close = ends.filter(({ at }) => near(at, 20));
+  const meet = net(ends);
+  const apartFrom = net(outside(edge, p, q).map((at) => ({ at })));
+  const reaches = ends.filter(({ at, side, from }) => {
+    const other = side === p ? q : p;
+    if (near(at, 1.2)) return true;
+    if (other.quarter.some((ring) => within(at, ring)) && side.quarter.some((ring) => within(from, ring))) return true;
+    if (!near(at, 20)) return false;
+    // A median can separate the two halves. Two unfinished approaches can also
+    // point at one another from the full 20 m survey strip on either side.
+    return meet(at, 40).some((r) => {
+      if (r.side !== other) return false;
+      if (apart(at, r.at) <= 24) return true;
+      const toward = (a, b, c) => apart(a, b) + apart(b, c) - apart(a, c) < 0.5;
+      return toward(from, at, r.at) && toward(r.from, r.at, at);
+    });
+  });
+  return {
+    all: reaches.length,
+    // Where the edge itself ends, its street leaves both areas, for a third one that goes on with it or that may not be here.
+    alone: loose(reaches, all).filter(({ at }) => !apartFrom(at, 24).length).map(({ at }) => at),
+    beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
+    joined: reaches.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
+    // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.
+    facing: reaches.filter(({ at, side }) => !meet(at, 0.021).some((r) => r.side !== side) && meet(at, 24).some((r) => r.side !== side)).length,
+  };
 }
 
 /** What does not fit between two areas, among all that are on this machine. */
@@ -267,20 +301,7 @@ export async function measure(p, q, all = [p, q]) {
     if (lost.length && !ofLots.includes(kind)) report.astray[kind] = lost.map(({ at }) => at);
     report.beside[kind] = [a, b].map((rows) => rows.filter(({ at }) => near(at)).length);
   }
-  // Every street that ends beside the edge goes on from there, at a crossroads or as itself.
-  const ends = [p, q].flatMap(endsOf);
-  const close = ends.filter(({ at }) => near(at, 20));
-  const meet = net(ends);
-  const apartFrom = net(outside(edge, p, q).map((at) => ({ at })));
-  report.ends = {
-    all: close.length,
-    // Where the edge itself ends, its street leaves both areas, for a third one that goes on with it or that may not be here.
-    alone: loose(close, all).filter(({ at }) => !apartFrom(at, 24).length).map(({ at }) => at),
-    beside: close.filter(({ at }) => meet(at, 6).some((r) => apart(r.at, at) > 0.021)).map(({ at }) => at),
-    joined: close.filter(({ at, side }) => meet(at, 0.021).some((r) => r.side !== side)).length,
-    // On a boulevard whose median is the edge, each side has one roadway, and they end across from each other.
-    facing: close.filter(({ at, side }) => !meet(at, 0.021).some((r) => r.side !== side) && meet(at, 24).some((r) => r.side !== side)).length,
-  };
+  report.ends = streetEnds(p, q, all, edge);
   // Metres of traffic along the edge itself, and how much of it one side drives beside the other.
   const steps = (side) => side.lists.axes.flatMap(({ line }) => line.slice(1).flatMap((b, i) => { const n = Math.max(1, Math.round(apart(b, line[i]) / 2)); return Array.from({ length: n }, (_, k) => ({ at: b.map((v, j) => line[i][j] + ((v - line[i][j]) * (k + 0.5)) / n) })); })).filter(({ at }) => near(at, 14));
   const [own, others] = [steps(p), steps(q)],

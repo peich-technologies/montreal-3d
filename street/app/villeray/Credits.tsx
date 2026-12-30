@@ -52,6 +52,8 @@ export default function Credits() {
         <p>
           {t("Merci aux photographes de Mapillary (CC BY-SA 4.0). Les relevés et les photos sont crédités par quartier.", "Thanks to the Mapillary photographers (CC BY-SA 4.0). See survey and photo credits by neighbourhood.")}
           {" "}<a href="/district-sources.txt" target="_blank" rel="noopener">Villeray</a> · <a href="/areas/petite-patrie/district-sources.txt" target="_blank" rel="noopener">La Petite-Patrie</a>
+          {" · "}<a href="/areas/le-plateau-mont-royal-1/district-sources.txt" target="_blank" rel="noopener">Plateau (La Fontaine)</a>
+          {" · "}<a href="/areas/le-plateau-mont-royal-2/district-sources.txt" target="_blank" rel="noopener">Plateau (Mile End)</a>
         </p>
         <h3>{t("Modèles, textures et sons", "Models, textures and sounds")}</h3>
         <p>Three.js, meshoptimizer, Microsoft Rocketbox, Carnegie Mellon University Motion Capture Database, Poly Haven, Freesound.</p>

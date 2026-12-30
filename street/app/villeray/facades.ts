@@ -297,22 +297,25 @@ export function cutDriveways(
   material: T.Material,
   cuts: Cut[],
   enabled: T.IUniform<boolean>,
+  middle: Point,
 ) {
   if (!cuts.length) return;
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  const near = cutsNearby(cuts);
+  const near = cutsNearby(cuts, middle);
   material.addEventListener("dispose", () => near.dispose());
   material.customProgramCacheKey = () => key + "/driveways/" + cuts.length;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     shader.uniforms.showDrives = enabled;
+    shader.uniforms.driveMiddle = { value: new T.Vector2(...middle) };
     shader.uniforms.drivesNear = { value: near };
     shader.uniforms.driveAxis = { value: cuts.map((c) => c.axis) };
     shader.uniforms.driveSpan = { value: cuts.map((c) => c.span) };
     shader.fragmentShader =
       `
       uniform bool showDrives;
+      uniform vec2 driveMiddle;
       uniform sampler2D drivesNear;
       uniform vec4 driveAxis[${cuts.length}], driveSpan[${cuts.length}];
     ` +
@@ -320,7 +323,7 @@ export function cutDriveways(
         "void main() {",
         `void main() {
       if (showDrives) {
-        vec4 found=texelFetch(drivesNear,ivec2(clamp(groundPoint/${cutCell}.+vec2(${cutsWide / 2}.,${cutsLong / 2}.),vec2(0.),vec2(${cutsWide - 1}.,${cutsLong - 1}.))),0)*255.+.5;
+        vec4 found=texelFetch(drivesNear,ivec2(clamp((groundPoint-driveMiddle)/${cutCell}.+vec2(${cutsWide / 2}.,${cutsLong / 2}.),vec2(0.),vec2(${cutsWide - 1}.,${cutsLong - 1}.))),0)*255.+.5;
         for (int k=0; k<4 && found[k]>=1.; ++k) {
           vec4 axis=driveAxis[int(found[k])-1], bounds=driveSpan[int(found[k])-1];
           vec2 p=groundPoint-axis.xy;
@@ -338,7 +341,7 @@ const cutCell = 4,
   cutsWide = 1024,
   cutsLong = 896;
 /** For every square of the ground, the numbers of up to four cuts that reach into it. */
-export function cutsNearby(cuts: Cut[]) {
+export function cutsNearby(cuts: Cut[], middle: Point = [0, 0]) {
   if (cuts.length > 255) throw Error("Too many cuts for one byte each");
   const data = new Uint8Array(cutsWide * cutsLong * 4);
   cuts.forEach(({ axis, span }, n) => {
@@ -349,7 +352,7 @@ export function cutsNearby(cuts: Cut[]) {
       ]),
     );
     const [[i0, i1], [j0, j1]] = [cutsWide, cutsLong].map((count, k) => {
-      const at = corners.map((c) => c[k] / cutCell + count / 2);
+      const at = corners.map((c) => (c[k] - middle[k]) / cutCell + count / 2);
       return [Math.floor(Math.min(...at)), Math.floor(Math.max(...at))].map(
         (i) => T.MathUtils.clamp(i, 0, count - 1),
       );

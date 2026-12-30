@@ -284,7 +284,7 @@ export async function quarter(
   // The walls that borrow the drawing of a similar home.
   const borrowers = new Set(plans.map(([i, k]) => data.buildings[i].faces[k]));
   const showDrives = { value: shown.municipal };
-  for (const material of [surface.material, paths.courts.material]) cutDriveways(material, cuts, showDrives);
+  for (const material of [surface.material, paths.courts.material]) cutDriveways(material, cuts, showDrives, plot.middle);
   const edge = endAtRim(surface.material, data.heights);
   await pause();
   const trees = await piecemeal(planting(

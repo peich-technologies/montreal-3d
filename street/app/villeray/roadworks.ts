@@ -33,6 +33,8 @@ export type Surface = {
     number,
     number[]?,
     [number, number]?,
+    // Offsets of traffic lanes where a fixed obstruction prevents passage.
+    number[]?,
   ][];
   lots: Point[][];
   /** Outlines of kerbed islands with their planted holes, and of false gaps in the road. */

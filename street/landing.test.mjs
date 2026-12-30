@@ -39,7 +39,7 @@ test("who drove away does not come back to an older view", () => {
 
 test("a starting point keeps its neighbourhood and disappears on travel", async () => {
   const { startingPoints, startLink, startingAt } = await import("./app/villeray/startingPoints.ts");
-  assert.equal(startingPoints.length, 7);
+  assert.equal(startingPoints.length, 11);
   for (const point of startingPoints) {
     const link = new URL(startLink(point, "https://a.ca/?season=winter&lang=en&at=1,2,3#overview"));
     assert.equal(link.searchParams.get("season"), "winter");
@@ -80,5 +80,25 @@ test("every landmark has a wide view and a portrait view", async () => {
       const data = await sharp(file).metadata();
       assert.deepEqual([data.width, data.height], [width, height], file);
     }
+  }
+});
+
+test("both halves of the Plateau share a menu and start on their own streets", async () => {
+  const { districts, startingPoints } = await import("./app/villeray/startingPoints.ts");
+  const { areaOf, plotOf } = await import("./app/villeray/place.ts");
+  const { zoneOf } = await import("./app/villeray/zone.ts");
+  const { readFileSync } = await import("node:fs");
+  const { gunzipSync } = await import("node:zlib");
+  const plateau = startingPoints.filter(({ area }) => area.name === "Le Plateau-Mont-Royal");
+  assert.equal(plateau.length, 4);
+  assert.equal(districts.filter((name) => name === "Le Plateau-Mont-Royal").length, 1);
+  assert.equal(new Set(plateau.map(({ area }) => area.slug)).size, 2);
+  for (const { area, name, seat } of plateau) {
+    assert.equal(areaOf("?area=" + area.slug), area);
+    const { base } = plotOf(area);
+    const zone = zoneOf(JSON.parse(readFileSync("public" + base + "/place/zone.json")));
+    assert.ok(zone.contains(...seat), name);
+    const life = JSON.parse(gunzipSync(readFileSync("public" + base + "/district/streetlife.bin")));
+    assert.ok(life.cars.some(([x, z]) => Math.hypot(seat[0] - x, seat[1] - z) < 2), name);
   }
 });

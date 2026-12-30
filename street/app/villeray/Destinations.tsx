@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import { useText } from "./language";
-import { startingPoints, type StartingPoint } from "./startingPoints";
+import { districts, startingPoints, type StartingPoint } from "./startingPoints";
 import s from "./destinations.module.css";
-
-const districts = [...new Set(startingPoints.map((point) => point.area))];
 
 function Pin() {
   return (
@@ -42,9 +40,9 @@ export default function Destinations({ current, choose }: {
           <button aria-label={t("Fermer", "Close")} onClick={() => dialog.current?.close()}>×</button>
         </div>
         {visited && districts.map((district) => (
-          <div key={district.slug} className={s.group}>
-            <h3>{district.name}</h3>
-            {startingPoints.filter((p) => p.area === district).map((p) => (
+          <div key={district} className={s.group}>
+            <h3>{district}</h3>
+            {startingPoints.filter((p) => p.area.name === district).map((p) => (
               <button key={p.name} aria-pressed={current === p} onClick={() => {
                 dialog.current?.close();
                 choose(p);

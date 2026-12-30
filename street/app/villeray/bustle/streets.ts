@@ -15,6 +15,8 @@ export type Rule =
 
 export type Lane = {
   id: number;
+  axis: number;
+  offset: number;
   from: number;
   to: number;
   main: boolean;
@@ -307,6 +309,8 @@ export function* laidStreets(
       const drive = line(off, 1.05);
       const lane: Lane = {
         id: lanes.length,
+        axis: i,
+        offset: off,
         from: u,
         to: v,
         main: main > 0,
@@ -331,7 +335,7 @@ export function* laidStreets(
       else if (halts) lane.rule = { kind: "stop" };
       lanes.push(lane);
       place.set(lane, { street: i + "," + way, right: way * off });
-      if (works?.shut(i, way)) shut.add(lane);
+      if (row[9]?.includes(off) || works?.shut(i, way)) shut.add(lane);
     };
     const back = Math.floor(rows.length / 2);
     for (const [k, off] of rows.entries()) {

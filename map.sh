@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts the finished map in street/public, so that the viewer runs without building a neighbourhood. Run it again at any time: it fetches what is missing.
 #
-#   ./map.sh                    downloads the archive of the latest published map (about 160 MB)
+#   ./map.sh                    downloads the archive of the latest published map (about 270 MB)
 #   ./map.sh ~/Downloads/x.gz   takes an archive that is on this machine
 set -eu
 if [ "$#" -gt 0 ]; then
@@ -9,12 +9,12 @@ if [ "$#" -gt 0 ]; then
 fi
 cd "$(dirname "$0")"
 site=https://montreal3d.org
-archive=https://github.com/peich-technologies/montreal-3d/releases/download/map/map.tar.gz
+archive=https://github.com/peich-technologies/montreal-3d/releases/download/map/map-plateau.tar.gz
 
 # A map that somebody built here stays as it is.
-if [ ! -s street/public/district/homes.bin ]; then
+if [ ! -s street/public/district/homes.bin ] || [ ! -s street/public/plots/le-plateau-mont-royal-2/district/homes.bin ] || [ ! -s street/public/plots/le-plateau-mont-royal-1/district/homes.bin ]; then
   if [ $# = 0 ]; then
-    echo "Downloading the map, about 160 MB"
+    echo "Downloading the map, about 270 MB"
     if ! curl --fail --location --retry 3 --progress-bar -o street/public/map.tar.gz.part "$archive"; then
       rm -f street/public/map.tar.gz.part
       echo "The map did not arrive from $archive"
@@ -22,7 +22,18 @@ if [ ! -s street/public/district/homes.bin ]; then
     fi
     set -- street/public/map.tar.gz.part
   fi
-  tar -xzf "$1" -C street/public
+  if [ -s street/public/district/homes.bin ]; then
+    # A checkout can already contain work on one of the two areas.
+    for area in le-plateau-mont-royal-1 le-plateau-mont-royal-2; do
+      for folder in "plots/$area" "areas/$area/district"; do
+        if [ ! -d "street/public/$folder" ]; then
+          tar -xzf "$1" -C street/public "$folder"
+        fi
+      done
+    done
+  else
+    tar -xzf "$1" -C street/public
+  fi
   rm -f street/public/map.tar.gz.part
 fi
 

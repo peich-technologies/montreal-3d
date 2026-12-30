@@ -55,6 +55,8 @@ export type Town = {
   walks: Patch[];
   /** The outlines of the back lanes, where no gallery stands. */
   lanes?: Point[][];
+  /** Rear walls without room for a gallery beside a neighbouring front. */
+  tightYards?: string[];
 };
 type Quad = [number, number, number, number];
 export const quads = ({ axis, span }: Cut) => ({

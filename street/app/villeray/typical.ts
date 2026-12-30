@@ -9,7 +9,7 @@ import {
 import { narrow, type Narrow } from "./narrow.ts";
 import { lentFronts } from "./shopFronts.ts";
 import { asWindow } from "./upperDoors.ts";
-import { withinLot } from "./withinLot.ts";
+import { roofWithinLot, withinLot } from "./withinLot.ts";
 
 type XYZ = [number, number, number];
 /** How a drawing that somebody borrows came about. */
@@ -35,6 +35,7 @@ export type Typical = {
   narrow?: Narrow;
   /** On which sides each section keeps clear of what stands before the neighbours. */
   sides?: number[];
+  returns?: [boolean, boolean];
 };
 export type Typicals = Map<Face, Typical>;
 
@@ -431,7 +432,22 @@ export function typicals(
       });
     }
   }
+  for (const roof of data.buildings) for (const face of roof.faces ?? []) {
+    const plan = result.get(face);
+    if (plan) plan.returns = returnsAt(face, roof.faces);
+  }
   return result;
+}
+
+/** Ends where the wall folds in on another front of this roof. */
+function returnsAt(face: Face, faces: Face[]): [boolean, boolean] {
+  const dx = face.b[0] - face.a[0], dz = face.b[1] - face.a[1];
+  const inside = ([x, z]: number[], [u, v]: number[], [a, b]: number[]) =>
+    Math.hypot(x - u, z - v) < 0.05 && (a - u) * dz - (b - v) * dx > 0.3 * span(face);
+  return [
+    faces.some((f) => inside(face.a, f.b, f.a)),
+    faces.some((f) => inside(face.b, f.a, f.b)),
+  ];
 }
 
 /** A home that lends: complete from the start or as far as it is known, by itself or changed. */
@@ -517,6 +533,7 @@ export function readPlans(
       data.buildings[b].faces[k],
       {
         brick,
+        returns: returnsAt(data.buildings[b].faces[k], data.buildings[b].faces),
         sections: mirrors.map((mirror) => ({
           mirror: mirror > 0,
           get model() {
@@ -671,7 +688,10 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
           },
           ...place,
         );
-    return withinLot(drawing, plan.sides?.[i] ?? 0);
+    // A borrowed wall sits 13 cm forward, then its glazing and trim project another 21 cm plus a 10 cm lip.
+    const a = i === 0 && plan.returns?.[0], b = i === n - 1 && plan.returns?.[1];
+    const fittedRoof = a || b ? roofWithinLot(drawing, b ? 0.45 : 0, a ? 0.45 : 0) : drawing;
+    return withinLot(fittedRoof, plan.sides?.[i] ?? 0);
   });
 }
 

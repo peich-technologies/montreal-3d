@@ -9,6 +9,10 @@ const folder = process.argv[3] || join(__dirname, "public/opening");
 
 // The camera and light of each view, and the centre of its portrait crop.
 const views = [
+  ["banquise", "area=le-plateau-mont-royal-1&at=138.6,547.5,14,-2.16,1.38&hour=13", 0.68],
+  ["la-fontaine", "area=le-plateau-mont-royal-1&at=418,552,132,0.88,1.03&hour=16&season=autumn", 0.61],
+  ["metro-mont-royal", "area=le-plateau-mont-royal-2&at=615,-694,48,-2.4,1.18&hour=12", 0.67],
+  ["st-viateur", "area=le-plateau-mont-royal-2&at=-975.8,-474.3,14,1,1.5&hour=10", 0.65],
   ["cecile", "at=215,827,175,0.72,1.29&hour=8.5&season=autumn", 0.697],
   ["stadium", "at=-442,1305,65,-1,1.13&hour=10.5", 0.708],
   // Standing farther down the aisle fits the full arch on a phone.

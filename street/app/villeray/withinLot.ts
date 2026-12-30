@@ -62,17 +62,18 @@ export function withinLot(d: Drawing, sides: number): Drawing {
 }
 
 /** Ends the edge of the roof at the ends of the wall, where that of the next home begins at the same height. */
-export function roofWithinLot(d: Drawing): Drawing {
+export function roofWithinLot(d: Drawing, insetLeft = 0, insetRight = insetLeft): Drawing {
   const half = Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]) / 2;
   const edges = new Set(["cap", "cornice"]),
-    over = (x: number, w: number) => w > 0.2 && Math.abs(x) < half && Math.abs(x) + w / 2 > half + 0.002;
+    over = (x: number, w: number) => w > 0.2 && Math.abs(x) < half && (x - w / 2 < -half + insetLeft - 0.002 || x + w / 2 > half - insetRight + 0.002);
   let { boxes } = d,
     changed = false;
   const ending = <B extends (number | string | undefined)[]>(row: B, x: number) => {
     const [middle, w] = [row[x] as number, row[x + 3] as number];
     if (!over(middle, w)) return row;
+    const [l, r] = [Math.max(-half + insetLeft, middle - w / 2), Math.min(half - insetRight, middle + w / 2)];
+    if (r <= l) return row;
     changed = true;
-    const [l, r] = [Math.max(-half, middle - w / 2), Math.min(half, middle + w / 2)];
     return row.map((v, k) => (k === x ? (l + r) / 2 : k === x + 3 ? r - l : v)) as B;
   };
   const parts = d.parts?.map((part) => {

@@ -110,6 +110,7 @@ export async function settleTown(files: TownFiles) {
     files.facts?.then((facts) => facts && settleIn(facts)),
   ]);
   data.lanes = town?.lanes;
+  data.tightYards = town?.tightYards;
   return { ...settle(data, stores ?? [], fields), town: town ?? nobody() };
 }
 /** Reads the map of an area that comes up beside others. */
@@ -122,6 +123,7 @@ export async function joinTown(files: TownFiles & { facts: Promise<Facts> }) {
     files.facts,
   ]);
   data.lanes = town?.lanes;
+  data.tightYards = town?.tightYards;
   const models = await modelsOf(facts.area.slug, facts.middle);
   comeIn(facts);
   const own = { models, fuelStations: facts.fuelStations?.stations ?? [], stations: facts.bixiStations ?? [] };

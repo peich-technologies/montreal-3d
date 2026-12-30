@@ -40,3 +40,15 @@ test("a fence stops before a tree and where the steps of a stair come through it
   assert.deepEqual(runs("low_wall", [3, 1.35]), [[-4.5, -1.1], [1.1, 2.6], [3.4, 4.5]], "a thick trunk half a metre behind the line touches it");
   assert.deepEqual(runs("low_wall", [3, 1.1]), [[-4.5, -1.1], [1.1, 4.5]]);
 });
+
+test("a rear flight can reach a projecting window beyond the end of the surveyed wall", async () => {
+  const { gallery } = await import("./clashes/things.mjs");
+  const { Space } = await import("./clashes/solids.mjs");
+  const front = new Space();
+  front.put((s) => s.upright("window", "house", [8.19, 1, 2], [0.1, 1.6, 1.2]));
+  const flight = (x) => front.met((s) => gallery(s, [
+    { kind: "flight", x, y: 0, z: 2, turn: 0, size: [0.9, 3, 3] },
+  ]), () => 0.02);
+  assert.ok(flight(7.9).length > 0);
+  assert.equal(flight(7).length, 0);
+});

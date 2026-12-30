@@ -44,3 +44,18 @@ test("the edge of a roof ends with its wall, and a short one stays where it is",
   assert.equal(d.boxes[1], roofed.boxes[1]);
   assert.equal(roofWithinLot(d), d);
 });
+
+test("the joint at a party wall leaves room for the projecting roof trim on both sides", () => {
+  const d = { ...home, boxes: [[0, 7, 0, 8, 0.07, 0.4, "#888888"]], parts: [["cap", 0, 1, 0, 0, 0, 7, 0, 8, 0.07, 0]] };
+  const cut = roofWithinLot(d, 0.04);
+  assert.equal(cut.parts[0][8], 7.92);
+  assert.equal(cut.boxes[0][3], 7.92);
+  assert.equal(roofWithinLot(cut, 0.04), cut);
+});
+
+test("roof trim stops at a return wall on the affected end only", () => {
+  const d = { ...home, boxes: [[0, 7, 0, 8, 0.07, 0.4, "#888888"]], parts: [["cap", 0, 1, 0, 0, 0, 7, 0, 8, 0.07, 0]] };
+  const cut = roofWithinLot(d, 0.35, 0);
+  assert.equal(cut.parts[0][8], 7.65);
+  assert.equal(cut.boxes[0][0] + cut.boxes[0][3] / 2, 4);
+});

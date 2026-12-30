@@ -24,3 +24,10 @@ test("the credits disclose visit measurement in both languages", () => {
   assert.match(credits, /sans témoins/i);
   assert.match(credits, /without cookies/i);
 });
+
+test("the download and release recipe cover the Plateau districts", () => {
+  const script = readFileSync("../map.sh", "utf8");
+  assert.match(script, /releases\/download\/map\/map-plateau\.tar\.gz/);
+  const recipe = readFileSync("README.md", "utf8");
+  for (const { base } of shown) if (base) assert.ok(recipe.includes(base.slice(1) + "/district"), base);
+});

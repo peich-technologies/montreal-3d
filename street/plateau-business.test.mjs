@@ -168,3 +168,14 @@ test("the sloping La Banquise awning carries raised lettering at middle distance
   }
   assert.ok(raised > 50);
 });
+
+test("both Schwartz’s shop windows clear the projecting wall below the signs", () => {
+  const site = business2.find((s) => s.name === "Schwartz’s");
+  const { points } = model(site, 0);
+  for (const side of [-1, 1]) {
+    const visible = Array.from({ length: points.count }, (_, i) => i).some(
+      (i) => points.getX(i) * side > 2 && points.getY(i) > 0.4 && points.getY(i) < 2.4 && points.getZ(i) > 0.32,
+    );
+    assert.ok(visible);
+  }
+});
