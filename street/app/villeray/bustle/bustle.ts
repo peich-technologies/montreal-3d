@@ -71,8 +71,8 @@ function* nothing(): Chore {}
 /** Lays out what the streets are like, with what is parked in them at that time. */
 function surveyor(
   fleet: Fleet,
-  /** Whether a car is on its way, or was pushed off it. */
-  away: (n: number) => boolean,
+  roving: ReadonlySet<number>,
+  dazed: Dazed,
   town: Drivable,
   many: Bustling,
   docked: (x: number, z: number, room: number) => boolean,
@@ -83,7 +83,7 @@ function surveyor(
   return function* laidOut(plan: StreetsHere, works?: Works) {
     const parked = new Map<number, Float32Array[]>();
     for (const n of fleet.nearby(0, 0, anywhere)) {
-      if (away(n)) continue;
+      if (roving.has(n) || dazed.has(n)) continue;
       const row = fleet.row(n);
       const k = key(Math.floor(row[0] / cell), Math.floor(row[2] / cell));
       const here = parked.get(k);
@@ -167,13 +167,14 @@ export function* gathered(
 ) {
   const roving = new Set(restless);
   const dazed: Dazed = new Map();
-  const laidOut = surveyor(fleet, (n) => roving.has(n) || dazed.has(n), town, many, docked);
-  return lively(yield* laidOut(plan, works), laidOut, roving, dazed, fleet, restless, town, many, winter, luck, seats);
+  const laidOut = /*#__NOINLINE__*/ surveyor(fleet, roving, dazed, town, many, docked);
+  return /*#__NOINLINE__*/ lively(yield* laidOut(plan, works), laidOut, roving, dazed, fleet, restless, town, many, winter, luck, seats);
 }
 
 /**
- * Everyone on streets that are laid out. Apart from `gathered`, since a browser keeps all that a
+ * Everyone on streets that are laid out. Apart from `gathered`, which makes no function of its own, since a browser keeps all that a
  * generator worked with for as long as a function made in it lasts, and so the areas of its first streets.
+ * The marks at the calls have the minifier leave them apart.
  */
 function lively(
   streets: Laid,
