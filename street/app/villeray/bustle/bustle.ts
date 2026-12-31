@@ -68,36 +68,22 @@ const drivers = 260,
 /** Work that is done already. */
 function* nothing(): Chore {}
 
-/**
- * The life in the streets around someone who drives: traffic, bicycles and people on foot. The
- * streets of a whole district take a while, so this stops along the way.
- */
-export function* gathered(
-  plan: StreetsHere,
+/** Lays out what the streets are like, with what is parked in them at that time. */
+function surveyor(
   fleet: Fleet,
-  /** The cars that are on their way, not parked. */
-  restless: number[],
+  /** Whether a car is on its way, or was pushed off it. */
+  away: (n: number) => boolean,
   town: Drivable,
   many: Bustling,
-  winter: () => boolean,
-  luck: () => number = Math.random,
-  /** Whether rented bicycles stand within so many metres. */
-  docked: (x: number, z: number, room: number) => boolean = () => false,
-  /** Where people can sit within so many metres. */
-  seats: (x: number, z: number, room: number) => readonly Seat[] = () => [],
-  works?: Works,
+  docked: (x: number, z: number, room: number) => boolean,
 ) {
   const cell = 16;
   const key = (i: number, j: number) => i * 4096 + j;
-  const roving = new Set(restless);
-  /** Cars that were pushed off their way, or left standing, and for how long. */
-  const dazed = new Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>();
   const lines = keptLines();
-  /** What the streets are like with what is parked in them now. */
-  function* laidOut(plan: StreetsHere, works?: Works) {
+  return function* laidOut(plan: StreetsHere, works?: Works) {
     const parked = new Map<number, Float32Array[]>();
     for (const n of fleet.nearby(0, 0, anywhere)) {
-      if (roving.has(n) || dazed.has(n)) continue;
+      if (away(n)) continue;
       const row = fleet.row(n);
       const k = key(Math.floor(row[0] / cell), Math.floor(row[2] / cell));
       const here = parked.get(k);
@@ -153,8 +139,55 @@ export function* gathered(
       for (const number of routes) void many.service.load(number);
     }
     return { plan, taken, network: Object.assign(network, { lines: along, halts }), ways, served: along.size ? along : halts };
-  }
-  let streets = yield* laidOut(plan, works);
+  };
+}
+type Survey = ReturnType<typeof surveyor>;
+type Laid = ReturnType<Survey> extends Generator<unknown, infer Streets> ? Streets : never;
+/** Cars that were pushed off their way, or left standing, and for how long. */
+type Dazed = Map<number, { mover?: Mover; rested: number; parked?: boolean; kept?: boolean }>;
+
+/**
+ * The life in the streets around someone who drives: traffic, bicycles and people on foot. The
+ * streets of a whole district take a while, so this stops along the way.
+ */
+export function* gathered(
+  plan: StreetsHere,
+  fleet: Fleet,
+  /** The cars that are on their way, not parked. */
+  restless: number[],
+  town: Drivable,
+  many: Bustling,
+  winter: () => boolean,
+  luck: () => number = Math.random,
+  /** Whether rented bicycles stand within so many metres. */
+  docked: (x: number, z: number, room: number) => boolean = () => false,
+  /** Where people can sit within so many metres. */
+  seats: (x: number, z: number, room: number) => readonly Seat[] = () => [],
+  works?: Works,
+) {
+  const roving = new Set(restless);
+  const dazed: Dazed = new Map();
+  const laidOut = surveyor(fleet, (n) => roving.has(n) || dazed.has(n), town, many, docked);
+  return lively(yield* laidOut(plan, works), laidOut, roving, dazed, fleet, restless, town, many, winter, luck, seats);
+}
+
+/**
+ * Everyone on streets that are laid out. Apart from `gathered`, since a browser keeps all that a
+ * generator worked with for as long as a function made in it lasts, and so the areas of its first streets.
+ */
+function lively(
+  streets: Laid,
+  laidOut: Survey,
+  roving: Set<number>,
+  dazed: Dazed,
+  fleet: Fleet,
+  restless: number[],
+  town: Drivable,
+  many: Bustling,
+  winter: () => boolean,
+  luck: () => number,
+  seats: (x: number, z: number, room: number) => readonly Seat[],
+) {
   const cars = traffic(
     streets.network,
     luck,
