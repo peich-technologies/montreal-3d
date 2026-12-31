@@ -386,7 +386,7 @@ export function streetLife(
     signs.dispose();
     beams.dispose();
     lit.dispose();
-  });
+  }, { once: true });
   let player: Promise<void> | undefined;
   async function preparePlayer() {
     const one = await hero(phone, signal);

@@ -1,31 +1,37 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 
-// A function that outlives the opening and names the area a visit opened with keeps all of that area
-// in memory, also long after it was taken down. Such a function has to look among those that stand.
+const parsed = (name) => {
+  const path = new URL(`./app/villeray/${name}`, import.meta.url);
+  return ts.createSourceFile(name, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+};
+
+// What an async function names stays in memory in Safari for as long as any function made in it does,
+// also after its last use. `start` lasts for the whole visit, so it never gives an area, or the files
+// it came from, a name of its own.
 test("nothing that lasts holds on to the area a visit opened with", () => {
-  const path = new URL("./app/villeray/scene.ts", import.meta.url);
-  const source = ts.createSourceFile("scene.ts", readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
-  const start = source.statements.find((s) => ts.isFunctionDeclaration(s) && s.name.text === "start");
-  const names = start.body.statements
+  const start = parsed("scene.ts").statements.find((s) => ts.isFunctionDeclaration(s) && s.name.text === "start");
+  const named = start.body.statements
     .filter(ts.isVariableStatement)
     .flatMap((s) => s.declarationList.declarations)
-    .filter((d) => /^(up|first)$/.test(d.initializer?.getText()))
+    .filter((d) => /^(up(\[0\])?|filesOf\(.*\))$/s.test(d.initializer?.getText()))
     .map((d) => d.name.getText());
-  // Its parts have no names of their own, which would hold on to them too.
-  assert.deepEqual(names, ["[first]"]);
-  const held = [];
-  const visit = (node, inside) => {
-    inside ||= ts.isFunctionLike(node);
-    if (inside && ts.isIdentifier(node) && node.text === "first") {
-      const { parent } = node;
-      if (!((ts.isPropertyAccessExpression(parent) || ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)) && parent.name === node))
-        held.push(`${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${node.text}`);
-    }
-    ts.forEachChild(node, (child) => visit(child, inside));
-  };
-  start.body.statements.forEach((s) => visit(s, false));
-  assert.deepEqual(held, []);
+  assert.deepEqual(named, []);
+});
+
+// Safari also keeps the signal of an area that is gone, with every callback that still listens to it.
+test("whoever cleans up after an area listens for its end only once", () => {
+  const lasting = [];
+  for (const name of readdirSync(new URL("./app/villeray/", import.meta.url), { recursive: true })) {
+    if (!/\.tsx?$/.test(name)) continue;
+    const visit = (node) => {
+      if (ts.isCallExpression(node) && /\.addEventListener$/.test(node.expression.getText()) && node.arguments[0]?.getText() === '"abort"' && !/once: true/.test(node.arguments[2]?.getText() ?? ""))
+        lasting.push(name);
+      ts.forEachChild(node, visit);
+    };
+    visit(parsed(name));
+  }
+  assert.deepEqual(lasting, []);
 });

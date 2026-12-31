@@ -1124,7 +1124,7 @@ export function backLanes(
     leaves.dispose();
     dirt.geometry.dispose();
     wires.geometry.dispose();
-  });
+  }, { once: true });
   const reach = phone ? 70 : 105;
   /** A fence as something that can lose its panels. */
   function barrier(i: number): Barrier {

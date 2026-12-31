@@ -249,7 +249,7 @@ export function gestures(
       },
       options,
     );
-  signal.addEventListener("abort", cancel);
+  signal.addEventListener("abort", cancel, { once: true });
   return {
     cancel,
     doubleTap: (p: Point) => zoom(0.5, ndc(p)),

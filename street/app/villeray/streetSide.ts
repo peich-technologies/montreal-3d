@@ -382,7 +382,7 @@ export function streetSide(
     yards?.dispose();
     road?.dispose();
     lit?.leave();
-  });
+  }, { once: true });
   const members = {
     slug: plot.slug,
     /** Whether the ground at a place is on its map. */

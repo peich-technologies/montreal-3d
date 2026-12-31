@@ -23,7 +23,7 @@ export function watchOver(
   window.addEventListener("pagehide", () => shelf.removeItem(inView), {
     signal,
   });
-  signal.addEventListener("abort", () => shelf.removeItem(inView));
+  signal.addEventListener("abort", () => shelf.removeItem(inView), { once: true });
   return {
     frail: Boolean(shelf.getItem(frail)),
     /** The graphics chip gave up on the page while it was in view. */

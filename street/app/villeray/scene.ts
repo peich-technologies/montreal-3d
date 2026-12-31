@@ -152,7 +152,8 @@ export async function start(
   };
   const start = plotOf(area),
     whileThere = untilGone(start),
-    files = filesOf(start, records, phone, whileThere);
+    // Safari keeps what an async function names for as long as its functions last, so what must go again has no name.
+    asked = [filesOf(start, records, phone, whileThere)];
   const [bark, facing] = await Promise.all([
     new Pictures().loadAsync("/greenery/bark.webp").then((map) => {
       map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -160,7 +161,7 @@ export async function start(
       return map;
     }),
     wallSurfaces().catch(() => undefined),
-    files.all,
+    asked[0].all,
   ]);
   signal.throwIfAborted();
   progress(2);
@@ -191,7 +192,7 @@ export async function start(
       }
     });
     for (const picture of pictures) picture.dispose();
-  });
+  }, { once: true });
   const order = turns(downward);
   if (order) {
     render.setOpaqueSort(order.opaque);
@@ -295,7 +296,7 @@ export async function start(
   const begun = hasty ? new Promise<void>((done) => (uncover = done)) : Promise.resolve();
   const poisedEarly = [lens.develop(camera), poised(world)];
   // The parts of the city that stand. There is always one.
-  const up: Quarter[] = [await quarter(stage, files, whileThere, { first: seat, shown: begun, hurry: true })];
+  const up: Quarter[] = [await quarter(stage, asked.pop()!, whileThere, { first: seat, shown: begun, hurry: true })];
   signal.throwIfAborted();
   progress(3);
   up[0].group.add(...up[0].parts);
@@ -2270,24 +2271,22 @@ export async function start(
   /** The place that some words ask for in a part of the city. Not every number of a street is on the map. */
   const sought = (part: Quarter, query: string) => [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => [...part.corners(words), ...search(part.rows, words)])[0] as Place | undefined;
   const query = params.get("q");
-  // No function that lasts may name this area, or all of it stays in memory once it is taken down.
-  const [first] = up,
-    [middleX, middleZ] = first.plot.middle;
-  const result = query ? sought(first, query) : undefined;
-  const specific = first.streets.poles.find(
+  const [middleX, middleZ] = up[0].plot.middle;
+  const result = query ? sought(up[0], query) : undefined;
+  const specific = up[0].streets.poles.find(
     (p) => p.id === Number(params.get("pole")),
   );
-  const crossing = first.streets.crossings.find(
+  const crossing = up[0].streets.crossings.find(
     (m) => String(m.id) === params.get("crossing"),
   );
-  const route = first.streets.routes.find(
+  const route = up[0].streets.routes.find(
     (r) => r.id === Number(params.get("route")),
   );
-  const destination = first.shops.find((s) => s.shop.key === params.get("shop"));
+  const destination = up[0].shops.find((s) => s.shop.key === params.get("shop"));
   const locationKey = params.get("tree");
   const [treeX, treeZ] = (locationKey ?? "").split(",").map(Number);
   const treeIndex = locationKey
-    ? first.data.trees.findIndex(([x, z]) => Math.hypot(x - middleX - treeX, z - middleZ - treeZ) < 0.01)
+    ? up[0].data.trees.findIndex(([x, z]) => Math.hypot(x - middleX - treeX, z - middleZ - treeZ) < 0.01)
     : -1;
   // A shared view: x, z, distance, direction and tilt, or an eye at street level.
   const stand = (params: URLSearchParams) => {
@@ -2340,7 +2339,7 @@ export async function start(
   } else if (resumed?.stance) resume(resumed.stance);
   else if (stand(params)) refresh();
   else if (treeIndex >= 0) {
-    const tree = first.publicTree(treeIndex, camera.aspect);
+    const tree = up[0].publicTree(treeIndex, camera.aspect);
     go(tree);
     select(tree);
   } else if (destination) go(destination);
@@ -2402,7 +2401,7 @@ export async function start(
     upright();
     // The chip gives back what it holds at once, not when the page tidies up some day.
     render.forceContextLoss();
-  });
+  }, { once: true });
   setSeason(shown.season);
   // Every shader is asked for before the first picture, which then need not wait for any.
   const prepared = Promise.all([...poisedEarly, poised(world)]);
@@ -2414,16 +2413,16 @@ export async function start(
     progress(6);
     // The street close by has to stand before anyone sees it.
     while (
-      !first.architecture.settled(near) ||
-      first.blocks.check(60) ||
+      !up[0].architecture.settled(near) ||
+      up[0].blocks.check(60) ||
       work.waiting()
     ) {
       await new Promise((next) => setTimeout(next, 16));
       signal.throwIfAborted();
     }
   } else {
-    first.blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
-    await Promise.all([first.blocks.first(), first.furnishFar(true), first.sharpened, prepared]);
+    up[0].blocks.approach(target().x, target().z, walking ? 0 : orbit.getDistance());
+    await Promise.all([up[0].blocks.first(), up[0].furnishFar(true), up[0].sharpened, prepared]);
   }
   signal.throwIfAborted();
   progress(7);
@@ -2442,7 +2441,7 @@ export async function start(
   });
   changed = dirty = true;
   if (!frame) draw(performance.now());
-  first.side.bikes.then(refresh);
+  up[0].side.bikes.then(refresh);
   // The rest of the city follows the first picture.
   const beyond = async (opened: Quarter) => {
     if (hasty) {
@@ -2462,7 +2461,7 @@ export async function start(
     if (city) standAgain();
     changes(shadows);
   }
-  const around = beyond(first);
+  const around = beyond(up[0]);
   let streetsBeyond: Awaited<ReturnType<OpenCity["learn"]>> | undefined;
   /** What some words ask for in the city around the areas that are built in detail, once its streets are learnt. */
   const soughtBeyond = (words: string) =>
@@ -2542,7 +2541,7 @@ export async function start(
     get bikeLength() {
       return up.flatMap(({ streets }) => streets.routes).reduce((sum, r) => sum + r.length, 0);
     },
-    drawings: [...first.drawings.keys()],
+    drawings: [...up[0].drawings.keys()],
     go,
     startedWalking: walking,
     inspect: inspectFront,
@@ -2576,7 +2575,7 @@ export async function start(
       refresh();
     },
     bikeView: soil.bikes,
-    date: first.streets.date,
+    date: up[0].streets.date,
     get crossingCount() {
       return up.reduce((sum, { streets }) => sum + streets.crossings.length, 0);
     },

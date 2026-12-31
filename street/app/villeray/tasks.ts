@@ -92,7 +92,7 @@ export function crew<S extends Tasks, A>(
   signal.addEventListener("abort", () => {
     clearTimeout(rest);
     here?.leave();
-  });
+  }, { once: true });
   const first = start();
   const ask: Ask<S> = (name, ...args) => {
     if (!here) start().catch(() => here?.leave());
