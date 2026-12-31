@@ -345,8 +345,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
     // After FXAA by Timothy Lottes: finds which way an edge runs, and averages along it.
     vec3 smoothed( vec3 plain ) {
       float middle = light( weighed( at ) );
-      float nw = light( weighed( at + vec2( -.5, .5 ) * dot_ ) ), ne = light( weighed( at + .5 * dot_ ) );
-      float sw = light( weighed( at - .5 * dot_ ) ), se = light( weighed( at + vec2( .5, -.5 ) * dot_ ) );
+      vec3 a = weighed( at + vec2( -1., 1. ) * dot_ ), b = weighed( at + dot_ );
+      vec3 d = weighed( at - dot_ ), e = weighed( at + vec2( 1., -1. ) * dot_ );
+      float nw = light( a ), ne = light( b ), sw = light( d ), se = light( e );
       float low = min( middle, min( min( nw, ne ), min( sw, se ) ) ), high = max( middle, max( max( nw, ne ), max( sw, se ) ) );
       if ( high - low < max( .03, high * .1 ) ) return plain;
       vec2 way = vec2( sw + se - nw - ne, nw + sw - ne - se );
@@ -356,6 +357,10 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       vec3 wide = .5 * close + .25 * ( weighed( at - way * .5 ) + weighed( at + way * .5 ) );
       float l = light( wide );
       vec3 c = l < low || l > high ? close : wide;
+      // A single point of sky between leaves has no edge to follow, and takes after what surrounds it.
+      vec3 around = .25 * ( a + b + d + e );
+      float lone = smoothstep( 0., 1., abs( light( around ) - middle ) / ( high - low ) );
+      c = mix( c, around, .75 * lone * lone );
       return c * .18 / max( .02, 1. - light( c ) );
     }
     void main() {
