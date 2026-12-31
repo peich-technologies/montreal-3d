@@ -2349,3 +2349,17 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 **Limitations.** Buffers were counted, not pictures, whose number did not grow. The graphics process still takes about 1.4 GB for one open map at 1440 by 900.
 
 **Next test.** What fills those 1.4 GB, and what a hidden tab could give back.
+
+## The first neighbourhood stayed in the page's memory for the whole visit
+
+**Question.** Why does the page's own memory grow as neighbourhoods come and go, now that the graphics chip gives theirs back?
+
+**Inputs.** A phone-sized Chrome on the mini, heap snapshots after a visit left Villeray for La Petite-Patrie and Le Plateau, and the shortest path from the page to what each neighbourhood holds.
+
+**Cause.** Lasting functions in [`scene.ts`](street/app/villeray/scene.ts) named the area that the visit opened with. One of them was enough to keep all of its map, homes and trees after it was taken down. No other area was held.
+
+**Outcome.** After six moves between neighbourhoods, back in Villeray, the page holds 149 MB of objects and 118 MB of number lists, where it held 247 and 157 MB. A return to Villeray looks the same at rest. [A test](street/leftAreas.test.mjs) reads the source for functions that name the opening area.
+
+**Limitations.** Measured in Chrome after a forced garbage collection. Safari clears up later and holds more.
+
+**Next test.** Measure the same trip in Safari on a real iPhone.

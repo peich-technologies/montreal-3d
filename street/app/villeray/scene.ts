@@ -1139,7 +1139,7 @@ export async function start(
       if (hasty) {
         // Keep the large ground textures and distant blocks off the first two frames.
         uncover();
-        first.surround(target().x, target().z, false);
+        up[0].surround(target().x, target().z, false);
       }
       canvas.dispatchEvent(new Event("whole"));
       if (!phone && !Number.isFinite(center[0])) rehearse();
@@ -2270,23 +2270,24 @@ export async function start(
   /** The place that some words ask for in a part of the city. Not every number of a street is on the map. */
   const sought = (part: Quarter, query: string) => [query, query.replace(/^\s*\d+\S*\s+/, "")].flatMap((words) => [...part.corners(words), ...search(part.rows, words)])[0] as Place | undefined;
   const query = params.get("q");
+  // No function that lasts may name this area, or all of it stays in memory once it is taken down.
   const [first] = up,
-    { streets, data } = first;
+    [middleX, middleZ] = first.plot.middle;
   const result = query ? sought(first, query) : undefined;
-  const specific = streets.poles.find(
+  const specific = first.streets.poles.find(
     (p) => p.id === Number(params.get("pole")),
   );
-  const crossing = streets.crossings.find(
+  const crossing = first.streets.crossings.find(
     (m) => String(m.id) === params.get("crossing"),
   );
-  const route = streets.routes.find(
+  const route = first.streets.routes.find(
     (r) => r.id === Number(params.get("route")),
   );
   const destination = first.shops.find((s) => s.shop.key === params.get("shop"));
   const locationKey = params.get("tree");
   const [treeX, treeZ] = (locationKey ?? "").split(",").map(Number);
   const treeIndex = locationKey
-    ? data.trees.findIndex(([x, z]) => Math.hypot(x - first.plot.middle[0] - treeX, z - first.plot.middle[1] - treeZ) < 0.01)
+    ? first.data.trees.findIndex(([x, z]) => Math.hypot(x - middleX - treeX, z - middleZ - treeZ) < 0.01)
     : -1;
   // A shared view: x, z, distance, direction and tilt, or an eye at street level.
   const stand = (params: URLSearchParams) => {
@@ -2443,12 +2444,12 @@ export async function start(
   if (!frame) draw(performance.now());
   first.side.bikes.then(refresh);
   // The rest of the city follows the first picture.
-  const beyond = async () => {
+  const beyond = async (opened: Quarter) => {
     if (hasty) {
       await begun;
       await new Promise((next) => setTimeout(next, 400));
       signal.throwIfAborted();
-      await first.furnishFar(false);
+      await opened.furnishFar(false);
     }
     zones = await zonesOf(async (path) => {
       const file = await fetch(path, { signal });
@@ -2461,7 +2462,7 @@ export async function start(
     if (city) standAgain();
     changes(shadows);
   }
-  const around = beyond();
+  const around = beyond(first);
   let streetsBeyond: Awaited<ReturnType<OpenCity["learn"]>> | undefined;
   /** What some words ask for in the city around the areas that are built in detail, once its streets are learnt. */
   const soughtBeyond = (words: string) =>
@@ -2575,7 +2576,7 @@ export async function start(
       refresh();
     },
     bikeView: soil.bikes,
-    date: streets.date,
+    date: first.streets.date,
     get crossingCount() {
       return up.reduce((sum, { streets }) => sum + streets.crossings.length, 0);
     },
