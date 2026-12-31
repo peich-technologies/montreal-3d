@@ -2363,7 +2363,7 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 - The minifier folds a function that is used once into the one that calls it, which brings the cause back. The readable build was clean while the built page was not. `/*#__NOINLINE__*/` at the call prevents it, so measure the built page.
 - The list of stops for a visit of the façades was made for everyone.
 
-**Outcome.** @@
+**Outcome.** After a trip from Villeray to La Petite-Patrie and Le Plateau, WebKit's list holds only the neighbourhood that stands: 167 MB of live objects where it held 230, and the page takes 816 MB where it took 981. With jumps in the simulator the page takes 961 MB on average and 1,321 MB at most, where it took 1,082 and 1,447. A worker that is done leaves a phone after 1.5 seconds instead of 8, which saved about 100 MB on a steady drive. [Tests](street/leftAreas.test.mjs) read the source for each of these causes.
 
 A page that the phone ends anyway now comes back at the wheel, on the same street and at the same hour, instead of at the start menu. Checked by ending the process of the page during a drive.
 
