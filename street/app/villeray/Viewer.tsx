@@ -756,16 +756,15 @@ export default function Viewer() {
           { menu: choosing, progress },
         );
         if (!controller.signal.aborted) {
-          const places = trialStops(api.rows, trial?.examples ?? api.drawings);
-          const index = trialIndex(params, places.length);
+          // Only a visit of the façades keeps its stops: they hold on to the area they stand in.
           const visiting = !!trial || params.has("facades");
+          const places = visiting ? trialStops(api.rows, trial?.examples ?? api.drawings) : [];
           if (places.length) {
+            const index = trialIndex(params, places.length);
             setTour({ trial, places, index, city });
-            if (visiting) {
-              if (!api.inspect(places[index]))
-                throw Error("No comparison stop");
-              reviewing(true);
-            }
+            if (!api.inspect(places[index]))
+              throw Error("No comparison stop");
+            reviewing(true);
           }
           if (attempt) {
             const { bikes, parking, markings, retail, green } = chosen.current;
@@ -783,7 +782,7 @@ export default function Viewer() {
           }, { signal });
           stand(api.areas);
           canvas.current!.addEventListener("parts", () => stand(api.areas), { signal });
-          walk((visiting && !!places.length) || api.startedWalking);
+          walk(!!places.length || api.startedWalking);
           for (const act of ["pointerdown", "wheel", "keydown"])
             window.addEventListener(act, uncover, { once: true, passive: true, signal });
         }
