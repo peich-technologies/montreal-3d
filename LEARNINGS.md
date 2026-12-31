@@ -2350,16 +2350,25 @@ A by-product: three.js writes a separate program for a shape without normals. Me
 
 **Next test.** What fills those 1.4 GB, and what a hidden tab could give back.
 
-## The first neighbourhood stayed in the page's memory for the whole visit
+## A phone ended the page while someone was driving
 
-**Question.** Why does the page's own memory grow as neighbourhoods come and go, now that the graphics chip gives theirs back?
+**Question.** Why do iPhones end the page during a drive, and what helps?
 
-**Inputs.** A phone-sized Chrome on the mini, heap snapshots after a visit left Villeray for La Petite-Patrie and Le Plateau, and the shortest path from the page to what each neighbourhood holds.
+**Inputs.** The built page in WebKit with the size of an iPhone 14 and in the iPhone simulator, on the Mac mini. Memory as the system counts it, WebKit's own list of live objects with the shortest path to each departed neighbourhood, and the same trips on the version of 30 December 2026: a steady drive from Villeray to Le Plateau, and jumps between the three neighbourhoods.
 
-**Cause.** Lasting functions in [`scene.ts`](street/app/villeray/scene.ts) named the area that the visit opened with. One of them was enough to keep all of its map, homes and trees after it was taken down. No other area was held.
+**Cause.** Neighbourhoods that were taken down stayed in the page. Chrome shows only a part of it, since WebKit holds on to more:
 
-**Outcome.** After six moves between neighbourhoods, back in Villeray, the page holds 149 MB of objects and 118 MB of number lists, where it held 247 and 157 MB. A return to Villeray looks the same at rest. [A test](street/leftAreas.test.mjs) reads the source for functions that name the opening area.
+- An aborted signal stays, with every callback that still listens to it. Those that clean up after a neighbourhood now listen `once`.
+- An async function or a generator keeps all that it worked with, for as long as a function made in it lasts. `start` in [`scene.ts`](street/app/villeray/scene.ts) and `gathered` in [`bustle.ts`](street/app/villeray/bustle/bustle.ts) last for the whole visit, so neither gives a neighbourhood a name, and `gathered` makes no function of its own.
+- The minifier folds a function that is used once into the one that calls it, which brings the cause back. The readable build was clean while the built page was not. `/*#__NOINLINE__*/` at the call prevents it, so measure the built page.
+- The list of stops for a visit of the façades was made for everyone.
 
-**Limitations.** Measured in Chrome after a forced garbage collection. Safari clears up later and holds more.
+**Outcome.** @@
 
-**Next test.** Measure the same trip in Safari on a real iPhone.
+A page that the phone ends anyway now comes back at the wheel, on the same street and at the same hour, instead of at the start menu. Checked by ending the process of the page during a drive.
+
+**What did not help.** Giving the worker that raises homes less to remember made the steady drive about 100 MB worse, because it had to fetch and read more again.
+
+**Limitations.** No real iPhone was measured, so memory as the reason for its restarts is likely, not shown. Runs differ by about 50 MB. Right after the page opens it still needs the most.
+
+**Next test.** The same drive on a real iPhone, and ready-made shapes of homes, so that phones need no worker for them.

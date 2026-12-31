@@ -33,6 +33,22 @@ test("whoever opens the rest of the city is given no area", () => {
   assert.deepEqual(given, []);
 });
 
+// What a generator worked with stays as well, as long as a function made in it. The life in the streets
+// lasts, so it is made outside of the generator that lays out the first streets, in the built page too.
+test("the generator that sets up the traffic makes no function that keeps its first streets", () => {
+  const { statements } = parsed("bustle/bustle.ts");
+  const { body } = statements.find((s) => ts.isFunctionDeclaration(s) && s.name.text === "gathered");
+  const apart = new Set(statements.filter(ts.isFunctionDeclaration).map((s) => s.name.text));
+  const inside = [], folded = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) inside.push(node.getText());
+    if (ts.isCallExpression(node) && apart.has(node.expression.getText()) && !node.getFullText().includes("#__NOINLINE__")) folded.push(node.getText());
+    ts.forEachChild(node, visit);
+  };
+  visit(body);
+  assert.deepEqual({ inside, folded }, { inside: [], folded: [] });
+});
+
 // Safari also keeps the signal of an area that is gone, with every callback that still listens to it.
 test("whoever cleans up after an area listens for its end only once", () => {
   const lasting = [];
