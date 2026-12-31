@@ -74,7 +74,7 @@ export function mason(
         const handed = names.map(async (name) => ask("file", name, await files[name]));
         return Promise.all([built, ...handed]).then(([answer]) => answer);
       },
-      phone ? 8000 : 60000,
+      phone ? 1500 : 60000,
       signal,
     );
   // One raises the buildings while the other makes their fronts, so neither waits for the other.
