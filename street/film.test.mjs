@@ -17,12 +17,11 @@ test("a moving frame only clears and resolves its own part of the sheet", () => 
 
 test("a phone keeps the detail of a small window in either orientation", () => {
   for (const [w, h] of [[390, 844], [844, 390]]) {
-    assert.equal(pixelRatio(w, h, 3, true, false), 1.65);
-    assert.equal(pixelRatio(w, h, 3, true, true), 1.2);
-    assert.equal(pixelRatio(w, h, 1, true, false), 1);
+    assert.equal(pixelRatio(w, h, 3, true), 1.65);
+    assert.equal(pixelRatio(w, h, 1, true), 1);
   }
-  assert.equal(pixelRatio(1920, 1080, 1, false, false), 1);
-  assert.equal(pixelRatio(800, 600, 3, false, false), 2);
+  assert.equal(pixelRatio(1920, 1080, 1, false), 1);
+  assert.equal(pixelRatio(800, 600, 3, false), 2);
 });
 
 test("large windows keep the buffers within the pixel budget even at full sharpness", () => {
@@ -31,7 +30,7 @@ test("large windows keep the buffers within the pixel budget even at full sharpn
     [1512, 982, false, 2400000],
     [3840, 2160, false, 2400000],
   ]) {
-    const ratio = pixelRatio(w, h, 3, phone, false);
+    const ratio = pixelRatio(w, h, 3, phone);
     const pixels = Math.floor(w * ratio) * Math.floor(h * ratio);
     assert.ok(pixels <= budget && pixels > budget * 0.995, String(pixels));
   }

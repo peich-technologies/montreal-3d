@@ -2372,3 +2372,17 @@ A page that the phone ends anyway now comes back at the wheel, on the same stree
 **Limitations.** No real iPhone was measured, so memory as the reason for its restarts is likely, not shown. Runs differ by about 50 MB. Right after the page opens it still needs the most.
 
 **Next test.** The same drive on a real iPhone, and ready-made shapes of homes, so that phones need no worker for them.
+
+## Leaves in steps on a phone, and a button that Safari painted in part
+
+**Question.** Can leaves on a phone look less like squares without slowing it, and why was the button to get into a car missing?
+
+**Inputs.** A screenshot from an iPhone 14, the same view in Safari in the iOS simulator, and WebKit and Chrome at phone size.
+
+**Outcome.** The screenshot was drawn 257 pixels wide: a page that the phone had ended once kept a lower sharpness for as long as its tab lived, and gave up more while moving. That lower sharpness spared about 18 MB, so such a page now keeps only the smaller shadows and the nearer details. Four samples a pixel hardly soften a dark leaf against a bright sky, because the average of the two is nearly as bright as the sky. Phones now smooth edges in the last step, where neighbours are weighed as the eye sees them. It takes the chip of a Mac mini 0.05 ms more a frame.
+
+Safari painted only a corner of the button that came when a car was near. A button that is always there and only shown or hidden is painted whole.
+
+**Limitations.** The time on a real iPhone was not measured. The simulator cannot draw every compressed picture and shows some walls black or pink, before and after.
+
+**Next test.** The same street on the iPhone.

@@ -2025,7 +2025,7 @@ export async function start(
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     camera.aspect = width / height;
-    render.setDrawingBufferSize(width, height, pixelRatio(width, height, devicePixelRatio, phone, frail));
+    render.setDrawingBufferSize(width, height, pixelRatio(width, height, devicePixelRatio, phone));
     refresh();
   };
   const options = { signal };

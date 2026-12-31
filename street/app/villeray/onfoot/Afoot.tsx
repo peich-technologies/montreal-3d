@@ -100,11 +100,10 @@ export default function Afoot({
             <i style={{ transform: `translate(${thumb[0] * 36}px,${thumb[1] * 36}px)` }} />
           </div>
           <div className={s.feet}>
-            {(offered || riding) && (
-              <button className={s.enter} onClick={() => scene.door()}>
-                {riding ? t("Descendre", "Get off") : taking}
-              </button>
-            )}
+            {/* Safari paints only a corner of a button that comes here later, so it is always here, seen or not. */}
+            <button className={s.enter} data-offered={Boolean(offered || riding)} onClick={() => scene.door()}>
+              {riding ? t("Descendre", "Get off") : taking}
+            </button>
             <button aria-pressed={sprint} onClick={() => run(!sprint)} onContextMenu={still}>
               {t("Sprinter", "Sprint")}
             </button>

@@ -1129,6 +1129,9 @@
     background: var(--clay);
     color: #fffdf4;
   }
+  .feet .enter[data-offered="false"] {
+    visibility: hidden;
+  }
   .map > .stick,
   .map > .feet,
   .map > .pad,

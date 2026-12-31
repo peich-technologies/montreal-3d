@@ -49,9 +49,9 @@ const grain =
 const still = 28;
 
 /** The colour, depth and history buffers hold the full canvas even on a less detailed frame. */
-export function pixelRatio(width: number, height: number, density: number, phone: boolean, frail: boolean) {
+export function pixelRatio(width: number, height: number, density: number, phone: boolean) {
   const budget = phone ? 900_000 : 2_400_000;
-  return Math.min(density, frail ? 1.2 : phone ? 1.65 : 2, Math.sqrt(budget / (width * height)));
+  return Math.min(density, phone ? 1.65 : 2, Math.sqrt(budget / (width * height)));
 }
 
 /** The viewport limits drawing. The scissor also limits the clear and the copy of the four samples. */
@@ -274,9 +274,14 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       went: { value: new T.Vector3() },
       along: { value: new T.Vector3() },
       rush: { value: 0 },
+      // A pixel of the picture, and whether the edges in it still need smoothing.
+      dot_: { value: new T.Vector2() },
+      stepped: { value: false },
     },
     `
     uniform sampler2D picture, corners, before;
+    uniform vec2 dot_;
+    uniform bool stepped;
     uniform float weight, grain, hazeNear, hazeFar, thick, exposure, vivid;
     uniform vec3 white;
     uniform vec2 half_, cornerPart;
@@ -330,9 +335,33 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       }
       return c / sum;
     }
+    // A pixel that is half leaf and half sky is nearly as bright as the sky, so the four samples of a
+    // pixel hardly soften an edge against it. Weighed as the eye sees them, its neighbours do.
+    vec3 weighed( vec2 uv ) {
+      vec3 c = textureLod( picture, inPart( clamp( uv, 0., 1. ) ), 0. ).rgb;
+      return c / ( .18 + dot( c, vec3( .2126, .7152, .0722 ) ) );
+    }
+    float light( vec3 c ) { return dot( c, vec3( .2126, .7152, .0722 ) ); }
+    // After FXAA by Timothy Lottes: finds which way an edge runs, and averages along it.
+    vec3 smoothed( vec3 plain ) {
+      float middle = light( weighed( at ) );
+      float nw = light( weighed( at + vec2( -.5, .5 ) * dot_ ) ), ne = light( weighed( at + .5 * dot_ ) );
+      float sw = light( weighed( at - .5 * dot_ ) ), se = light( weighed( at + vec2( .5, -.5 ) * dot_ ) );
+      float low = min( middle, min( min( nw, ne ), min( sw, se ) ) ), high = max( middle, max( max( nw, ne ), max( sw, se ) ) );
+      if ( high - low < max( .03, high * .1 ) ) return plain;
+      vec2 way = vec2( sw + se - nw - ne, nw + sw - ne - se );
+      way *= 1. / ( min( abs( way.x ), abs( way.y ) ) + max( ( nw + ne + sw + se ) * .03, .008 ) );
+      way = clamp( way, -6., 6. ) * dot_;
+      vec3 close = .5 * ( weighed( at - way / 6. ) + weighed( at + way / 6. ) );
+      vec3 wide = .5 * close + .25 * ( weighed( at - way * .5 ) + weighed( at + way * .5 ) );
+      float l = light( wide );
+      vec3 c = l < low || l > high ? close : wide;
+      return c * .18 / max( .02, 1. - light( c ) );
+    }
     void main() {
       vec3 c = textureLod( picture, inPart( at ), 0. ).rgb;
       if ( rush > 0. ) c = smeared( c );
+      if ( stepped ) c = smoothed( c );
       if ( textureLod( depth, inPart( at ), 0. ).r != none ) {
         vec3 p = viewPoint( at );
         float open = cornerShade( p.z );
@@ -510,6 +539,9 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       if (travelling) taken = 0;
       occlusion.uniforms.texel.value.set(1 / w, 1 / h);
       u.half_.value.set(1 / cw, 1 / ch);
+      u.dot_.value.set(1 / w, 1 / h);
+      // A still picture gets smooth from its many frames.
+      u.stepped.value = phone && travelling;
       const n = taken;
       // A low-discrepancy shift of less than a pixel.
       const halton = (i: number, base: number) => {
