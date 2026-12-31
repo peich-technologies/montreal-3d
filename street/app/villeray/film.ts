@@ -358,6 +358,8 @@ export function film(render: T.WebGLRenderer, phone: boolean) {
       float l = light( wide );
       vec3 c = l < low || l > high ? close : wide;
       // A single point of sky between leaves has no edge to follow, and takes after what surrounds it.
+      // Close by, a point that small belongs to a licence plate or a face.
+      if ( away( at ) < 9. ) return c * .18 / max( .02, 1. - light( c ) );
       vec3 around = .25 * ( a + b + d + e );
       float lone = smoothstep( 0., 1., abs( light( around ) - middle ) / ( high - low ) );
       c = mix( c, around, .75 * lone * lone );
