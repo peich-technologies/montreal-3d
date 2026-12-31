@@ -32,34 +32,35 @@ const PROTO = "__proto__";
 
 const plain = (v: Value) => v === null || typeof v !== "object";
 
-/** Reads whole numbers back. */
-function numbersOf(bytes: Uint8Array, [at, size, count, back, planes]: Run) {
-  const out = new Float64Array(count);
-  if (planes)
-    for (let i = 0; i < count; i++)
-      out[i] =
-        bytes[at + i] +
-        bytes[at + count + i] * 256 +
-        bytes[at + 2 * count + i] * 65536 +
-        bytes[at + 3 * count + i] * 16777216;
-  else
-    for (let i = 0, k = at; k < at + size; i++) {
+/** Reads whole numbers back one by one, so that no file is unpacked twice in memory. */
+function numbersOf(bytes: Uint8Array, [at, , count, back, planes]: Run): () => number {
+  // The last few numbers, for those written as steps from them.
+  const last = new Float64Array(back);
+  let i = 0,
+    k = at;
+  return () => {
+    let n = 0;
+    if (planes) {
+      const j = at + i;
+      n = bytes[j] + bytes[j + count] * 256 + bytes[j + 2 * count] * 65536 + bytes[j + 3 * count] * 16777216;
+    } else {
       let unit = 1,
-        n = 0,
         b;
       do {
         b = bytes[k++];
         n += (b & 127) * unit;
         unit *= 128;
       } while (b > 127);
-      out[i] = n;
     }
-  for (let i = 0; i < count; i++) {
-    const n = out[i];
-    out[i] = n % 2 ? -(n + 1) / 2 : n / 2;
-    if (back && i >= back) out[i] += out[i - back];
-  }
-  return out;
+    n = n % 2 ? -(n + 1) / 2 : n / 2;
+    if (back) {
+      const slot = i % back;
+      n += last[slot];
+      last[slot] = n;
+    }
+    i++;
+    return n;
+  };
 }
 
 /**
@@ -90,10 +91,7 @@ export function fromColumns(bytes: Uint8Array): unknown {
       numbers = run(place.numbers)!,
       text = run(place.text)!;
     const unit = 10 ** (place.decimals ?? 0);
-    let k = 0,
-      n = 0,
-      s = 0,
-      t = 0;
+    let n = 0;
     const known = shapes.map((shape) =>
       typeof shape === "object" && !Array.isArray(shape) ? Object.entries(shape) : [],
     );
@@ -101,13 +99,13 @@ export function fromColumns(bytes: Uint8Array): unknown {
       Array.isArray(shape) ? mostly(shape) : shape === "list" && item !== undefined && mostly([item]),
     );
     return (): unknown => {
-      const which = kinds ? kinds[k++] : 0,
+      const which = kinds ? kinds() : 0,
         shape = shapes[which];
       switch (shape) {
         case "number":
-          return odd ? odd[n++] : numbers[n++] / unit;
+          return odd ? odd[n++] : numbers() / unit;
         case "text":
-          return words![text[t++]];
+          return words![text()];
         case "null":
           return null;
         case "true":
@@ -115,15 +113,15 @@ export function fromColumns(bytes: Uint8Array): unknown {
         case "false":
           return false;
         case "list": {
-          if (fractional[which]) return fractions(sizes[s++], readers[item!]);
-          const list = new Array(sizes[s++]),
+          if (fractional[which]) return fractions(sizes(), readers[item!]);
+          const list = new Array(sizes()),
             read = readers[item!];
           for (let i = 0; i < list.length; i++) list[i] = read();
           return list;
         }
         case "table": {
           const table: Record<string, unknown> = {};
-          for (let i = sizes[s++]; i > 0; i--) put(table, readers[name!]() as string, readers[item!]());
+          for (let i = sizes(); i > 0; i--) put(table, readers[name!]() as string, readers[item!]());
           return table;
         }
       }
