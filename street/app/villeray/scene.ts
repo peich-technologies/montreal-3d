@@ -2443,12 +2443,12 @@ export async function start(
   if (!frame) draw(performance.now());
   up[0].side.bikes.then(refresh);
   // The rest of the city follows the first picture.
-  const beyond = async (opened: Quarter) => {
+  const beyond = async () => {
     if (hasty) {
       await begun;
       await new Promise((next) => setTimeout(next, 400));
       signal.throwIfAborted();
-      await opened.furnishFar(false);
+      await up[0].furnishFar(false);
     }
     zones = await zonesOf(async (path) => {
       const file = await fetch(path, { signal });
@@ -2461,7 +2461,7 @@ export async function start(
     if (city) standAgain();
     changes(shadows);
   }
-  const around = beyond(up[0]);
+  const around = beyond();
   let streetsBeyond: Awaited<ReturnType<OpenCity["learn"]>> | undefined;
   /** What some words ask for in the city around the areas that are built in detail, once its streets are learnt. */
   const soughtBeyond = (words: string) =>

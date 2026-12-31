@@ -21,6 +21,18 @@ test("nothing that lasts holds on to the area a visit opened with", () => {
   assert.deepEqual(named, []);
 });
 
+// The rest of the city lasts as well, and with it all that the function which opens it was given.
+test("whoever opens the rest of the city is given no area", () => {
+  const given = [];
+  const visit = (node, around) => {
+    if (ts.isCallExpression(node) && node.expression.getText() === "openCity") given.push(...around);
+    const inner = ts.isFunctionLike(node) && node.name?.getText() !== "start" ? [...around, ...node.parameters.map((p) => p.getText())] : around;
+    ts.forEachChild(node, (child) => visit(child, inner));
+  };
+  visit(parsed("scene.ts"), []);
+  assert.deepEqual(given, []);
+});
+
 // Safari also keeps the signal of an area that is gone, with every callback that still listens to it.
 test("whoever cleans up after an area listens for its end only once", () => {
   const lasting = [];
