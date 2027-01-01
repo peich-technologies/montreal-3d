@@ -38,8 +38,8 @@ Refresh the GitHub release `map` when the map changes. Use a distinct filename f
 
 ```sh
 island=$(node -p 'require("./street/app/villeray/island/version.json").folder')
-COPYFILE_DISABLE=1 tar --format ustar -czf map-plateau.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district areas/le-plateau-mont-royal-1/district areas/le-plateau-mont-royal-2/district
-gh release upload map map-plateau.tar.gz
+COPYFILE_DISABLE=1 tar --format ustar -czf map-plateau-2.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district areas/le-plateau-mont-royal-1/district areas/le-plateau-mont-royal-2/district
+gh release upload map map-plateau-2.tar.gz
 ```
 
 ## Villeray district

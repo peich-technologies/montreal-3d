@@ -2386,3 +2386,17 @@ Safari painted only a corner of the button that came when a car was near. A butt
 **Limitations.** The time on a real iPhone was not measured. The simulator cannot draw every compressed picture and shows some walls black or pink, before and after.
 
 **Next test.** The same street on the iPhone.
+
+## Which photo drawings look worse than a simplified home?
+
+**Question.** A drawing can pass its measurements and still not look like the home. Should such a home go back to the simplified version?
+
+**Inputs.** 1,915 fronts of Le Plateau, each drawing beside its photo, several homes to a sheet, with a closer picture only for the doubtful ones. Then the 249 that still failed after corrections, each beside its photo and the simplified version, without saying which was which.
+
+**Outcome.** 380 fronts failed the first look. The two shapes that were missing most, [steep slate storeys with dormers](neighbourhood/house_slates.py) and [large masonry arches](neighbourhood/house_spans.py), and [corrections read from the photo](neighbourhood/house_repaint.py) brought 131 over the bar. About 35 of those would probably have passed a second judgment without any change. Of the 249 that still failed, the drawing was closer to the photo than the simplified home in 242, so failing alone is a poor reason to drop a drawing. 27 were dropped, because the drawing was impossible, looked like another building or was no closer.
+
+A home that changes depth moves what stands around it, so trees, fences and cars were placed again and the collision rules run on both halves.
+
+**Limitations.** The judge was a model. Turrets, gables and rounded bays still have no shape of their own.
+
+**Next test.** A turret and a gable, on the homes that failed for those.

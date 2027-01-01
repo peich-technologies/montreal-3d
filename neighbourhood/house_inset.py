@@ -147,6 +147,7 @@ def fit(plan, found, x, height, eye, stairs, separate):
                     for p in n["piers"]
                     if a < x(p["x"]) < c
                 ],
+                **({"arch": n["arch"]} if "arch" in n else {}),
             )
         )
     if result:

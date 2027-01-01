@@ -92,6 +92,15 @@ test("a shop front read from photos replaces the generic one", async () => {
   assert.deepEqual(visibleStores(shops, [wall]), [shops[1]]);
   assert.deepEqual(visibleStores(shops, [{ ...wall, read: false }]), shops);
 });
+test("a shop whose wall was guessed gives way to a home read from photos, but not beside it", async () => {
+  // Found on 5206-5212 Clark, a home behind the front of the shop at 5200.
+  const { visibleStores } = await import("./app/villeray/shops.ts");
+  const at = (left, right, fallback) => ({ shop: { key: "a", edge: "none", fallback, faceA: [left, 0], faceB: [right, 0] } });
+  const home = { a: [3, 0], b: [12, 0], read: true };
+  assert.deepEqual(visibleStores([at(0, 12, true)], [home]), []);
+  for (const shop of [at(0, 12, false), at(0, 4, true)]) assert.deepEqual(visibleStores([shop], [home]), [shop]);
+  assert.equal(visibleStores([at(0, 12, true)], [{ ...home, read: false }]).length, 1);
+});
 test("a sign above an observed shop door stays clear of the apartment canopy", { skip: !pilot }, async () => {
   const { visibleStores } = await import("./app/villeray/shops.ts");
   const asset = (key) =>

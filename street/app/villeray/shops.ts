@@ -75,13 +75,17 @@ export function attachFronts(stores: Store[], roofs: Roof[]) {
     });
   }
 }
-/** Whether a shop stands on this wall or on a part of it: the city can record a row of shops as one long wall over several short ones. */
-export function alongside({ a, b }: Pick<Store, "a" | "b">, wall: { a: Point; b: Point }) {
+/** The metres of a wall that another wall in the same plane covers. */
+function covered({ a, b }: { a: Point; b: Point }, wall: { a: Point; b: Point }) {
   const w = Math.hypot(b[0] - a[0], b[1] - a[1]),
     ux = (b[0] - a[0]) / w,
     uz = (b[1] - a[1]) / w;
   const [p, q] = [wall.a, wall.b].map(([x, z]) => ({ along: (x - a[0]) * ux + (z - a[1]) * uz, off: Math.abs((x - a[0]) * uz - (z - a[1]) * ux) }));
-  return p.off < 0.3 && q.off < 0.3 && Math.min(w, Math.max(p.along, q.along)) - Math.max(0, Math.min(p.along, q.along)) > 0.5;
+  return p.off < 0.3 && q.off < 0.3 ? Math.max(0, Math.min(w, Math.max(p.along, q.along)) - Math.max(0, Math.min(p.along, q.along))) : 0;
+}
+/** Whether a shop stands on this wall or on a part of it: the city can record a row of shops as one long wall over several short ones. */
+export function alongside(shop: Pick<Store, "a" | "b">, wall: { a: Point; b: Point }) {
+  return covered(shop, wall) > 0.5;
 }
 export function signTarget({ a, b, style }: Store, aspect: number): Point {
   const t = style === "vertical" && aspect < 1 ? 0.9 : 0.5;
@@ -115,7 +119,11 @@ export function visibleStores(
       .filter((d) => d.read)
       .map((d) => frontKey(...(d.survey ?? ([d.a, d.b] as [Point, Point])))),
   );
-  const shown = shops.filter((p) => !read.has(p.shop.edge));
+  const homes = drawings.filter((d) => d.read);
+  // The wall of a shop without one of its own on the map is a guess, and the photos show what stands there.
+  const mistaken = ({ fallback, faceA: a, faceB: b }: Shop) =>
+    fallback && Math.max(0, ...homes.map((d) => covered({ a, b }, d))) > Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+  const shown = shops.filter((p) => !read.has(p.shop.edge) && !mistaken(p.shop));
   return shown.map((place) => {
     const plaque = walls.get(place.shop.edge);
     return plaque ? { ...place, shop: { ...place.shop, plaque } } : place;

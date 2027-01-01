@@ -60,6 +60,7 @@ def continued(plan, width, right):
     return {k: plan[k] for k in LOOK if k in plan} | {
         "wall": [200, top, end, ground], "openings": [], "decks": [], "garageFloors": [],
         "eaves": [[200, end, *e[2:]] for e in plan.get("eaves", []) if reaches(e[0], e[1])],
+        "slates": [[200, end, *s[2:]] for s in plan.get("slates", []) if reaches(s[0], s[1])],
         "bands": [{**b, "left": 200, "right": end} for b in plan.get("bands", []) if reaches(b["left"], b["right"])],
         "zones": [{**z, "box": [200, z["box"][1], end, z["box"][3]]} for z in plan.get("zones", []) if reaches(z["box"][0], z["box"][2])],
         "details": [

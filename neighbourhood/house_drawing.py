@@ -5,7 +5,7 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_trim
+from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_slates, house_spans, house_trim
 from neighbourhood.block_architect import cells
 from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments, slants
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
@@ -700,13 +700,16 @@ def dress(plan, finish, height, surfaces):
                 )
     if finish["roof_edge"] == "sloped_band":
         bottom = finish["roof_edge_bottom"]
-        drop = 45 if bottom is None else min(150, max(20, height(bottom) - t))
-        plan["eaves"] = []
+        read = 45 if bottom is None else max(20, height(bottom) - t)
+        drop = min(150, read)
         level = [(start, end, edge) for start, end, edge, bay in segments(plan) if not bay or edge <= t and not (bay.get("side") or bay.get("spire") or bay.get("gable"))]
         for start, end, edge in level + [(a, c, top) for a, top, c, _ in over_bays(plan)]:
             own = [o[2] for o in holes(plan) if start <= (o[1] + o[3]) / 2 < end]
+            if slates := house_slates.row((start, end, edge), read - (edge - t), b, finish["roof_edge_color"], own):
+                plan.setdefault("slates", []).append(slates)
+                continue
             fall = max(15, min(drop, min(own, default=b) - edge - 5))
-            plan["eaves"].append([start, end, edge, 35, fall, finish["roof_edge_color"]])
+            plan.setdefault("eaves", []).append([start, end, edge, 35, fall, finish["roof_edge_color"]])
     if plan["lintel"]:
         for kind, a, h, c, b in plan["openings"]:
             if kind in ("slider", "side"):
@@ -806,6 +809,8 @@ def before(plan, left, right, level, depth):
 def draw(house, reading, level=None):
     """Return a kit plan for every wall and the marks the kit could not hold."""
     reading = house_trim.prepared(reading)
+    if reading.get("spans"):
+        reading = {**reading, "insets": house_spans.recesses(reading)}
     if reading.get("trim"):
         reading = house_trim.with_porch_gables(reading)
     site = reading.get("site")

@@ -8,6 +8,7 @@ from collections import defaultdict
 
 import numpy as np
 
+from neighbourhood import house_slates
 from neighbourhood.house_colour import lab
 from neighbourhood.house_reader import NUMBER, choice, many, thing
 from neighbourhood.wall_textures import SURFACES
@@ -244,6 +245,7 @@ def on_band(plan, x, y):
 
 def gablets(plan):
     """The small gables of dormers on a sloping band, given like gabled covers that reach from the foot of the band up."""
+    yield from house_slates.gablets(plan)
     for d in plan.get("dormers", []):
         if band := on_band(plan, d["x"], d["top"]):
             foot = min(d["bottom"], band[2] + band[4])
@@ -465,7 +467,7 @@ def fit(plan, parts, x, height, eye, doors, here):
         # A window read in a wall gable may come back as a dormer.
         if not any("gable" in b and b["left"] < x(d["x"]) < b["right"] for b in plan.get("bays", []))
         and here(d["x"]) and 50 <= (w := d["width"] * scale) <= 400 and 40 < height(d["bottom"]) - height(d["top"]) < 350
-        and (height(d["bottom"]) <= t + 5 or on_band(plan, x(d["x"]), height(d["top"])))
+        and (height(d["bottom"]) <= t + 5 or on_band(plan, x(d["x"]), height(d["top"])) or house_slates.carries(plan, dict(x=x(d["x"]), top=height(d["top"]), bottom=height(d["bottom"]))))
     ])
     rows = []
     for s in parts["signs"]:

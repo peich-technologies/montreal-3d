@@ -7,7 +7,7 @@ A part reads one optional key of the plan and draws through `box` and `rod`.
 import math
 from itertools import pairwise
 
-from neighbourhood import house_craft, house_parts, house_roofs
+from neighbourhood import house_craft, house_parts, house_roofs, house_slates, house_spans
 
 WALL = 0.29
 RISEN = 1.6
@@ -72,7 +72,7 @@ def inset_at(plan, x, y):
 def face(plan, x, y):
     """How far the wall behind a mark stands in front of the main wall, in centimetres."""
     bay, inset = bay_at(plan, x, y), inset_at(plan, x, y)
-    return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0)
+    return (bay["projection"] if bay else 0) - (inset["depth"] if inset else 0) + house_slates.lift(plan, x, y)
 
 
 def facing(plan, x, y):
@@ -279,7 +279,8 @@ def outline(plan):
             lift = {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
             a, b = l + (r - l) * i / count, l + (r - l) * (i + 1) / count
             foot = top + step["foot"]
-            yield (a, foot - max(2, rise * lift), b, foot), step["front"], 3, step.get("color")
+            slates = house_slates.under(plan, (l + r) / 2, top)
+            yield (a, foot - max(2, rise * lift), b, foot), step["front"], 3, slates[5] if slates else step.get("color")
     for pier in line.get("piers", []):
         x, half, rise = pier["x"], pier["width"] / 2, pier["rise"]
         if half <= 0 or rise <= 0:
@@ -359,6 +360,8 @@ def wall(plan, cells):
             a, c = max(l, pier["x"] - pier["width"] / 2), min(r, pier["x"] + pier["width"] / 2)
             if c - a >= 8:
                 yield metres((a, t, c, b), None, out)
+    for rect, front, tone in house_slates.courses(plan):
+        yield [*metres(rect, tone, front / 100, 0), 0, house_parts.surface(plan, "stucco")]
     for rect, front, _, color in outline(plan):
         part = metres(rect, color, front / 100)
         yield [*part, 0, house_parts.surface(plan, "stucco")] if color else part
@@ -748,11 +751,13 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     """Draw every optional part the plan asks for."""
     body(plan, lining)
     recesses(plan, lining, rail)
+    house_spans.add(plan, box, lining)
     chimneys(plan, lining)
     facings(plan, box, cells)
     heads(plan, box, named, drawn)
     surrounds(plan, box)
     wickets(plan, box)
+    house_slates.add(plan, box)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod, named, drawn)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)

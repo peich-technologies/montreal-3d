@@ -488,7 +488,7 @@ def construct(plan, width):
         if d > 550 and plan.get("mailboxes", True):
             box(c + 34 if a - 50 < l else a - 34, d - 131, 6, 30, 19, 12, "#443d37")
 
-    special = any(k in plan for k in ("bays", "roofline", "zones", "insets", "gable"))
+    special = any(k in plan for k in ("bays", "roofline", "zones", "insets", "gable", "slates"))
     wall = list(house_blocks.wall(plan, cells) if special else cells(plan))
     if "gable" in plan:
         # The slopes of the roof cover this wall, so its cap stays out of sight behind it.

@@ -49,14 +49,24 @@ class HouseColourTest(unittest.TestCase):
     def test_golden_brick_keeps_the_warmth_the_reader_named(self):
         self.assertIsNone(hc.measured(reading("#c29a6c"), [photo(wall=(130, 150, 165))]))
 
+    def test_grey_stone_named_tan_cools_to_its_photo(self):
+        # Found on 4264-4268 Christophe-Colomb.
+        stone = {**reading("#a79a85"), "surfaces": {"wall": "rough_stone"}}
+        found = hc.lab(hc.measured(stone, [photo(wall=(108, 111, 113))]))
+        named = hc.lab("#a79a85")
+        self.assertLess(found[2], named[2] * 0.6)
+        self.assertAlmostEqual(found[0], named[0], delta=1)
+        self.assertIsNone(hc.measured(stone, [photo(wall=(90, 125, 150))]))
+        self.assertIsNone(hc.measured(stone, [photo(wall=(60, 120, 70))]))
+
     def test_every_part_in_the_colour_of_the_wall_follows_it(self):
         put = hc.painted(reading(), "#705a4c")
         self.assertEqual(put["finish"]["wall"], "#705a4c")
         self.assertEqual([p["color"] for p in put["trim"]["projecting"]], ["#705a4c", "#202020"])
 
     def test_other_walls_are_not_measured(self):
-        stone = reading() | {"surfaces": {"wall": "rough_stone"}}
-        self.assertIsNone(hc.measured(stone, [photo()]))
+        stucco = reading() | {"surfaces": {"wall": "stucco"}}
+        self.assertIsNone(hc.measured(stucco, [photo()]))
 
     def test_colours_are_saved_beside_the_readings(self):
         with tempfile.TemporaryDirectory() as d:

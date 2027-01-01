@@ -1,4 +1,4 @@
-"""Measure the colour of a red brick wall on its photos. The reader names it redder than the camera saw it.
+"""Measure the colour of a red brick or stone wall on its photos. The reader names it warmer than the camera saw it.
 
 Tan, golden and grey brick keep the colour the reader named: haze takes their warmth away in the photos.
 """
@@ -62,8 +62,27 @@ def seen(reading, image):
     return np.median(warm[chroma >= np.quantile(chroma, 1 - FACES), 1:], axis=0)
 
 
+def stone(reading, images):
+    """The colour of a stone wall without the warmth that its photos do not show, or None where they agree with it."""
+    named, hues = lab(reading["finish"]["wall"]), []
+    for image in images:
+        pixels = image[wall(reading, image.shape)] if image is not None else ()
+        if len(pixels) < ENOUGH:
+            continue
+        values = cv.cvtColor(np.float32(pixels)[:, None] / 255, cv.COLOR_BGR2LAB)[:, 0]
+        clear = values[(values[:, 1] > -3) & (values[:, 0] > 12) & (values[:, 0] < 85)]
+        if len(clear) > CLEAR * len(values):
+            hues.append(np.median(clear[:, 1:], axis=0))
+    if not hues:
+        return None
+    hue = TRUST * np.median(hues, axis=0) + (1 - TRUST) * named[1:]
+    return hexed([named[0], *hue]) if hue[1] < named[2] - 1 else None
+
+
 def measured(reading, images):
-    """The brick's colour with the hue of the photos and the lightness of the reading."""
+    """The wall's colour with the hue of the photos and the lightness of the reading."""
+    if reading.get("surfaces", {}).get("wall", "").endswith("stone"):
+        return stone(reading, images)
     if "brick" not in reading.get("surfaces", {}).get("wall", ""):
         return None
     hues = [h for h in (seen(reading, i) for i in images if i is not None) if h is not None]
