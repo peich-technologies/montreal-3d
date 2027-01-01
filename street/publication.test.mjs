@@ -27,7 +27,7 @@ test("the credits disclose visit measurement in both languages", () => {
 
 test("the download and release recipe cover the Plateau districts", () => {
   const script = readFileSync("../map.sh", "utf8");
-  assert.match(script, /releases\/download\/map\/map-plateau-2\.tar\.gz/);
+  assert.match(script, /releases\/download\/map\/map-plateau-3\.tar\.gz/);
   const recipe = readFileSync("README.md", "utf8");
   for (const { base } of shown) if (base) assert.ok(recipe.includes(base.slice(1) + "/district"), base);
 });

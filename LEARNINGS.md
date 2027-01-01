@@ -2435,3 +2435,17 @@ The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%
 **Limitations.** In Plateau 2 cars still touch seven times in those 56 minutes (six before), all where one street steps sideways by 3 m. Stairs reach into side lanes at 12 homes in La Petite-Patrie and 7 in Plateau 1, where the test allows 4, before and after. Laying out the streets takes up to 41 ms instead of 26 on a Mac mini, spread over steps of about 2 ms, and an average frame costs about 0.01 ms more. No phone was timed.
 
 **Next test.** Fill the hole behind Jean-Talon in the street data and run the same buses. Compare the medians of each new neighbourhood with the city's network before it opens.
+
+## Which roof shapes do the refused Plateau homes lack, and does drawing them help?
+
+**Question.** A reviewer still refuses 249 Plateau homes drawn from photos. How many lack a turret, a gable or a rounded bay, and do they pass once they have one?
+
+**Method.** The refusals were sorted by what was missing, with about 48 photos checked by eye beside their drawing. Sonnet then measured the missing shapes of 97 homes in the pixels of the front photo. [`house_turrets.py`](neighbourhood/house_turrets.py) draws the turret roofs and dormer tops, and [`house_shapes.py`](neighbourhood/house_shapes.py) puts bays, parapets and mansards into the reading. Each new picture was compared blind with the live one, twice with the sides swapped. It had to win at least once, lose never and show nothing impossible that the live one did not. 60 refused homes that did not change were judged again as a control.
+
+**Outcome.** 97 of the 249 lack a shape: 32 a turret, 23 a gable, 19 an angled bay, 14 a parapet, 5 a round bay and 4 a mansard. 92 homes came out different and 56 of them stay: 57 won the comparison, and one of those was turned down by eye for a second turret over the wrong window. 30 of the 56 now pass. Judging again without a change passes 4 of 60, and 1 of 91 with the live pictures of the homes concerned. A home gains 274 bytes packed at the median. With no measured shapes, the drawings of both halves are identical to the byte.
+
+**What failed first.** The code drew a turret as a grey box, because a raised part had no other form. Many bays had been read all along and then lost, since the map gives a bay walls of its own and a bay was only drawn on a home with one wall. Turrets with a wide flat top came out up to a metre too tall: the photo shows the front edge of the top, and the height had been worked out for its middle.
+
+**Limitations.** Open loggias under a turret are still solid wall, which alone explains three refusals on avenue Laval. Bays of two upper floors only are left out. The blind comparison and the verdict come from the same model. A home with a turret lends its front to nobody, so about half of the undrawn walls of the Plateau now borrow from another home than before.
+
+**Next test.** Draw the open loggia, then see whether the homes of avenue Laval pass.

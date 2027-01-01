@@ -341,6 +341,7 @@ def carry(plan):
     def ends(c):
         decks = [d for d in plan["decks"] if d[0] - ASIDE <= c["x"] <= d[1] + ASIDE]
         roofs = [v for v in plan.get("covers", []) if v["left"] - ASIDE <= c["x"] <= v["right"] + ASIDE]
+        roofs += [{"y": t["foot"]} for t in plan.get("turrets", []) if t["left"] - ASIDE <= c["x"] <= t["right"] + ASIDE]
         return (
             [d[2] for d in decks if d[4] != "low"] + [v["y"] for v in roofs], [d[2] for d in decks] + [ground],
             [d for d in decks if d[4] != "low"],

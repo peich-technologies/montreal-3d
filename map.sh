@@ -9,7 +9,7 @@ if [ "$#" -gt 0 ]; then
 fi
 cd "$(dirname "$0")"
 site=https://montreal3d.org
-archive=https://github.com/peich-technologies/montreal-3d/releases/download/map/map-plateau-2.tar.gz
+archive=https://github.com/peich-technologies/montreal-3d/releases/download/map/map-plateau-3.tar.gz
 
 # A map that somebody built here stays as it is.
 if [ ! -s street/public/district/homes.bin ] || [ ! -s street/public/plots/le-plateau-mont-royal-2/district/homes.bin ] || [ ! -s street/public/plots/le-plateau-mont-royal-1/district/homes.bin ]; then

@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from neighbourhood import house_drawing, house_lane, house_reader, house_roofs, house_strips
+from neighbourhood import house_drawing, house_lane, house_reader, house_roofs, house_shapes, house_strips
 from neighbourhood.blind_review import compile_mesh, photograph, save
 from neighbourhood.house_overlay import draw
 from neighbourhood.house_reader import MODEL, ask, choice, many, photos, picture, text, thing
@@ -61,7 +61,7 @@ def elevations(root, readings, lanes={}, shared={}, usual={}, yields={}):
     rows = json.loads((root / "input.json").read_bytes())
     plans, notes, shapes, stepped = {}, {}, {}, []
     groups = houses(rows)
-    homes = {k: json.loads((root / k / "house.json").read_bytes()) for k in readings}
+    homes = {k: house_shapes.standing(json.loads((root / k / "house.json").read_bytes()), r) for k, r in readings.items()}
     homes = {k: house_lane.corrected({**h, "shared": shared.get(k, ()), "usual": usual.get(k, 1), "yields": yields.get(k, {})}, lanes.get(k, 1)) for k, h in homes.items()}
     level = house_drawing.street_level(homes, readings)
     for key, reading in readings.items():

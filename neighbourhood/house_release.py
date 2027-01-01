@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 
-from neighbourhood import area, house_climb, house_lane
+from neighbourhood import area, house_climb, house_lane, house_shapes
 from neighbourhood.avenue_release import driveways, rings, upper_floor
 from neighbourhood.avenue_seams import end_returns, footprint
 from neighbourhood.blind_review import compile_mesh
@@ -252,7 +252,8 @@ def drawings(root, readings, roofs, district=None, lanes={}, shared={}, usual={}
 
     def compiled(key, plan, shape):
         row = rows[key]
-        home = json.loads((root / (row.get("parent") or key) / "house.json").read_bytes())
+        owner = row.get("parent") or key
+        home = house_shapes.standing(json.loads((root / owner / "house.json").read_bytes()), readings.get(owner, {}))
         covered = "plane" in home
         bump = 0 if covered or plan.get("hidden") or shape["width"] < 1 else ahead(shape, roofs[row["roof"]])
         if bump:

@@ -11,6 +11,7 @@ import numpy as np
 
 from neighbourhood import house_blocks
 from neighbourhood.block_architect import DOORS
+from neighbourhood.house_blocks import forward
 from neighbourhood.house_overlay import draw as overlay
 from neighbourhood.house_colour import lab, painted
 from neighbourhood.house_reader import MAYBE, NUMBER, ask, choice, many, photos, picture, text, thing
@@ -324,14 +325,6 @@ def on_wall(trim, here):
     }
 
 
-def forward(eye, x, y, depth):
-    """Where a point really is when it stands `depth` metres in front of the photographed wall."""
-    if not eye:
-        return x, y
-    share = (eye["z"] - depth) / eye["z"]
-    return eye["x"] + (x - eye["x"]) * share, eye["h"] + (y - eye["h"]) * share
-
-
 def fit(plan, trim, x, height, eye, doors):
     """Turn the pixel readings into the blocks' own dimensions, inside this wall.
 
@@ -346,7 +339,7 @@ def fit(plan, trim, x, height, eye, doors):
 
     steps = []
     for step in trim["roofline"]["raised"]:
-        s, rise = span(step, 60), t - height(step["top"])
+        s, rise = span(step, step.get("least", 60)), t - height(step["top"])
         if s and rise >= 8:
             steps.append(dict(left=s[0], right=s[1], rise=min(260, rise), shape=step["shape"], **({"color": step["color"]} if "color" in step else {})))
     piers = []

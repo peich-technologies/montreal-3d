@@ -5,9 +5,9 @@ from statistics import median
 
 import numpy as np
 
-from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_slates, house_spans, house_trim
+from neighbourhood import house_climb, house_craft, house_inset, house_parts, house_site, house_slates, house_spans, house_trim, house_turrets
 from neighbourhood.block_architect import cells
-from neighbourhood.house_blocks import over_bays, face, holes, inset_at, segments, slants
+from neighbourhood.house_blocks import breaks, over_bays, face, holes, inset_at, segments, slants
 from neighbourhood.house_views import ABOVE, BELOW, MARGIN
 
 KINDS = {
@@ -685,6 +685,9 @@ def dress(plan, finish, height, surfaces):
             for o in holes(plan)
             if o[4] > top + 1 and o[2] < bottom - 1
         ]
+        for bay in plan.get("bays", []):
+            if "layers" in bay:
+                bay["layers"].append([top, bottom, color])
         for start, end, edge, bay in segments(plan):
             high = max(top, edge)
             if high > bottom - 8:
@@ -811,6 +814,7 @@ def draw(house, reading, level=None):
     reading = house_trim.prepared(reading)
     if reading.get("spans"):
         reading = {**reading, "insets": house_spans.recesses(reading)}
+    reading = house_turrets.cleared(reading)
     if reading.get("trim"):
         reading = house_trim.with_porch_gables(reading)
     site = reading.get("site")
@@ -986,6 +990,10 @@ def draw(house, reading, level=None):
                     )
                     if shape:
                         bay.update(house_site.side(bay, shape, 100 / frame.scale))
+                    if shape and shape.get("layered"):
+                        bay["layers"] = []
+                    if shape and shape.get("round"):
+                        bay["breaks"] = breaks(bay, [o for _, o in marks[name]])
                 plan["bays"] = found
                 sections = [part[:3] for part in segments(plan)]
                 for turned in slants(plan):
@@ -1286,6 +1294,13 @@ def draw(house, reading, level=None):
 
             own = {k: o for k, o in placed.items() if where[k] == name}
             house_parts.fit(plan, reading["parts"], lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), own, mine)
+    if reading.get("turrets") or reading.get("peaks"):
+        for name, plan in plans.items():
+
+            def theirs(px, n=name):
+                return owner(house, frame, frame.x(px)) == n
+
+            house_turrets.fit(plan, reading, lambda px, n=name: local(n, frame.x(px)), height, eye_at(name), theirs)
     if reading.get("detail"):
         for name, plan in plans.items():
 
@@ -1303,7 +1318,8 @@ def draw(house, reading, level=None):
     for plan in plans.values():
         meet_doors(plan, yard, entrances, (house.get("curb") or 9) * 100 - 30)
         house_parts.carry(plan)
-    return plans, {"dropped": dropped, "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "marked": marked(house, reading), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
+    spare = {o["id"] for o in reading["openings"] if o.get("spare")}
+    return plans, {"dropped": [k for k in dropped if k not in spare], "depths": measured, "shift": frame.start, "stretch": frame.wider, "aside": frame.aside, "ends": frame.ends, "severed": severed(house, reading, frame), "marked": marked(house, reading), "lane": house["scale"] / frame.scale, "usual": house.get("usual", 1), "extended": growth, "walls": house["walls"], "wings": list(lower)}
 
 
 # Most of a sidewalk lies between the yard and the curb, and no stair lands on it.

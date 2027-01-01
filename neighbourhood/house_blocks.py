@@ -7,13 +7,14 @@ A part reads one optional key of the plan and draws through `box` and `rod`.
 import math
 from itertools import pairwise
 
-from neighbourhood import house_craft, house_parts, house_roofs, house_slates, house_spans
+from neighbourhood import house_craft, house_parts, house_roofs, house_slates, house_spans, house_turrets
 
 WALL = 0.29
 RISEN = 1.6
 DARK = "#2b2a28"
 COVERS = ("flat", "sloped", "curved", "gable")
 SHAPES = ("flat", "arch", "peak")
+OUTLINES = (*SHAPES, "scroll")
 STEEP = 0.9  # the most a peak over a roof band rises for each part of its width
 REACHES = 40  # a bay that ends this close below the roof line, in centimetres, carries the cornice
 HEADS = ("flat_stone", "keystone_and_ends", "raised_centre", "brick_arch", "frame")
@@ -27,6 +28,14 @@ MOTIFS = ("diamond", "square", "cross")
 def shade(color, factor):
     parts = [int(color[i : i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{max(0, min(255, round(v * factor))):02x}" for v in parts)
+
+
+def forward(eye, x, y, depth):
+    """Where a point really is when it stands `depth` metres in front of the photographed wall."""
+    if not eye:
+        return x, y
+    share = (eye["z"] - depth) / eye["z"]
+    return eye["x"] + (x - eye["x"]) * share, eye["h"] + (y - eye["h"]) * share
 
 
 def bay_at(plan, x, y):
@@ -125,7 +134,8 @@ def recesses(plan, box, rail):
 def segments(plan):
     """Split the front into the main wall and its projecting sections, left to right.
 
-    A bay with angled sides gives three pieces. Its outer two carry the side in `slant`.
+    A bay with angled sides gives three pieces. Its outer two carry the side in `slant`. A round bay gives a
+    flat piece for each of its `breaks`, whose `slant` holds how far its two ends stand before the wall.
     """
     l, t, r, _ = plan["wall"]
     bays = sorted(plan.get("bays", []), key=lambda b: b["left"])
@@ -136,6 +146,10 @@ def segments(plan):
     for a, b in pairwise(edges):
         if b > a:
             bay = starts.get(a)
+            if bay and "breaks" in bay:
+                for (x0, z0), (x1, z1) in pairwise(bow(bay)):
+                    yield x0, x1, bay["top"], {**bay, "slant": (z0, z1)}
+                continue
             side = bay.get("side", 0) if bay else 0
             if not side:
                 yield a, b, bay["top"] if bay else t, bay
@@ -147,15 +161,56 @@ def segments(plan):
             yield b - side, b, bay["top"], {**bay, "slant": "right"}
 
 
+def bow(bay):
+    """The points of a round bay as (across, out), at its ends and at each of its breaks."""
+    l, r, out = bay["left"], bay["right"], bay["projection"]
+    middle, half = (l + r) / 2, (r - l) / 2
+    if out >= half:
+        return [(x, out * math.sqrt(max(0, 1 - ((x - middle) / half) ** 2))) for x in (l, *bay["breaks"], r)]
+    radius = (half**2 + out**2) / (2 * out)
+    return [(x, max(0, math.sqrt(radius**2 - (x - middle) ** 2) - radius + out)) for x in (l, *bay["breaks"], r)]
+
+
+PIECES = 5  # the flat pieces of a round bay
+LEAST = 18  # and the least one of them measures along the front, in centimetres
+
+
+def breaks(bay, openings):
+    """Where the flat pieces of a round bay meet, moved off any opening that they would cut."""
+    l, r = bay["left"], bay["right"]
+    own = [o for o in openings if l < (o[1] + o[3]) / 2 < r]
+    middle = (l + r) / 2
+    count = PIECES if any(o[1] < middle < o[3] for o in own) or not own else PIECES - 1
+    found = []
+    for i in range(1, count):
+        x = middle - (r - l) / 2 * math.cos(math.pi * i / count)
+        for _ in own:
+            hit = next((o for o in own if o[1] - 4 < x < o[3] + 4), None)
+            if not hit:
+                break
+            x = hit[1] - 5 if x < (hit[1] + hit[3]) / 2 else hit[3] + 5
+        if not any(o[1] < x < o[3] for o in own) and x - (found[-1] if found else l) >= LEAST and r - x >= LEAST:
+            found.append(round(x))
+    return found
+
+
+def ring(bay, back):
+    """The outline of a bay from above as (across, out), closed `back` behind the wall."""
+    l, r, side = bay["left"], bay["right"], bay.get("side", 0)
+    front = bow(bay) if "breaks" in bay else [(l, 0), (l + side, bay["projection"]), (r - side, bay["projection"]), (r, 0)]
+    return [(l, back), *front, (r, back)] if side else [(l, back), *front[1:3], (r, back)]
+
+
 class Turned:
     """A wall seen at an angle: maps marks measured along the front onto the slanted face."""
 
     def __init__(self, left, right, bay):
         self.left, self.right, self.top = left, right, bay["top"]
         out = bay["projection"]
-        self.length = math.hypot(right - left, out)
-        rise = out if bay["slant"] == "left" else -out
-        self.start = (left, 0 if bay["slant"] == "left" else out)
+        near, far = {"left": (0, out), "right": (out, 0)}.get(bay["slant"], bay["slant"])
+        rise = far - near
+        self.start = (left, near)
+        self.length = math.hypot(right - left, rise)
         self.along = ((right - left) / self.length, rise / self.length)
         # The outward side of the wall, a quarter turn towards the street.
         self.out = (-self.along[1], self.along[0])
@@ -246,7 +301,7 @@ def raised(plan):
             yield {"foot": 0, "front": 0, **step}
 
 
-def between(plan, left, right, shapes=SHAPES):
+def between(plan, left, right, shapes=OUTLINES):
     """Stretches of the roof line that no raised wall or pier interrupts."""
     line = plan.get("roofline", {})
     cuts = [(s["left"], s["right"]) for s in line.get("steps", []) if s["shape"] in shapes]
@@ -262,7 +317,13 @@ def between(plan, left, right, shapes=SHAPES):
 
 def bands(plan):
     """The sloped roof bands, cut where the wall rises through them."""
-    return [[a, b, *rest] for left, right, *rest in plan.get("eaves", []) for a, b in between(plan, left, right, ("flat", "arch"))]
+    return [[a, b, *rest] for left, right, *rest in plan.get("eaves", []) for a, b in between(plan, left, right, ("flat", "arch", "scroll"))]
+
+
+def scroll(u):
+    """The line of a curved gable, from its low ends over hollow shoulders to its round top, for u from -1 to 1."""
+    v = abs(u) * 2
+    return 0.62 + 0.38 * math.sqrt(1 - v * v) if v < 1 else 0.16 + 0.46 * (2 - v) ** 2
 
 
 def outline(plan):
@@ -271,12 +332,12 @@ def outline(plan):
     top = plan["wall"][1]
     for step in raised(plan):
         l, r, rise, shape = (step[k] for k in ("left", "right", "rise", "shape"))
-        if shape not in SHAPES or r <= l or rise <= 0:
+        if shape not in OUTLINES or r <= l or rise <= 0:
             raise ValueError("Invalid roof step")
         count = 1 if shape == "flat" else max(8, math.ceil((r - l) / 8))
         for i in range(count):
             u = (2 * i + 1) / count - 1
-            lift = {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
+            lift = scroll(u) if shape == "scroll" else {"flat": 1, "arch": math.sqrt(max(0, 1 - 0.96 * u * u)), "peak": 1 - abs(u)}[shape]
             a, b = l + (r - l) * i / count, l + (r - l) * (i + 1) / count
             foot = top + step["foot"]
             slates = house_slates.under(plan, (l + r) / 2, top)
@@ -317,7 +378,8 @@ def wall(plan, cells):
                 x, z = side.place((x0 + x1) / 2, -WALL * 50)
                 half = (x1 - x0) / 2
                 rect = (x - half, 860 - y1 * 100, x + half, 860 - y0 * 100)
-                yield [*metres(rect, bay["color"], z / 100 + WALL / 2, z / 100 - WALL / 2), side.yaw]
+                for piece, tint in cut(rect, [dict(box=[-9999, high, 9999, low], color=color, material=None) for high, low, color in bay.get("layers", ())]):
+                    yield [*metres(piece, tint[0] if tint else bay["color"], z / 100 + WALL / 2, z / 100 - WALL / 2), side.yaw]
             continue
         part = {
             "wall": [a, top, b, plan["wall"][3]],
@@ -665,6 +727,7 @@ def sheets(plan):
             faces += porch_gable(cover)
     for gable in house_parts.gablets(plan):
         faces += porch_gable(gable)
+    faces += house_turrets.sheets(plan)
     l, _, r, _ = plan["wall"]
     for bay in plan.get("bays", []):
         side, spire = bay.get("side", 0), bay.get("spire")
@@ -684,14 +747,15 @@ def sheets(plan):
                         faces.append([bay["color"], [[x, roof, back], [x, roof, 0], [x, low, 0], [x, low, back]]])
             continue
         s, top, back = side / 100, (860 - bay["top"]) / 100, -min(1.5, (b - a) / 2)
-        ring = [(a, back), (a, 0), (a + s, out), (b - s, out), (b, 0), (b, back)]
+        edge = [(x / 100 - 2, z / 100) for x, z in bow(bay)] if "breaks" in bay else [(a, 0), (a + s, out), (b - s, out), (b, 0)]
+        ring = [(a, back), *edge, (b, back)]
         if spire:
             faces += house_roofs.pointed(ring, top, spire["rise"] / 100, spire["color"])
         else:
             faces.append([plan.get("cap", "#b7b4a7"), [[x, top + 0.02, z] for x, z in ring]])
         if bay["top"] < plan["wall"][1]:
             low = (860 - plan["wall"][1]) / 100
-            for (x0, z0), (x1, z1) in ((ring[0], ring[1]), (ring[4], ring[5]), (ring[5], ring[0])):
+            for (x0, z0), (x1, z1) in ((ring[0], ring[1]), (ring[-2], ring[-1]), (ring[-1], ring[0])):
                 faces.append([bay["color"], [[x0, low, z0], [x1, low, z1], [x1, top, z1], [x0, top, z0]]])
     return faces
 
@@ -758,6 +822,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
     surrounds(plan, box)
     wickets(plan, box)
     house_slates.add(plan, box)
+    house_turrets.add(plan, rod)
     house_craft.add(plan, lambda kind, *spec: named(kind, drawn(), *spec), face)
     covers(plan, box, rod, named, drawn)
     house_parts.add(plan, box, lining, face, lambda l, r, t, b: clear(plan, l, r, t, b, cells), named, drawn)
@@ -768,7 +833,7 @@ def add(plan, box, rod, rail, lining, cells, named, drawn):
         only = {k: v for k, v in plan.items() if k != "eaves"} | {"roofline": {"steps": [step]}}
         for (x0, y0, x1, _), front, over, _ in outline(only):
             box((x0 + x1) / 2, y0 - 2.5, (front - 29) / 2, x1 - x0 + over, 6, 29 + front + 8, cap)
-        if step["shape"] != "flat":
+        if step["shape"] in ("arch", "peak"):
             l, r, rise = step["left"], step["right"], step["rise"]
             named("crest", first, (l + r) / 2, top + step["foot"] - rise / 2, step["front"], r - l, rise, step["shape"], cap)
     for (x0, y0, x1, _), front, over, _ in outline({**plan, "roofline": {"piers": line.get("piers", [])}}):

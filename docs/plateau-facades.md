@@ -18,6 +18,8 @@ Each accepted drawing was put beside its photo again. Of 1,915 fronts, 380 did n
 
 The other 249 still miss something, mostly a turret, a gable, a rounded bay or an opening in the wrong place. Against the simplified version of the same home, 222 of them stayed closer to the photo and keep their drawing. The remaining 27 show the simplified version, so 1,888 fronts are drawn from photos.
 
+Of the 249, 97 lacked a roof or bay shape. Turret roofs, dormers, shaped parapets and round bays were measured on those homes, and 56 of them came out closer to their photo. Another 30 now pass, which leaves 219. Four of the simplified homes are drawn from photos again, so the map shows 1,892.
+
 ## Inspect the drawings
 
 These are the drawings of 30 December, before the second look. The [checkpoint archive](https://github.com/peich-technologies/montreal-3d/releases/download/plateau-1916/plateau-1916.tar.gz) contains the six district inputs for each half and photographer credits. Its SHA-256 is `49ad2c3305c94e8d95bbc1c8497bf9fc3fc490a63efd2f4cbeed778d38ae5cb1`. The drawings are CC BY-SA 4.0. Keep the credits with them. See [data licences](../DATA-LICENSES.md) for the other layers.
