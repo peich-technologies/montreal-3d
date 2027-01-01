@@ -19,6 +19,8 @@ export const files = process.env.FILES
   : new URL(`public${area.base}/`, import.meta.url);
 /** Where the page looks for them: a plot has its places in the frame of the first area. */
 const base = files.pathname.endsWith(`${plotOf(area).base}/`) ? plotOf(area).base : area.base;
+/** The area from whose middle those files count their metres. */
+export const frame = base === area.base ? area : areas[0];
 const missing = (error) => {
   if (error.code !== "ENOENT") throw error;
   return "null";

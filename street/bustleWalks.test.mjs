@@ -162,8 +162,9 @@ test("everyone sets out with the white figure of their own crossing", () => {
     stroll(700, seed, (people, cars) => {
       for (const w of people.all) {
         const before = was.get(w);
-        const { turn, group } = w.way.across ?? {};
-        if (turn && w.goes && !before?.goes) {
+        const { turn, group, kerbs } = w.way.across ?? {};
+        // Where the sidewalk goes on over a mouth there is no road to set out on.
+        if (turn && kerbs[0] + kerbs[1] < w.way.path.long && w.goes && !before?.goes) {
           out++;
           if (figureOf(turn, 1 - group, cars.clock) !== "walk") wrong++;
         }

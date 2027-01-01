@@ -27,6 +27,8 @@ const usual = 1.1;
 const places = Array.from({ length: 14 }, (_, k) => 0.4 + k * 0.3);
 /** Metres without pavement that a sidewalk goes on after, like the mouth of a lane. */
 const mouth = 12;
+/** Where a sidewalk is looked at for posts around each of its places, in parts of the way to the next. Together they leave no gap in which a thin one fits. */
+const looks = [0, -1 / 3, 1 / 3];
 /** Metres that a sidewalk may end before its corner. */
 const short = 14;
 /** Metres from the end of a painted crosswalk to the corners that it serves. */
@@ -105,8 +107,8 @@ export function footways(
       axisPoint(points, from + step * i, side * (kerb + out));
     // The middle of the sidewalk, unless something stands there.
     const taken = (i: number, aside: number) => {
-      const [x, z] = spot(i, usual + aside);
-      return !paved(x, z) || !clear(x, z);
+      const out = usual + aside;
+      return !paved(...spot(i, out)) || looks.some((k) => !clear(...spot(Math.max(0, Math.min(n, i + k)), out)));
     };
     const straight = Array.from({ length: n + 1 }, () => 0);
     const line = (

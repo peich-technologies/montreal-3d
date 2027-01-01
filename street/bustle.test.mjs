@@ -192,6 +192,59 @@ test("whoever has the right to go but stands behind another one lets that one go
   }
 });
 
+/** Two streets that cross at the origin, the first with a cycle track for both ways along its right side. */
+const crossroads = (signals, tracks) => {
+  const row = (points, main) => [points, 5, 5, undefined, undefined, main, 0, undefined, main ? tracks : undefined];
+  return streets({ signals, stops: [], axes: [row([[-120, 0], [0, 0]], 1), row([[0, 0], [120, 0]], 1), row([[0, -120], [0, 0]], 0), row([[0, 0], [0, 120]], 0)] });
+};
+const wayFrom = ({ lanes }, axis, least, most) => {
+  const from = lanes.find((l) => l.axis === axis && Math.hypot(...pointAt(l.drive, l.drive.long)) < 20);
+  return from.turns.find(({ turn }) => turn > least && turn < most);
+};
+
+test("a bicycle that turns off a track on the far side of the road does not ride into the cars it crosses", () => {
+  const plan = crossroads([], [3.2, 0]);
+  const rides = wayFrom(plan, 1, -2, -1);
+  let met = 0;
+  for (const drives of [wayFrom(plan, 0, -0.3, 0.3), wayFrom(plan, 1, -0.3, 0.3)])
+    for (let back = 6; back < 50; back += 2) {
+      const all = traffic(plan, dice(3));
+      const rider = all.add("bicycle", 0, bicycle, rides.from, rides.from.ride.long - 8),
+        driver = all.add("car", 1, car, drives.from, drives.from.drive.long - back);
+      [rider.next, driver.next] = [rides, drives];
+      for (let t = 0; t < 15; t += 1 / 30) {
+        all.advance(1 / 30, []);
+        if (rider.rounds.some((p) => driver.rounds.some((q) => p.radius + q.radius - Math.hypot(p.x - q.x, p.z - q.z) > 0.1))) met++;
+      }
+    }
+  assert.equal(met, 0);
+});
+
+test("whoever waits to turn at a green light gets a turn among the cars that turn one after the other", () => {
+  const plan = crossroads([[6, 6, 0, 1, 1], [-6, 6, Math.PI / 2, 0, 0]]);
+  const left = wayFrom(plan, 0, 1, 2),
+    right = wayFrom(plan, 1, -2, -1);
+  assert.ok(left.into === right.into && left.crossed.has(right));
+  // A car that turns left into the street they turn into, and a bicycle that turns beside them.
+  for (const [kind, size, mine] of [["car", car, left], ["bicycle", bicycle, right]]) {
+    const all = traffic(plan, dice(5));
+    let count = 0,
+      longest = 0;
+    for (let t = 0; t < 600; t += 1 / 30) {
+      if ([...all.movers].every((m) => m.kind !== kind || m.leg.lane !== mine.from || (kind === "car" && m.s > 34))) all.add(kind, count++, size, mine.from, 25).next = mine;
+      if ([...all.movers].every((m) => m.kind !== "car" || m.leg.lane !== right.from || m.s > 34)) all.add("car", count++, car, right.from, 25).next = right;
+      all.advance(1 / 30, []);
+      for (const m of [...all.movers]) {
+        if (m.kind === kind && m.leg.lane === mine.from && m.halted) longest = Math.max(longest, m.stuck);
+        if (m.leg.lane === mine.into && m.s > 25) all.leave(m);
+      }
+    }
+    if (process.env.SHOW) console.log(count, "came, waited", longest);
+    assert.ok(count > 60, `${count} came`);
+    assert.ok(longest < 50, `a ${kind} waited ${longest} s`);
+  }
+});
+
 test("whoever turns out of a street with two lanes the same way does so from the lane on that side", () => {
   // A boulevard's one-way half with two lanes comes up to a crossing and goes on behind it.
   const plan = (more) => streets({ axes: [[[[0, 100], [0, 0]], 5.6, 15, undefined, undefined, 1, 1], [[[-100, 0], [0, 0]], 5, 5, undefined, undefined, 0, 0], ...more], signals: [], stops: [] });
@@ -205,6 +258,48 @@ test("whoever turns out of a street with two lanes the same way does so from the
   // Where the street ends at the crossing, each lane keeps its side, and where only one way is left both take it.
   assert.deepEqual(coming(plan([right])).map(ways), [[1], [-1]]);
   assert.deepEqual(coming(plan([[[[0, 0], [100, 0]], 5, 5, undefined, undefined, 0, 0]].slice(1))).map(ways), [[1], [1]]);
+});
+
+test("a street goes on behind the median of a boulevard, and both halves are one crossing", () => {
+  // Two one-way halves 11 m apart. The street across has an axis up to each of them and none in between.
+  const row = (points, main, oneway) => [points, 5, 5, undefined, undefined, main, oneway];
+  const plan = (beyond, oneway = 0, islands = [], closed = []) =>
+    streets({ signals: [], stops: [], islands, closed, axes: [
+      row([[0, 100], [0, 0]], 0, oneway), row([[beyond, -11], [beyond, -100]], 0, oneway),
+      row([[-100, 0], [0, 0]], 1, 1), row([[0, 0], [100, 0]], 1, 1),
+      row([[100, -11], [0, -11]], 1, 1), row([[0, -11], [-100, -11]], 1, 1),
+    ] });
+  // The streets end at the rim, where everyone turns back.
+  const ways = ({ turnings }) => [...new Set(turnings.filter((t) => t.from.axis !== t.into.axis).map((t) => `${t.from.axis}>${t.into.axis}`))].sort();
+  const own = ["0>3", "2>0", "2>3", "1>5", "4>1", "4>5"];
+  const all = plan(0);
+  assert.deepEqual(ways(all), [...own, "0>1", "1>0", "0>5", "1>3", "2>1", "4>0"].sort());
+  const over = all.turnings.find((t) => t.from.axis === 0 && t.into.axis === 1),
+    far = all.turnings.find((t) => t.from.axis === 4 && t.into.axis === 5);
+  assert.ok(Math.abs(over.turn) < 0.1);
+  assert.ok(over.crossed.has(far) && far.crossed.has(over), "it gives way to the traffic of the far half");
+  // Along a one-way street nobody comes back over the median.
+  assert.deepEqual(ways(plan(0, 1)).filter((w) => /1>0|1>3|4>0/.test(w)), []);
+  assert.ok(ways(plan(0, 1)).includes("0>1"));
+  // Nobody drives over a raised median.
+  assert.deepEqual(ways(plan(0, 0, [[[[-50, -5], [50, -5], [50, -6], [-50, -6]]]])), own.sort());
+  // Nor where the city has no way over, even if nothing stands there.
+  assert.deepEqual(ways(plan(0, 0, [], [[1, -5]])), own.sort());
+  assert.deepEqual(ways(plan(0, 0, [], [[30, -5]])), ways(all), "another median stays open");
+  // A street further along is another one.
+  assert.ok(!ways(plan(14)).includes("0>1"));
+});
+
+test("nobody drives on where the city has no way over the median", () => {
+  const over = ({ nodes, turnings }, [x, z]) =>
+    turnings.filter((t) => {
+      const [a, b] = [nodes[t.from.to], nodes[t.into.from]];
+      return a !== b && Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - z) < 4;
+    }).length;
+  const open = streets({ ...life, closed: [] }),
+    here = life.closed.filter((at) => over(open, at));
+  assert.equal(here.length, { villeray: 1, "le-plateau-mont-royal-2": 2 }[area.slug] ?? 0, "places on the list that a street would lead over");
+  for (const at of here) assert.equal(over(town, at), 0, `over the median at ${at}`);
 });
 
 test("few turn into a short street that ends there, so that it does not fill up and hold the crossing", () => {
@@ -336,6 +431,17 @@ test("a car that was stopped shortly before a crossing goes on into it", () => {
     assert.ok(Math.hypot(m.x - x, m.z - z) < 0.6, `jumps ${Math.hypot(m.x - x, m.z - z)} m`);
     for (let t = 0; t < 25; t += 1 / 30) all.advance(1 / 30, []);
     assert.ok(Math.hypot(m.x - x, m.z - z) > 15, "drives on");
+  }
+});
+
+test("a sidewalk leads around a thin post, wherever along it that stands", () => {
+  const axes = [[[[0, 0], [60, 0]], 4, 4, 0, 60, 0, 0]],
+    plan = { axes, crosswalks: [] },
+    paved = (x, z) => Math.abs(z) > 4 && Math.abs(z) < 8;
+  for (let at = 20; at < 24; at += 0.25) {
+    const off = (x, z) => Math.hypot(x - at, z - 5.1) - 0.05;
+    const ways = footways(plan, streets({ axes, signals: [], stops: [] }), paved, (x, z) => off(x, z) > 0.35).near(30, 0, 100);
+    for (const { path: line } of ways) for (let s = 0; s < line.long; s += 0.1) assert.ok(off(...pointAt(line, s)) > 0.2, `through the post at ${at}`);
   }
 });
 

@@ -1,5 +1,6 @@
 import { axisPoint, lanesOf, lengthOf } from "../axes.ts";
 import { atOnce, type Chore } from "../chores.ts";
+import { covers } from "../driving/town.ts";
 import type { Point } from "../geo.ts";
 import type { Surface } from "../roadworks.ts";
 import { groupFor, turnsAt, type Signal, type Turn } from "./lights.ts";
@@ -42,6 +43,8 @@ export type Turning = {
   ride: Path;
   /** The ways that cross or join this one. */
   crossed: Set<Turning>;
+  /** Further ones, where a car on this way meets a bicycle on the other, and where a bicycle on this one meets a car. */
+  mixed: { car: Set<Turning>; bicycle: Set<Turning> };
 };
 export type StreetPlan = {
   axes: Surface["axes"];
@@ -49,6 +52,10 @@ export type StreetPlan = {
   stops: readonly (readonly number[])[];
   /** Painted crosswalks from pavement to pavement, with halts on the islands between. */
   crosswalks: Point[][];
+  /** Kerbed islands in the roadway, each with its outline first. */
+  islands?: Point[][][];
+  /** Medians that no street leads over, each by a place in its middle. */
+  closed?: readonly Point[];
   /** For each axis, in a few words, what may stand beside it. As long as those stay, so do its lines. */
   beside?: readonly string[];
 };
@@ -161,17 +168,29 @@ function cycling(
   return lane + way * (main ? 1.5 : oneway ? 0.75 : 0.9);
 }
 
-/** Whether two paths come closer than cars can pass each other. */
-function cross(a: Path, b: Path) {
+/** Whether two paths come closer than cars can pass each other, or as near as a car and a bicycle can. */
+function cross(a: Path, b: Path, room = 2.3) {
   const each = (p: Path) =>
     Array.from({ length: Math.ceil(p.long / 1.2) + 1 }, (_, k) =>
       pointAt(p, Math.min(p.long, k * 1.2)),
     );
   const others = each(b);
   return each(a).some(([x, z]) =>
-    others.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < 2.3 ** 2),
+    others.some(([u, v]) => (u - x) ** 2 + (v - z) ** 2 < room ** 2),
   );
 }
+
+/** Metres between the middles of a car and a bicycle that only just pass each other. */
+const besideCar = 1.6;
+/** Whether one path leads from one side of the other to its other side. */
+const cuts = (a: Path, b: Path) =>
+  a.points.slice(1).some((q, i) =>
+    b.points.slice(1).some((v, k) => {
+      const [p, u] = [a.points[i], b.points[k]];
+      const left = (o: Point, to: Point, at: Point) => (to[0] - o[0]) * (at[1] - o[1]) - (to[1] - o[1]) * (at[0] - o[0]) > 0;
+      return left(p, q, u) !== left(p, q, v) && left(u, v, p) !== left(u, v, q);
+    }),
+  );
 
 const dodges = [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8, -1.1, 1.1, -1.5, 1.5, -2, 2],
   farther = [...dodges, -2.5, 2.5, -3, 3, -3.6, 3.6, -4.3, 4.3, -5, 5, -5.7, 5.7, -6.4, 6.4, -7.1, 7.1, -7.8, 7.8];
@@ -186,9 +205,13 @@ export function keptLines() {
     return found;
   };
 }
+/** Metres between the two halves of a boulevard, from middle to middle, over which a street goes on behind the median. */
+const median = 24;
+/** How far two headings may differ along one street. */
+const inLine = 0.45;
 /** Every traffic lane of the district and how they hang together, worked out a street at a time. */
 export function* laidStreets(
-  { axes, signals, stops, beside }: Omit<StreetPlan, "crosswalks">,
+  { axes, signals, stops, beside, islands = [], closed = [] }: Omit<StreetPlan, "crosswalks">,
   /** Whether something parked stands within so many metres of a place. */
   parked: (x: number, z: number, room: number) => boolean = () => false,
   works?: Works,
@@ -358,14 +381,53 @@ export function* laidStreets(
     for (const l of here)
       if (!l.main && l.rule.kind === "free") l.rule = { kind: "yield" };
   });
+  const raised = covers(islands.map(([kerb]) => [kerb]));
+  const overIsland = (way: Path) => {
+    for (let s = 0; s < way.long; s += 0.5) if (raised(...pointAt(way, s))) return true;
+    return false;
+  };
+  /** From each crossing the ones behind a median to which a street leads on, and which way that is. */
+  const behind = nodes.map((): { node: number; heading: number }[] => []);
+  for (const [n, [x, z]] of nodes.entries()) {
+    if (arms[n].length < 2) continue;
+    yield;
+    for (const arm of arms[n]) {
+      if (!arriving[n].some((l) => l.axis === arm.axis && ends[l.axis][arm.end] === n)) continue;
+      let least = median,
+        found: { node: number; heading: number } | undefined;
+      for (const [m, [u, v]] of nodes.entries()) {
+        const far = Math.hypot(u - x, v - z);
+        if (m === n || far >= least) continue;
+        const heading = Math.atan2(z - v, u - x),
+          along = (out: number) => Math.abs(turnBetween(out, heading)) < inLine,
+          crossed = (node: number) => arms[node].some((o) => Math.abs(Math.sin(o.heading - heading)) > 0.7);
+        if (!along(arm.heading + Math.PI) || !crossed(n) || !crossed(m)) continue;
+        if (arms[n].some(({ axis }) => ends[axis].includes(m))) continue;
+        if (closed.some(([a, b]) => Math.hypot((x + u) / 2 - a, (z + v) / 2 - b) < 4)) continue;
+        if (!starting[m].some((l) => along(headingAt(l.drive, 1)))) continue;
+        [least, found] = [far, { node: m, heading }];
+      }
+      if (found) behind[n].push(found);
+    }
+  }
   let turnings: Turning[] = [];
+  /** The ways over each crossing. */
+  const over = nodes.map((): Turning[] => []);
   for (const n of nodes.keys()) {
     yield;
-    const across: Turning[] = [];
+    const across = over[n];
     for (const from of arriving[n]) {
       const out = headingAt(from.drive, from.drive.long - 1);
       const found: Turning[] = [];
-      for (const into of starting[n]) {
+      const straight = (turn: number) => Math.abs(turn) < inLine;
+      // Over the median someone goes along the street across: into it, out of it or straight on.
+      const beyond = behind[n].flatMap(({ node, heading }) =>
+        starting[node].filter((into) => {
+          const [before, after] = [turnBetween(out, heading), turnBetween(heading, headingAt(into.drive, 1))];
+          return (straight(before) && Math.abs(after) < 2.6) || (straight(after) && Math.abs(before) < 2.6);
+        }),
+      );
+      for (const into of [...starting[n], ...beyond]) {
         const back = into.to === from.from && arms[n].length > 1;
         const turn = turnBetween(out, headingAt(into.drive, 1));
         if (back || (Math.abs(turn) > 2.6 && arms[n].length > 1)) continue;
@@ -376,15 +438,18 @@ export function* laidStreets(
             pointAt(into[kind], 0),
             headingAt(into[kind], 0.5),
           );
+        const drive = join("drive");
+        if (into.from !== n && overIsland(drive)) continue;
         found.push({
           id: 0,
           node: n,
           from,
           into,
           turn,
-          drive: join("drive"),
+          drive,
           ride: join("ride"),
           crossed: new Set(),
+          mixed: { car: new Set(), bicycle: new Set() },
         });
       }
       // From several lanes side by side, each takes the nearest one of the street it goes to.
@@ -415,13 +480,28 @@ export function* laidStreets(
       t.id = turnings.length;
       turnings.push(t);
     }
-    if (arms[n].length < 3) continue;
+  }
+  /** The other halves of each crossing, every pair named once. */
+  const halves = nodes.map(() => new Set<number>());
+  for (const [n, links] of behind.entries()) for (const { node } of links) halves[Math.min(n, node)].add(Math.max(n, node));
+  for (const [n, across] of over.entries()) {
+    const others = [...halves[n]].flatMap((m) => over[m]);
+    if (arms[n].length < 3 && !others.length) continue;
     for (const [i, a] of across.entries()) {
       yield;
-      for (const b of across.slice(i + 1)) {
-        if (a.from === b.from || !cross(a.drive, b.drive)) continue;
-        a.crossed.add(b);
-        b.crossed.add(a);
+      for (const b of [...across.slice(i + 1), ...others]) {
+        const together = a.from === b.from;
+        if (!together && cross(a.drive, b.drive)) {
+          a.crossed.add(b);
+          b.crossed.add(a);
+          continue;
+        }
+        // Out of one lane they set out side by side, and meet only where one goes across before the other.
+        for (const [car, bicycle] of [[a, b], [b, a]])
+          if (together ? cuts(car.drive, bicycle.ride) : cross(car.drive, bicycle.ride, besideCar)) {
+            car.mixed.car.add(bicycle);
+            bicycle.mixed.bicycle.add(car);
+          }
       }
     }
   }
@@ -434,7 +514,8 @@ export function* laidStreets(
     }
     const kept = (t: Turning) => !shut.has(t.from) && !shut.has(t.into);
     turnings = turnings.filter(kept);
-    for (const t of turnings) t.crossed = new Set([...t.crossed].filter(kept));
+    const among = (ways: Set<Turning>) => new Set([...ways].filter(kept));
+    for (const t of turnings) [t.crossed, t.mixed] = [among(t.crossed), { car: among(t.mixed.car), bicycle: among(t.mixed.bicycle) }];
     lanes = lanes.filter((l) => !shut.has(l));
     for (const l of lanes) [l.turns, l.forBuses] = [l.turns.filter(kept), l.forBuses.filter(kept)];
     arriving.forEach((here, n) => (arriving[n] = here.filter((l) => !shut.has(l))));

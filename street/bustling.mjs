@@ -1,5 +1,5 @@
 // The streets of an area as the tests of `bustle` play them: its lanes and sidewalks, dice that always fall alike, and a visit around some place.
-import { area, files, pilot } from "./here.mjs";
+import { area, files, frame, pilot } from "./here.mjs";
 import { edgesOf } from "./border.mjs";
 import { body as carBody } from "./app/villeray/driving/car.ts";
 import assert from "node:assert/strict";
@@ -11,11 +11,13 @@ import { colourOf, figureOf, walkingOnly } from "./app/villeray/bustle/lights.ts
 import { nearestOn, pointAt, path } from "./app/villeray/bustle/path.ts";
 import { streets } from "./app/villeray/bustle/streets.ts";
 import { traffic } from "./app/villeray/bustle/traffic.ts";
+import { closedMedians } from "./app/villeray/closedMedians.ts";
 import { ringBounds } from "./app/villeray/geo.ts";
 
 export const life = JSON.parse(
   gunzipSync(readFileSync(new URL("district/streetlife.bin", files))),
 );
+life.closed = closedMedians(frame);
 export const town = streets(life);
 /** The same luck in every run. */
 export const dice = (seed = 7) => () => {

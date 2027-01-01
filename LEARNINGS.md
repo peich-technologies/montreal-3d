@@ -2400,3 +2400,38 @@ A home that changes depth moves what stands around it, so trees, fences and cars
 **Limitations.** The judge was a model. Turrets, gables and rounded bays still have no shape of their own.
 
 **Next test.** A turret and a gable, on the homes that failed for those.
+
+## Buses that left their line at a boulevard, and other faults in the traffic
+
+**Question.** Why do so many buses lose their line on the Plateau, and why do some cars wait more than a minute and some sidewalks lead through posts?
+
+**Inputs.** The built maps of Villeray, La Petite-Patrie and both parts of Le Plateau, with main at 009e34b as the comparison. Eight throws of the dice of 420 seconds each for the traffic. OpenStreetMap, and the city's street network for the places where it disagreed. No map was built again.
+
+**Causes.**
+
+- The street data leaves out the few metres between the two roadways of a boulevard, so a cross street ended at the first one and a bus had to turn. [`streets.ts`](street/app/villeray/bustle/streets.ts) now carries the street on to the crossing behind the median, unless a raised island stands there.
+- A car that turned left at a green light waited for as long as others kept turning in front of it. Whoever has waited 15 seconds now goes first. Only the paths of cars were compared with each other, so bicycles from a two-way track rode into turning cars.
+- A sidewalk was checked for posts every 2 m. A thin post fits in between.
+- The test of the roadworks looked up lanes by their place in a list, which shifts when the map closes one. No lane beside roadworks lacks a turn.
+
+**Outcome.**
+
+| | Before | After |
+| --- | --- | --- |
+| Buses that lose their line, Plateau 1 | 25 of 61 | 1 of 61 |
+| Plateau 2 | 22 of 76 | 5 of 76 |
+| La Petite-Patrie | 4 of 79 | 0 of 79 |
+| Villeray | 2 of 59 | 4 of 59 |
+| Longest wait in traffic, Plateau 2 | 408 s | 51 s |
+| Plateau 1 | 108 s | 78 s |
+| Villeray | 117 s | 73 s |
+| La Petite-Patrie | 45 s | 36 s |
+| Sidewalk through posts, Plateau 1 | 124 m | 1 m |
+
+The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%. In Villeray four buses that used to stop at Jean-Talon now drive about 480 m farther, to a hole of 390 m in the street data.
+
+**Counterexample.** Of 105 streets carried over a median, three exist neither in OpenStreetMap nor in the city's network: Drolet at Saint-Joseph, Berri at Bibaud, and Villeray at Saint-Dominique. On our map they look like the others, with the same gap and no island, so no rule tells them apart. [`closedMedians.json`](street/app/villeray/closedMedians.json) lists them, and nobody drives over them. At Villeray and Saint-Dominique a cycle path does go through, which our bicycles miss.
+
+**Limitations.** In Plateau 2 cars still touch seven times in those 56 minutes (six before), all where one street steps sideways by 3 m. Stairs reach into side lanes at 12 homes in La Petite-Patrie and 7 in Plateau 1, where the test allows 4, before and after. Laying out the streets takes up to 41 ms instead of 26 on a Mac mini, spread over steps of about 2 ms, and an average frame costs about 0.01 ms more. No phone was timed.
+
+**Next test.** Fill the hole behind Jean-Talon in the street data and run the same buses. Compare the medians of each new neighbourhood with the city's network before it opens.

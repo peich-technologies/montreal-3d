@@ -366,9 +366,9 @@ test("lanes stay on the road and axes are walked at true distance", () => {
   assert.deepEqual(axisPoint(line, 5, 0), [3, 2]);
 });
 
-/** The traffic lane that runs closest to a place, and how it lies there. */
+/** The traffic lane that runs closest to a place, and how it lies there. Also one that the traffic of the map keeps out of, because something reaches into it: a street for both ways stays one. */
 const laneNear = (() => {
-  const { lanes } = streets({ axes: life.axes, signals: life.signals, stops: life.stops });
+  const { lanes } = streets({ axes: life.axes.map((row) => row.slice(0, 9)), signals: life.signals, stops: life.stops });
   const cell = 10,
     grid = new Map();
   for (const { drive } of lanes)

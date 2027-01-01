@@ -196,12 +196,19 @@ export function traffic(
     }
     return false;
   }
+  const showsGreen = (lane: Lane) => {
+    const rule = ruleOf(lane);
+    return rule.kind === "light" && colourOf(rule.turn, rule.group, clock) === "green";
+  };
   /** Whether nobody would be cut off by going across now. */
   function clearAcross(m: Mover, t: Turning) {
     for (const other of t.crossed)
       for (const who of holders.get(other) ?? [])
         // Who has the right to go and stands behind this one waits for it to go first.
         if (who !== m && !standsBehind(who, m)) return false;
+    for (const other of t.mixed[m.kind])
+      for (const who of holders.get(other) ?? [])
+        if (who !== m && who.kind !== m.kind && !standsBehind(who, m)) return false;
     // A car and a bicycle never turn side by side.
     if (Math.abs(t.turn) > 0.4)
       for (const who of holders.get(t) ?? [])
@@ -222,6 +229,10 @@ export function traffic(
     if (rule.kind === "free" && m.pace < creeping && m.halted < courtesy)
       for (const who of waiting.get(t.node) ?? [])
         if (who !== m && who.halted > patience && who.next && t.crossed.has(who.next) && ruleOf(who.leg.lane!).kind !== "free") return false;
+    // Who turns at a green light does the same for those who have waited there to turn across, or beside a car on a bicycle.
+    if (rule.kind === "light" && Math.abs(t.turn) > 0.4 && m.halted < courtesy)
+      for (const who of movers)
+        if (who !== m && who.halted > patience && who.leg.lane && !who.committed && who.next && (who.next === t ? who.kind !== m.kind : t.crossed.has(who.next)) && showsGreen(who.leg.lane)) return false;
     for (const other of t.crossed) {
       const theirs = ruleOf(other.from);
       const first =

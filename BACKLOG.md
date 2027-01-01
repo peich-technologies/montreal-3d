@@ -225,7 +225,7 @@ Count distinct nonempty `address` values on non-side faces of `district.bin` bui
 - [ ] Tell a grass wedge beside a park from a traffic island: people walk on one and not on the other.
 - [ ] Slide a pole further along its lane where a back gallery takes its place (8 poles in La Petite-Patrie, 3 in Villeray).
 - [ ] Find what holds a group on the road for 15 to 50 seconds at a skew corner while the hand shows (Villeray at -1020, -456, in 3 of 10 visits; La Petite-Patrie at -829, -228).
-- [ ] [Join the short pieces between the two roadways of a boulevard](LEARNINGS.md#rosemont-open-data), so that cross streets go on over the median (45 gaps in Villeray, 31 and 37 in the parts of Rosemont).
+- [x] [Join the short pieces between the two roadways of a boulevard](LEARNINGS.md#buses-that-left-their-line-at-a-boulevard-and-other-faults-in-the-traffic), so that cross streets go on over the median (45 gaps in Villeray, 31 and 37 in the parts of Rosemont).
 - [ ] Place Villeray's lights afresh: two crossings beside boulevards show green to both streets.
 - [ ] [Join the halves of a crossroads](LEARNINGS.md#saint-michel) where a short link without kerbs is left out, so that no lane ends there. Build all areas again and count before and after.
 - [ ] Give the lights that the city does not list, on Pie-IX and along Crémazie, their walking signals from another source.

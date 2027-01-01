@@ -1,5 +1,6 @@
 import * as T from "three";
 import { carFleet, type Car } from "./cars";
+import { closedMedians } from "./closedMedians";
 import { reflections } from "./reflections";
 import { sidewalkRise } from "./slabs";
 import type { Season } from "./seasons";
@@ -38,6 +39,7 @@ import { viewScale, type Crossings } from "./crossings";
 import type { Drivable } from "./driving/town";
 import { light, tumble, type Light, type Spot } from "./driving/loose";
 import type { Body } from "./driving/car";
+import { areas } from "./place";
 import { onGround } from "./stationPlan";
 import { crews, type Crews } from "./works/crew";
 import type { Job } from "./works/setup";
@@ -278,8 +280,8 @@ export function streetLife(
   let centre = { x: Infinity, z: Infinity };
   function streetsHere(x: number, z: number) {
     const lives = [...sides].filter(({ life }) => life);
-    const all = <K extends Exclude<keyof StreetsHere, "beside" | "lines">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
-    const city: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands"), lines };
+    const all = <K extends Exclude<keyof StreetsHere, "beside" | "closed" | "lines">>(key: K) => lives.flatMap(({ life }) => life![key] as unknown[]) as unknown as StreetsHere[K];
+    const city: StreetsHere = { axes: all("axes"), signals: all("signals"), stops: all("stops"), crosswalks: all("crosswalks"), buses: all("buses"), islands: all("islands"), closed: closedMedians(areas[0]), lines };
     const nothing = { takes: () => false, at: () => false, shut: () => false, barred: () => false };
     const works = together(lives.map(({ life, yards }) => ({ works: yards?.passing() ?? nothing, streets: life!.axes.length })));
     const local = streetsAround(city, works, x, z);

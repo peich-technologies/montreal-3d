@@ -9,7 +9,7 @@ import { area, files, pilot } from "./here.mjs";
  */
 const first = {
   /** Metres of sidewalk through a post, and people on islands, of all that were looked at. */
-  throughPosts: 0.004, onIslands: 0.004,
+  throughPosts: 0.001, onIslands: 0.004,
   /** Ways over a street with lights where nobody sees a walking signal. */
   withoutFigure: 0,
   /** Things that a car, a truck or a bus touches on its way. */
@@ -24,7 +24,7 @@ const first = {
 const others = {
   "petite-patrie": {
     // One corner beside a park, which the map takes for an island, and the corner of a street that is newer than its photo.
-    throughPosts: 0.006, onIslands: 0.011, withoutFigure: 4,
+    throughPosts: 0.001, onIslands: 0.011, withoutFigure: 4,
     touched: 11, crownsInWalls: 30,
     // Works on a ramp beside Rosemont that reach over the end of the boulevard, and works in a bend.
     lanesInWorks: 17,

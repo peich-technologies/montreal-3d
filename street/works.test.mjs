@@ -498,7 +498,8 @@ for (const season of ["summer", "winter"])
       { lanes } = streets(real, rules.takes, rules);
     // Only a few streets are lost, and each lane that is left leads on as before. A block that is shut takes the lanes along with it that lead nowhere else: on the Plateau one street in eleven.
     assert.ok(lanes.length > free.lanes.length * 0.9, `${lanes.length} of ${free.lanes.length}`);
-    for (const l of lanes) assert.ok(l.turns.length || !free.lanes[l.id].turns.length);
+    const before = new Map(free.lanes.map((l) => [l.id, l]));
+    for (const l of lanes) assert.ok(l.turns.length || !before.get(l.id).turns.length, `lane ${l.id} leads nowhere`);
     let touching = 0;
     for (const l of lanes) for (let at = 0; at <= l.drive.long; at += 0.25) if (sites.some((s) => onSite(s, ...pointAt(l.drive, at), 0.85))) touching += 0.25;
     assert.ok(touching <= leftovers.lanesInWorks, `${touching} m of lanes in works`);

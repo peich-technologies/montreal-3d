@@ -1,0 +1,5 @@
+[
+  { "street": "rue Drolet", "meets": "boulevard Saint-Joseph", "at": [297887.5, 5042853] },
+  { "street": "rue Berri", "meets": "rue Bibaud", "at": [297838.5, 5043174.5] },
+  { "street": "rue Villeray", "meets": "rue Saint-Dominique", "at": [295054.5, 5044211] }
+]
