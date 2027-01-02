@@ -16,7 +16,7 @@ import {
   type Plan,
   type Shape,
 } from "./shapes.ts";
-import type { Tile } from "./tiles.ts";
+import type { Served as Tile } from "./fuelTile.ts";
 
 /** How the material treats a surface: the fourth number of `look`. */
 export const stuffs = {
@@ -418,7 +418,7 @@ export function standing(tile: Tile, plan: Plan, { road, here, banks, parked, ta
         // The kerb has to run straight past the whole car: corners and bays end the row.
         const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
         const ends = [-2.7, 2.7].map((d) => road.reach(p.x + p.ux * d, p.z + p.uz * d, -sign * p.uz, sign * p.ux, 14));
-        if (!here(cx, cz) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35) || !level(tile, plan, cx, cz, p)) continue;
+        if (!here(cx, cz) || tile.lots?.on(cx, cz, 1) || [-2.3, 0, 2.3].some((d) => tile.lots?.entrance(cx + p.ux * d, cz + p.uz * d)) || ends.some((d) => Math.abs(d - kerb[s]) > 0.35) || !level(tile, plan, cx, cz, p)) continue;
         // On a street with traffic both ways the cars on the left look the other way.
         const turn = both && !s ? -1 : 1;
         found.cars.push([cx, cz, headingOf(p.ux * turn, p.uz * turn), pick(models, luck / taken), pick(painted, chance(cx, cz, 3)), 0]);
@@ -435,7 +435,7 @@ export function standing(tile: Tile, plan: Plan, { road, here, banks, parked, ta
       const sign = s ? 1 : -1,
         off = kerb + 0.6;
       const [cx, cz] = [p.x - sign * p.uz * off, p.z + sign * p.ux * off];
-      if (!here(cx, cz) || road.holds(cx, cz)) continue;
+      if (!here(cx, cz) || road.holds(cx, cz) || tile.lots?.on(cx, cz) || tile.lots?.entrance(cx, cz)) continue;
       found.lamps.push([cx, cz, headingOf(sign * p.uz, -sign * p.ux), 0]);
       found.wooden.push(wooden);
     }
@@ -457,7 +457,7 @@ export function dressing(tile: Tile, plan: Plan, { cars = true } = {}): Shape {
       Math.min(wide / cell - 1, Math.floor(z / cell)) * (wide / cell) +
         Math.min(wide / cell - 1, Math.floor(x / cell))
     ];
-  kerbs(pieces, road, walk, level, quarter, here);
+  kerbs(pieces, road, walk, level, quarter, here, tile.lots?.entrance);
 
   const stood = standing(tile, plan, ways);
   if (cars)
@@ -566,6 +566,8 @@ function kerbs(
   level: (x: number, z: number) => number,
   quarter: (x: number, z: number) => number,
   here: (x: number, z: number) => boolean,
+  /** Where cars cross the sidewalk, and the kerb is down. */
+  lowered?: (x: number, z: number) => boolean,
 ) {
   for (const [px, pz, qx, qz, cut] of road.edges) {
     const long = Math.hypot(qx - px, qz - pz);
@@ -576,8 +578,11 @@ function kerbs(
     const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
     if (road.holds(mx - uz * 0.1, mz + ux * 0.1))
       [ax, az, bx, bz, ux, uz] = [bx, bz, ax, az, -ux, -uz];
-    const many = Math.ceil(long / 8);
+    const down = (s: number) => lowered?.(ax + ux * s, az + uz * s);
+    const crossed = lowered && Array.from({ length: Math.ceil(long) + 1 }, (_, s) => Math.min(s, long)).some(down);
+    const many = Math.ceil(long / (crossed ? 0.5 : 8));
     for (let k = 0; k < many; k++) {
+      if (crossed && down((long * (k + 0.5)) / many)) continue;
       // A little longer than the edge, so that no gap opens where it turns.
       const [s, t] = [(long * k) / many - 0.06, (long * (k + 1)) / many + 0.06];
       const [x, z] = [ax + (ux * (s + t)) / 2, az + (uz * (s + t)) / 2];

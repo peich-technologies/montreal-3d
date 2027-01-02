@@ -2,12 +2,17 @@ import * as T from "three";
 import { groveOf, type MountainPark } from "./island/mountainPark.ts";
 import type { mountainGrounds } from "./mountainGrounds";
 import type { Stage } from "./quarter";
+import { forecourtLook, forecourts, type Forecourts } from "./fuel.ts";
+import { carsAtPumps, drawnStations, fuelStations, lightsOf, openFuel, undrawn, type FuelStation } from "./fuelPlan.ts";
+import type { Breakables, Breaker } from "./driving/breaking.ts";
+import type { Part as Broken } from "./driving/rubble.ts";
+import type { Reflections } from "./reflections";
 import type { Season } from "./seasons";
 import type { Sight } from "./sight";
 import { skylineTiles, tileRadius } from "./neighbours.ts";
 import { breath } from "./breath.ts";
 import { client } from "./tasks.ts";
-import { inside, type Point } from "./geo.ts";
+import { inside, ringBounds, type Point } from "./geo.ts";
 import { boxOf, owns, step, type Heights } from "./grid.ts";
 import { pavementHeight } from "./slabs.ts";
 import { trunkOf } from "./driving/posts.ts";
@@ -43,6 +48,8 @@ export type Opened = {
   outlines?: Outlines;
   /** The cars, the lamps and the names of its streets, in metres from its corner. */
   street?: Street & { names: NamedStreet[] };
+  /** The fuel stations whose middle lies on it, in the metres of the page. */
+  stations?: FuelStation[];
 };
 export type IslandTasks = {
   /** What stands along the streets of a near tile, for those who are close to it. */
@@ -193,6 +200,9 @@ type Up = {
   outlines?: Outlines;
   squares?: Map<string, number[]>;
   known: Map<number, Standing>;
+  /** Its fuel stations, and those of them that no detailed part of the city draws. */
+  stations?: FuelStation[];
+  served?: { own: FuelStation[]; pumps: Forecourts; solid: Breakables; halls: { one: Standing; box: ReturnType<typeof ringBounds> }[] };
   /** The shores of its waters, from its corner. */
   shores?: Point[][];
   cover: T.Texture;
@@ -223,6 +233,8 @@ export async function openCity(
     grounds,
     park,
     light,
+    mirror,
+    wreck,
   }: {
     stage: Stage;
     grounds: typeof mountainGrounds;
@@ -233,6 +245,9 @@ export async function openCity(
     poised: (part: T.Object3D) => Promise<void>;
     /** Something came or went, which casts shadows or not. */
     changed: (shadows: boolean) => void;
+    mirror: Pick<Reflections, "use">;
+    /** What takes broken things out of the picture, once someone plays. */
+    wreck: () => { breaker(area: string): Breaker; expect(parts: Iterable<Broken>): void } | undefined;
   } & Furnishers,
 ) {
   // Metres up to which the streets are dressed, the ground is painted finely and trees have boughs.
@@ -376,6 +391,56 @@ export async function openCity(
     }
   }
   const free = (x: number, z: number) => !detailed.some(({ heights }) => owns(heights, x, z));
+  /** What the fuel stations of all tiles are drawn with, from the first one on. */
+  let painted: ReturnType<typeof forecourtLook> | undefined;
+  signal.addEventListener("abort", () => painted?.dispose(), { once: true });
+  const level = (x: number, z: number) => {
+    const tile = tileAt(x, z)!;
+    return levelAt({ heights: tile.level } as Tile, plans[tile.kind], x - tile.corner[0], z - tile.corner[1]);
+  };
+  const broken = {
+    fell: (...one: Parameters<Breaker["fell"]>) => wreck()?.breaker("island").fell(...one),
+    topple: (...one: Parameters<Breaker["topple"]>) => wreck()?.breaker("island").topple(...one),
+  };
+  let drawnBefore = drawnStations;
+  /** Stands the stations of a tile for as long as no detailed part of the city has drawn its own of them. */
+  function refuel(tile: Up) {
+    if (!tile.stations || !tile.street) return;
+    const theirs = fuelStations.filter((s) => !tile.stations!.includes(s));
+    const own = tile.stations.filter((s) => undrawn(s, theirs, free));
+    const { served } = tile;
+    if (served?.own.length === own.length && served.own.every((s, k) => s === own[k])) return;
+    close(tile);
+    tile.street.spills = own.flatMap(lightsOf);
+    if (!own.length) return;
+    painted ??= forecourtLook(snow, mirror, phone);
+    const pumps = forecourts(own, level, () => false, snow, mirror, phone, stage.work, painted);
+    const solid = pumps.breakables(broken);
+    const halls = own.flatMap(({ shop, wash }) => [shop, wash].filter((ring) => ring !== null).map((ring) => ({ one: { rings: [ring] }, box: ringBounds([ring]) })));
+    tile.served = { own, pumps, solid, halls };
+    wreck()?.expect(solid.samples);
+    if (seen) pumps.follow(seen.sight.eye);
+    void poised(pumps).then(() => {
+      if (signal.aborted || tile.served?.pumps !== pumps) return;
+      group.add(pumps);
+      changed(true);
+    });
+  }
+  function close(tile: Up) {
+    if (!tile.served) return;
+    group.remove(tile.served.pumps);
+    tile.served.pumps.dispose();
+    tile.served = undefined;
+  }
+  /** The ground beside some stations is known better now. */
+  function resettle(corner: Point, size: Point) {
+    for (const { served } of up.values())
+      if (served?.own.some((s) => { const [x0, z0, x1, z1] = ringBounds([s.ground, s.canopy]); return x1 > corner[0] - 8 && x0 < corner[0] + size[0] + 8 && z1 > corner[1] - 8 && z0 < corner[1] + size[1] + 8; })) settle(served.pumps);
+  }
+  function settle(pumps: Forecourts) {
+    pumps.settle();
+    if (seen) pumps.follow(seen.sight.eye);
+  }
   /** Gives a picture of the ground to the graphics chip, in place of the one before. */
   function show(cover: T.Texture, picture: ImageBitmap) {
     cover.dispose();
@@ -478,8 +543,11 @@ export async function openCity(
     tile.wood?.mesh.dispose();
     tile.mountain?.grounds?.dispose();
     undress(tile);
+    close(tile);
+    if (tile.stations) openFuel(fuelKey(tile));
     if (tile.street) clear(tile.street);
   }
+  const fuelKey = ({ i, j }: Pick<Up, "i" | "j">) => `island/${i}_${j}`;
   /** Tells the coarser tile that a finer one took over a square of it, or left it. */
   function relieve({ kind, i, j }: Pick<Up, "kind" | "i" | "j">, taken: boolean) {
     if (kind === "far") return;
@@ -574,11 +642,6 @@ export async function openCity(
       return;
     }
     const tile = build(kind, i, j, far ? (index.corner as Point) : [i * plan.size[0], j * plan.size[1]], made);
-    for (const { kind: finer, i, j } of up.values()) {
-      if (finer === "far" || finer === kind) continue;
-      const at = place(finer, i, j);
-      if (at.key === key) tile.replaced.add(at.square);
-    }
     await poised(tile.group);
     signal.throwIfAborted();
     const turn = breath();
@@ -594,8 +657,21 @@ export async function openCity(
       made.cover.close();
       return release(tile);
     }
+    // Finer tiles may have come while this one was made ready.
+    for (const { kind: finer, i, j } of up.values()) {
+      if (finer === "far" || finer === kind) continue;
+      const at = place(finer, i, j);
+      if (at.key === key) tile.replaced.add(at.square);
+    }
     arrange(tile);
     up.set(key, tile);
+    if (made.stations?.length && tile.street) {
+      tile.stations = made.stations;
+      openFuel(fuelKey(tile), { stations: made.stations });
+      tile.street.cars.push(...carsAtPumps(made.stations));
+    }
+    if (kind === "near") resettle(tile.corner, plan.size as Point);
+    refuel(tile);
     // Cars and lamps ask how high the ground is, which this tile knows from now on.
     if (tile.street) furnish(tile.street, free, { park, light });
     group.add(tile.group);
@@ -740,6 +816,8 @@ export async function openCity(
       const other = [...before, ...now].filter((one) => before.includes(one) !== now.includes(one));
       for (const tile of up.values()) if (other.some(({ heights }) => touches(heights, ...tile.corner, ...(plans[tile.kind].size as Point)))) {
         arrange(tile);
+        refuel(tile);
+        if (tile.served) settle(tile.served.pumps);
         if (tile.street) furnish(tile.street, free, { park, light });
       }
       looked = "";
@@ -757,9 +835,17 @@ export async function openCity(
     /** Leaves out what a look does not reach within so many metres. Holds until the next one. */
     look(sight: Sight, far: number) {
       seen = { sight, far };
+      if (drawnBefore !== drawnStations) {
+        drawnBefore = drawnStations;
+        for (const tile of up.values()) {
+          refuel(tile);
+          if (tile.stations && tile.street) furnish(tile.street, free, { park, light });
+        }
+      }
       for (const tile of up.values()) {
         pick(tile);
         tile.mountain?.grounds?.look(sight);
+        tile.served?.pumps.follow(sight.eye);
       }
     },
     setSeason(season: Season) {
@@ -769,8 +855,7 @@ export async function openCity(
       return [...up.values()].flatMap((tile) => tile.mountain?.grove.seats.filter((s) => Math.abs(s.x - x) < room && Math.abs(s.z - z) < room) ?? []);
     },
     ground(x: number, z: number) {
-      const tile = tileAt(x, z)!;
-      return tile.mountain?.grounds?.floor(x, z) ?? levelAt({ heights: tile.level } as Tile, plans[tile.kind], x - tile.corner[0], z - tile.corner[1]);
+      return tileAt(x, z)!.mountain?.grounds?.floor(x, z) ?? level(x, z);
     },
     on,
     /** The rectangle around the whole island. */
@@ -797,6 +882,9 @@ export async function openCity(
       const [u, v] = tile.corner,
         found = squaresOf(tile).get(Math.floor((x - u) / cell) + " " + Math.floor((z - v) / cell)) ?? [];
       const all: Standing[] = tile.outlines.footing ? [tile.outlines.footing] : [];
+      const [a, b] = [u + Math.floor((x - u) / cell) * cell, v + Math.floor((z - v) / cell) * cell];
+      for (const { served } of up.values())
+        for (const { one, box } of served?.halls ?? []) if (box[2] > a && box[0] < a + cell && box[3] > b && box[1] < b + cell) all.push(one);
       for (let k = 0; k < found.length; k += 2) {
         const [ring, at] = [found[k], found[k + 1]];
         let one = tile.known.get(ring);
@@ -818,6 +906,8 @@ export async function openCity(
         [i * size, (i + 1) * size],
         [j * size, (j + 1) * size],
       ];
+      for (const { served } of up.values())
+        for (const post of served?.solid.posts ?? []) if (post[0] >= u[0] && post[0] < u[1] && post[1] >= v[0] && post[1] < v[1]) found.push(post);
       for (const tile of new Set(u.flatMap((x) => v.map((z) => nearAt(x, z))))) {
         for (const [x, z] of tile?.street?.lit ?? []) if (x >= u[0] && x < u[1] && z >= v[0] && z < v[1]) found.push([x, z, 0.12]);
         for (const post of tile?.mountain?.grove.posts ?? [])
@@ -833,6 +923,8 @@ export async function openCity(
       }
       return found;
     },
+    /** Samples of what can break there now. */
+    samples: () => [...up.values()].flatMap(({ served }) => served?.solid.samples ?? []),
     /** The borough or town that a place is in. */
     place: placeAt,
     /** The names of the streets within so many metres of a place. The same list for as long as nothing changes. */

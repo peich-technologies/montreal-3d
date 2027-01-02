@@ -36,6 +36,8 @@ WIDTHS = {"motorway": 16, "motorway_link": 8, "trunk": 14, "primary": 15, "secon
 WALK = 2.2
 # A forecourt without a lot of its own reaches so far around canopy and shop.
 APRON = 9
+# A strip thinner than this is where two outlines of one roof differ, not a building.
+NARROWEST = 3
 # A canopy wider than this has its pumps in rows across it.
 WIDE = 12.6
 # Metres that a car at a pump and the island beside it need along the canopy, and between two rows.
@@ -229,7 +231,7 @@ def rest_of(roof, station, lot):
     """What a surveyed roof keeps once the station is taken out, with the wall that each edge had."""
     shape = sh.Polygon(roof["rings"][0], roof["rings"][1:]).buffer(0)
     own = station.union(shape.intersection(lot)) if lot is not None else station
-    kept = [p for p in parts(shape.difference(own.buffer(0.3, join_style="mitre")).buffer(-0.6).buffer(0.6, join_style="mitre")) if p.area > 25]
+    kept = [p for p in parts(shape.difference(own.buffer(0.3, join_style="mitre")).buffer(-0.6).buffer(0.6, join_style="mitre")) if p.area > 25 and not p.buffer(-NARROWEST / 2, join_style="mitre").is_empty]
     if not kept:
         return {"id": roof["id"], "rings": [], "front": [], "homes": []}
     before, k = [], 0
@@ -268,7 +270,7 @@ def fetch(path, url):
     return json.loads(path.read_text())
 
 
-def register(folder):
+def register(folder, within=lambda x, z: abs(x) < REACH[0] and abs(z) < REACH[1]):
     """The stations that sell fuel today, where the province has them."""
     from pyproj import Transformer
 
@@ -280,7 +282,7 @@ def register(folder):
         x, y = to_map(lon, lat)
         x, z = x - E, N - y
         own = f["properties"]
-        if abs(x) < REACH[0] and abs(z) < REACH[1] and own["Status"] == "En opération":
+        if within(x, z) and own["Status"] == "En opération":
             prices = [next((float(p["Price"].rstrip("¢")) for p in own["Prices"] if p["GasType"] == kind and p["Price"]), None) for kind in ("Régulier", "Super", "Diesel")]
             found.append({"x": x, "z": z, "lon": lon, "lat": lat, "brand": own["brand"], "address": " ".join(own["Address"].split(",")[0].split()), "prices": prices})
     return record["metadata"]["generated_at"][:10], sorted(found, key=lambda s: (s["z"], s["x"]))
@@ -424,6 +426,42 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
     }  # fmt: skip
 
 
+def canopy_of(built, spot, reach=22):
+    """The canopy that the open map has at a station, and whether it is mapped there as a building."""
+    canopies = [g for t, g in built if is_roof(t) and g.area > 55 and g.distance(spot) < reach]
+    if not canopies:
+        return None, False
+    canopy = min(canopies, key=lambda g: g.distance(spot) - g.area / 100)
+    return canopy, next(t for t, g in built if g.equals(canopy))["building"] != "roof"
+
+
+def shop_of(canopy, solid, built, near, surveyed, lot):
+    """The shop of a station, its car washes that stand by themselves, and where its shop has the door of one."""
+    if surveyed is not None and lot is not None:
+        shops = [p for p in parts(surveyed.intersection(lot).difference(canopy.buffer(0.7, join_style="mitre")).buffer(-1.2, join_style="mitre").buffer(1.2, join_style="mitre")) if p.area > 25]
+    else:
+        standing = [(t, largest(g.difference(canopy.buffer(0.02)))) for t, g in built if not g.equals(canopy) and t["building"] not in ("roof", *HOMES) and t.get("layer") != "1"]
+        fits = [(t, g) for t, g in standing if g.area > 25 and (lot is None or g.intersection(lot).area > 0.5 * g.area)]
+        shops = [g for t, g in fits if t.get("amenity") == "fuel"] or [g for _, g in fits if g.area < 420]
+        # A canopy mapped as a building has its own booth, and does not borrow the neighbour's house.
+        if solid and not any(t.get("amenity") == "fuel" for t, _ in fits):
+            shops = [g for g in shops if g.distance(canopy) < 3]
+        elif not any(g.distance(canopy) < 24 for g in shops):
+            shops = [counter(g, canopy) for _, g in fits if g.area >= 420 and g.distance(canopy) < 14]
+    shops = [g for g in shops if g.distance(canopy) < 24]
+    washing = [g for t, g in near if t.get("amenity") == "car_wash"]
+    washed = [any(w.distance(g) < 1 for w in washing) for g in shops]
+    shop = min(shops, key=lambda g: g.distance(canopy) - g.area / 40 + (12 if len(shops) > 1 and washed[shops.index(g)] else 0), default=None)
+    wash = [g for g, wet in zip(shops, washed) if wet and g is not shop]
+    bay = next((w.centroid for w in washing if shop is not None and w.distance(shop) < 4), None) if not wash else None
+    return shop, wash, bay
+
+
+def lines_of(near):
+    """The streets of the open map around a station with their sidewalks, as wide as such streets usually are."""
+    return sh.union_all([g.buffer(WIDTHS[t["highway"]] / 2 + WALK) for t, g in near if t.get("highway") in WIDTHS and t.get("tunnel") != "yes"])
+
+
 def build(folder, roll=None, surface=None, terrain=None):
     day, stations = register(folder)
     found = surroundings(folder, stations)
@@ -441,35 +479,17 @@ def build(folder, roll=None, surface=None, terrain=None):
         built = [(t, g) for t, g in near if "building" in t and g.geom_type == "Polygon" and g.area > 12]
         own = [g for use, g in roll if use.startswith("553") and g.distance(spot) < 6]
         lot = max(own, key=lambda g: g.area) if own else None
-        canopies = [g for t, g in built if is_roof(t) and g.area > 55 and g.distance(spot) < 22]
-        if not canopies:
+        canopy, solid = canopy_of(built, spot)
+        if canopy is None:
             print("no canopy for", s["brand"], s["address"], round(s["x"]), round(s["z"]))
             continue
-        canopy = min(canopies, key=lambda g: g.distance(spot) - g.area / 100)
-        solid = next(t for t, g in built if g.equals(canopy))["building"] != "roof"
         # The city's own outlines of the roofs that touch it win over the open map.
         roofs = [(b, g) for b, g in survey if g.distance(spot) < 40 and (g.intersection(canopy).area > 8 or lot is not None and g.intersection(lot).area > 0.6 * g.area)]
         surveyed = sh.union_all([g for _, g in roofs]) if roofs else None
         if surveyed is not None and surveyed.intersection(canopy).area > 0.5 * canopy.area:
             canopy = settled(canopy, surveyed)
-        if surveyed is not None and lot is not None:
-            shops = [p for p in parts(surveyed.intersection(lot).difference(canopy.buffer(0.7, join_style="mitre")).buffer(-1.2, join_style="mitre").buffer(1.2, join_style="mitre")) if p.area > 25]
-        else:
-            standing = [(t, largest(g.difference(canopy.buffer(0.02)))) for t, g in built if not g.equals(canopy) and t["building"] not in ("roof", *HOMES) and t.get("layer") != "1"]
-            fits = [(t, g) for t, g in standing if g.area > 25 and (lot is None or g.intersection(lot).area > 0.5 * g.area)]
-            shops = [g for t, g in fits if t.get("amenity") == "fuel"] or [g for _, g in fits if g.area < 420]
-            # A canopy mapped as a building has its own booth, and does not borrow the neighbour's house.
-            if solid and not any(t.get("amenity") == "fuel" for t, _ in fits):
-                shops = [g for g in shops if g.distance(canopy) < 3]
-            elif not any(g.distance(canopy) < 24 for g in shops):
-                shops = [counter(g, canopy) for _, g in fits if g.area >= 420 and g.distance(canopy) < 14]
-        shops = [g for g in shops if g.distance(canopy) < 24]
-        washing = [g for t, g in near if t.get("amenity") == "car_wash"]
-        washed = [any(w.distance(g) < 1 for w in washing) for g in shops]
-        shop = min(shops, key=lambda g: g.distance(canopy) - g.area / 40 + (12 if len(shops) > 1 and washed[shops.index(g)] else 0), default=None)
-        wash = [g for g, wet in zip(shops, washed) if wet and g is not shop]
-        bay = next((w.centroid for w in washing if shop is not None and w.distance(shop) < 4), None) if not wash else None
-        lines = sh.union_all([g.buffer(WIDTHS[t["highway"]] / 2 + WALK) for t, g in near if t.get("highway") in WIDTHS and t.get("tunnel") != "yes"])
+        shop, wash, bay = shop_of(canopy, solid, built, near, surveyed, lot)
+        lines = lines_of(near)
         street = sh.union_all([g.intersection(spot.buffer(95)) for g in (paved, beyond)])
         # Where the map draws no street at all, the lines of the open map tell where it is.
         walks = footways

@@ -30,13 +30,30 @@ const looks: Record<string, Look> = {
   Ultramar: { main: "#123f8c", second: "#f6c400", letters: "#ffffff", name: "Ultramar", slant: "italic" },
   "Canadian Tire": { main: "#c9202b", second: "#1f7a3e", letters: "#ffffff", name: "Canadian Tire" },
   "Couche-Tard": { main: "#c4202c", second: "#f39a1c", letters: "#ffffff", name: "Couche-Tard" },
+  Crevier: { main: "#1d3f86", second: "#e4332b", letters: "#ffffff", name: "Crevier" },
+  Costco: { main: "#f2f2ef", second: "#d9232e", letters: "#c8202c", name: "Costco" },
+  Sonic: { main: "#1f5fae", second: "#f0b81c", letters: "#ffffff", name: "Sonic", slant: "italic" },
+  Mobil: { main: "#f3f4f5", second: "#d8262e", letters: "#1b3f94", name: "Mobil" },
+  Petroplus: { main: "#16713f", second: "#f2c31c", letters: "#ffffff", name: "Petroplus" },
+  Harnois: { main: "#b5202b", second: "#eceded", letters: "#ffffff", name: "Harnois" },
+  "Super Gaz": { main: "#2a2f36", second: "#e5871c", letters: "#ffffff", name: "Super Gaz" },
 };
 export const brands = Object.keys(looks);
 
 const sheet = 1024;
 const blank: [number, number] = [980, 984];
-const nameAt = (brand: string): Area => [(brands.indexOf(brand) % 2) * 312, Math.floor(brands.indexOf(brand) / 2) * 82, 304, 74];
-const bandAt = (brand: string): Area => [(brands.indexOf(brand) % 3) * 208, 248 + Math.floor(brands.indexOf(brand) / 3) * 44, 200, 36];
+/** Six names fill the top of the sheet, and the others two rows of smaller ones at its foot. */
+export function nameAt(brand: string): Area {
+  const k = brands.indexOf(brand),
+    n = k - 6;
+  return k < 6 ? [(k % 2) * 312, Math.floor(k / 2) * 82, 304, 74] : [(n % 4) * 246, 836 + Math.floor(n / 4) * 62, 238, 58];
+}
+export function bandAt(brand: string): Area {
+  const k = brands.indexOf(brand),
+    n = k - 6;
+  if (k < 6) return [(k % 3) * 208, 248 + Math.floor(k / 3) * 44, 200, 36];
+  return n < 4 ? [n * 208, 960, 200, 36] : [696, 596 + (n - 4) * 39, 200, 36];
+}
 const cells = "0123456789,-";
 const digitAt = (sign: string): Area => [cells.indexOf(sign) * 44, 340, 40, 62];
 const interior: Area = [632, 0, 392, 236],
@@ -78,7 +95,7 @@ export function fuelSheet(phone: boolean) {
   for (const brand of brands) {
     const { main, letters, name, slant } = looks[brand];
     fill(main, nameAt(brand));
-    write(name, nameAt(brand), letters, 56, slant);
+    write(name, nameAt(brand), letters, nameAt(brand)[3] * 0.76, slant);
     fill(main, bandAt(brand));
     write("DÉPANNEUR", bandAt(brand), letters, 25);
   }

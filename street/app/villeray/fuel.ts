@@ -10,6 +10,20 @@ import { weathered } from "./weathered.ts";
 
 type Near = Built & { mesh: T.Mesh<T.BufferGeometry>; order: ArrayLike<number> };
 
+/** What all stations are drawn with. Whoever makes it lets go of it. */
+export function forecourtLook(snow: { value: number }, mirror: Pick<Reflections, "use">, phone: boolean) {
+  const map = fuelSheet(phone);
+  const material = weathered(mirror.use(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, map })), snow);
+  material.shadowSide = T.DoubleSide;
+  return {
+    material,
+    dispose() {
+      material.dispose();
+      map.dispose();
+    },
+  };
+}
+
 /** The fuel stations: each with its canopy, pumps, shop and price sign, built as someone comes near. */
 export function forecourts(
   fuelStations: readonly FuelStation[],
@@ -20,11 +34,12 @@ export function forecourts(
   mirror: Pick<Reflections, "use">,
   phone: boolean,
   work: Chores,
+  /** What the stations of several lists share. */
+  shared?: ReturnType<typeof forecourtLook>,
 ) {
   const group = new T.Group();
-  const map = fuelSheet(phone);
-  const material = weathered(mirror.use(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, map })), snow);
-  material.shadowSide = T.DoubleSide;
+  const look = shared ?? forecourtLook(snow, mirror, phone),
+    { material } = look;
   const reach = phone ? 240 : 420;
   const near = new Map<FuelStation, Near | "coming">();
   // What was knocked over stands here no more.
@@ -75,7 +90,7 @@ export function forecourts(
     group.remove(made.mesh);
     made.mesh.geometry.dispose();
   }
-  function fell(breaker: Breaker, s: FuelStation, thing: FuelThing, one: Broken) {
+  function fell(breaker: Pick<Breaker, "fell" | "topple">, s: FuelStation, thing: FuelThing, one: Broken) {
     const there = () => {
       const made = near.get(s);
       return made === "coming" ? undefined : made;
@@ -99,7 +114,7 @@ export function forecourts(
   }
   return Object.assign(group, {
     /** Pumps, bollards, bins and signs give way. The canopy's columns and the shop do not. */
-    breakables(breaker: Breaker): Breakables {
+    breakables(breaker: Pick<Breaker, "fell" | "topple">): Breakables {
       return {
         ...fuelSolids((s, thing) => (one) => fell(breaker, s, thing, one), fuelStations),
         samples: [{ material, shape: cutOut(afar!.mesh.geometry, [0, 3], afar!.order, group.position) }],
@@ -123,8 +138,7 @@ export function forecourts(
     dispose() {
       afar?.mesh.geometry.dispose();
       for (const s of [...near.keys()]) drop(s);
-      material.dispose();
-      map.dispose();
+      if (!shared) look.dispose();
     },
   });
 }

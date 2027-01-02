@@ -1453,7 +1453,8 @@ export default function Viewer() {
                     Images de 2018 adaptées des données de la Ville de
                     Montréal, de la CMM et du gouvernement du Québec
                     (© Gouvernement du Québec).
-                    Les stations-service et les prix du 26 décembre 2026
+                    Les stations-service et les prix du 26 décembre
+                    2026 (1ᵉʳ janvier 2027 ailleurs dans l’île)
                     proviennent de la Régie de l’énergie du Québec. Pour
                     les grands parcs, l’autoroute, les stations-service et
                     la ville au-delà du secteur {area.name}, nous avons
@@ -1462,7 +1463,7 @@ export default function Viewer() {
                   <>
                     Adapted from Ville de Montréal, CMM and © Gouvernement du
                     Québec, 2018 imagery. Fuel stations and their prices on 26
-                    December 2026: Régie de l’énergie du Québec. Large parks, the
+                    December 2026 (1 January 2027 elsewhere on the island): Régie de l’énergie du Québec. Large parks, the
                     motorway, the fuel stations and the city beyond {area.name} contain
                     data ©
                   </>,

@@ -2449,3 +2449,22 @@ The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%
 **Limitations.** Open loggias under a turret are still solid wall, which alone explains three refusals on avenue Laval. Bays of two upper floors only are left out. The blind comparison and the verdict come from the same model. A home with a turret lends its front to nobody, so about half of the undrawn walls of the Plateau now borrow from another home than before.
 
 **Next test.** Draw the open loggia, then see whether the homes of avenue Laval pass.
+
+<a id="island-fuel"></a>
+## 2027-01-01 | Does every fuel station of the island stand on the map?
+
+**Inputs.** The province's price register of 1 January 2027 has 228 open stations on the island. We compared it with the lists of the four released neighbourhoods at `2da77b8e`, with OpenStreetMap (233 stations) and with the lots that the city's property roll holds for fuel. The roll covers the linked cities too.
+
+**Before.** 23 of the 228 stood on the map, all in released neighbourhoods. Elsewhere their canopies were plain buildings with walls and windows.
+
+**Method.** [`island/fuel.py`](neighbourhood/island/fuel.py) uses the plans of `fuel.py` on the published tiles of the island. A canopy comes from a neighbourhood's own list, else from OpenStreetMap, else from the surveyed roof on the lot that looks most like one, else from a standard plan along the street. On 77 lots where OpenStreetMap knows the canopy, the choice among surveyed roofs was right on 73. Without a fuel lot on the roll a station gets an apron of 9 m around it. [`fuelRegister.json`](neighbourhood/island/fuelRegister.json) says for each station which of these it used.
+
+**Outcome.** 227 stand: 53 from neighbourhood lists (the 23 of before and 30 of neighbourhoods that are not released yet), 100 from OpenStreetMap, 48 from the survey (three of them went into the Plateau lists, which lacked them) and 26 on the standard plan. 7067 Newman is left out, because the register has it inside a shopping centre and no other map shows it. 31 stations of OpenStreetMap are more than 60 m from any open one in the register and stay out. Tests hold every station of the register to a place or a reason, and clear of roads, water, buildings and each other.
+
+**What failed first.** A coarse tile counted a building in the square of its first corner, so the plain station stayed under the real one in Verdun. It now counts in the square of its middle. Homes of the Plateau are divided by the number of a wall, so a station added to a list breaks the page until `homes.mjs` and `plots.mjs` have run again. A strip less than 3 m wide, left where two outlines of one roof differ, stood under a canopy on rue Masson and is now dropped.
+
+**Weight.** The 242 files have 283 KB together and 4.2 KB at most. Around one station six are read, 6 KB. The script grows by 10 KB (5 KB compressed). On the mini, in three rounds in turns with and without the stations in Verdun, the graphics chip took 10.4 and 10.5 ms a frame from above and 8.8 and 8.2 ms in the street. At phone size buffers grew by 0.4 MB and the time differed by less than the rounds did. The mini was busy with other work, and no phone was timed.
+
+**Limits.** Many of the 26 on a standard plan have pumps without a canopy in the aerial picture. Canopy and shop are swapped at 9950 Louis-H.-Lafontaine and 2544 Masson, and uncertain at a dozen more in the West Island and the east. Eight stations have no entrance, because no street of the tiles passes close enough. Prices are those of one day.
+
+**Next test.** Look at the 26 standard plans against a recent picture, and draw pumps without a canopy where there is none.

@@ -93,8 +93,8 @@ test("a car drives past the pumps under the canopy, and stops at one it meets", 
 test("cars wait at some pumps, beside the island and not in the shop", () => {
   const cars = carsAtPumps();
   const sides = fuelStations.reduce((n, s) => n + s.islands.length * 2, 0);
-  // Each side of an island has its own chance, so few islands may stray farther from it.
-  const stray = 2 * Math.sqrt(sides * 0.24);
+  // Each side of an island has its own chance, so few islands may stray farther from it. Four areas all stay within 2.5 deviations nineteen times in twenty.
+  const stray = 2.5 * Math.sqrt(sides * 0.24);
   assert.ok(Math.abs(cars.length - sides * 0.4) < stray, `${cars.length} of ${sides}`);
   for (const [x, z] of cars) {
     assert.ok(onForecourt(x, z, 1));

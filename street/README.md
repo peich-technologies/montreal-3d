@@ -38,8 +38,8 @@ Refresh the GitHub release `map` when the map changes. Use a distinct filename f
 
 ```sh
 island=$(node -p 'require("./street/app/villeray/island/version.json").folder')
-COPYFILE_DISABLE=1 tar --format ustar -czf map-plateau-3.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district areas/le-plateau-mont-royal-1/district areas/le-plateau-mont-royal-2/district
-gh release upload map map-plateau-3.tar.gz
+COPYFILE_DISABLE=1 tar --format ustar -czf map-plateau-4.tar.gz --exclude .DS_Store -C street/public district plots "island/$island" areas/petite-patrie/district areas/le-plateau-mont-royal-1/district areas/le-plateau-mont-royal-2/district
+gh release upload map map-plateau-4.tar.gz
 ```
 
 ## Villeray district
@@ -179,6 +179,10 @@ The initial district still needs its base geometry, road network and tree invent
 ## Fuel stations
 
 `python -m neighbourhood.fuel <cache> <assessments.gpkg> <surface.tif> <ground.tif>`, run from the repository root, writes `place/fuelStations.json` in the folder of the area: every open station of the province's register on the map and in the ring around it, with its canopy, shop, pump islands, price sign, entrances and the prices of the day. The cache folder keeps the register and the OpenStreetMap answer. Delete them there to fetch today's. Then run `npm run build`, because the homes are divided without the stations' roofs. `node --test fuel.test.mjs` checks that everything on a forecourt keeps its distance.
+
+`python -m neighbourhood.island.fuel <cache> <montreal.osm.pbf> <property roll.zip> <limits.geojson>` does the same for the rest of the island. It reads the published tiles of the island layer and writes one small file for each square of 512 m with a station or a part of a lot in `public/fuel`, the list of those squares in `app/villeray/island/fuelTiles.json`, and `neighbourhood/island/fuelRegister.json`, which has every open station of the register with how it was placed or why it is missing. These files are in the repository, so a new register needs no new island tiles. A station on the ground of a released neighbourhood that its own list lacks is added to that list. After that, run `node plots.mjs` and put the plots in a new release archive. Run it again after the island layer, a released neighbourhood or the list of a neighbourhood changes. `python -m unittest neighbourhood.island.fuel_test` and `node --test islandFuel.test.mjs` check the result.
+
+The page reads the file of a square together with its tile in `island.worker.ts`, where `fuelTile.ts` cuts the station out of the plain buildings. `openCity.ts` draws the stations of a square until a neighbourhood in detail has drawn its own.
 
 ## Entrances and ground materials
 

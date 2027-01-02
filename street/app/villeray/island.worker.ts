@@ -2,6 +2,7 @@ import type { IslandTasks, Opened } from "./openCity.ts";
 import { mountainTile, type MountainPark } from "./island/mountainPark.ts";
 import { paint } from "./island/cover.ts";
 import { dressing, standing } from "./island/dressing.ts";
+import { fuelOf, serve as served, type FuelPlot } from "./island/fuelTile.ts";
 import { crowns } from "./island/looks.ts";
 import { namedStreets } from "./island/names.ts";
 import { paveRink, royal } from "./island/royal.ts";
@@ -9,7 +10,27 @@ import { bodies, decks, ground, levelAt, plans, type Plan } from "./island/shape
 import { tileOf, unzipped, type Tile } from "./island/tiles.ts";
 import { serve } from "./tasks.ts";
 
-const read = async (address: string, across?: number) => tileOf(await unzipped(await fetch(address)), across);
+const size = plans.near.size[0];
+/** The stations of a near tile. Without their file the plain city stands as it is. */
+async function readFuel(address: string): Promise<FuelPlot | undefined> {
+  const url = fuelOf(address);
+  if (!url) return;
+  try {
+    const file = await fetch(url);
+    if (!file.ok) throw Error(String(file.status));
+    return await file.json();
+  } catch (error) {
+    console.warn("Fuel stations unavailable", url, error);
+  }
+}
+/** A tile with its stations taken out of the plain buildings. */
+async function read(address: string, across?: number) {
+  const [file, plot] = await Promise.all([fetch(address).then(unzipped), readFuel(address)]),
+    tile = tileOf(file, across);
+  if (!plot) return { tile };
+  const [i, j] = address.match(/-?\d+_-?\d+/g)!.at(-1)!.split("_").map(Number);
+  return { tile: served(tile, plot, i * size, j * size), stations: plot.stations };
+}
 async function readPark(url: string): Promise<MountainPark | undefined> {
   try {
     return JSON.parse(new TextDecoder().decode(await unzipped(await fetch(url))));
@@ -31,11 +52,11 @@ function heldBy(value: unknown, held = new Set<ArrayBuffer>()) {
 
 serve<IslandTasks>({
   async dress(address) {
-    const shape = dressing(await read(address), plans.near, { cars: false });
+    const shape = dressing((await read(address)).tile, plans.near, { cars: false });
     return [shape, [...heldBy(shape)]];
   },
   async paint(address, wide, i, j, paths) {
-    const tile = await read(address);
+    const { tile } = await read(address);
     paveRink(tile, "near", i, j);
     const picture = await painted(tile, plans.near, wide, wide, i, j, paths);
     return [picture, [picture as unknown as ArrayBuffer]];
@@ -43,7 +64,7 @@ serve<IslandTasks>({
   async open(address, kind, { i, j, wide, high, across, every }) {
     const plan = plans[kind],
       url = mountainTile(kind, i, j),
-      [tile, park] = await Promise.all([read(address, across), url ? readPark(url) : undefined]),
+      [{ tile, stations }, park] = await Promise.all([read(address, across), url ? readPark(url) : undefined]),
       mountain = royal(tile, kind, i, j);
     const found: Opened = {
       ground: ground(tile, plan),
@@ -64,9 +85,10 @@ serve<IslandTasks>({
       };
       const { x, z, rings, corners, home, touch, waterRings, waterX, waterZ } = tile;
       found.outlines = { x, z, rings, corners, home, touch, waterRings, waterX, waterZ, rink: mountain?.rink, footing: mountain?.footing };
+      found.stations = stations;
       found.street = { ...standing(tile, plan), names: namedStreets(tile, plan) };
     }
-    const { heights, outlines, street, ...shapes } = found;
+    const { heights, outlines, street, stations: _, ...shapes } = found;
     return [{ ...found, heights: heights.slice() }, [...heldBy(shapes), found.cover as unknown as ArrayBuffer]];
   },
 });

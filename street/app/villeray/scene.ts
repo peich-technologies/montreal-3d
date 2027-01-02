@@ -1551,7 +1551,7 @@ export async function start(
     wounds = scars(phone);
     await poised(wounds);
     world.add(wounds);
-    wreck.expect([up[0].architecture.sample()]);
+    wreck.expect([up[0].architecture.sample(), ...(city?.samples() ?? [])]);
     await poised(wreck);
     world.add(wreck);
     await Promise.all(up.map(enterPart));
@@ -2455,7 +2455,7 @@ export async function start(
       return file.ok ? file.json() : undefined;
     });
     signal.throwIfAborted();
-    return openCity("/island/" + island.folder, { stage, grounds: mountainGrounds, snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond });
+    return openCity("/island/" + island.folder, { stage, grounds: mountainGrounds, snow, phone, signal, poised, changed: cityChanged, park: life.parkBeyond, light: life.lightBeyond, mirror: life.stage.mirror, wreck: () => wreck });
   };
   function cityChanged(shadows: boolean) {
     if (city) standAgain();

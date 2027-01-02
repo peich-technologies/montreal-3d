@@ -81,10 +81,23 @@ export const plans = {
   far: { size: [45056, 38912], cell: 128, unit: 2, finer: 2048, skirt: 0 },
 } satisfies Record<string, Plan>;
 
+/** The middle of the surface that an outline encloses, from one corner to before another. */
+function middle({ x, z }: Pick<Tile, "x" | "z">, from: number, to: number) {
+  let [twice, u, v] = [0, 0, 0];
+  for (let k = from; k < to; k++) {
+    const n = k + 1 < to ? k + 1 : from;
+    const cross = (x[k] - x[from]) * (z[n] - z[from]) - (x[n] - x[from]) * (z[k] - z[from]);
+    twice += cross;
+    u += cross * (x[k] + x[n] - 2 * x[from]);
+    v += cross * (z[k] + z[n] - 2 * z[from]);
+  }
+  return twice ? [x[from] + u / twice / 3, z[from] + v / twice / 3] : [x[from], z[from]];
+}
+
 /** Walls and roofs of all the buildings of a tile. */
 export function bodies(tile: Tile, { size, unit, finer }: Plan, omit?: ReadonlySet<number>): Shape {
   const many = tile.floor.length;
-  const across = finer ? Math.ceil(size[0] / finer) : 1;
+  const [across, down] = finer ? size.map((v) => Math.ceil(v / finer)) : [1, 1];
   const firstRing = new Uint32Array(many + 1),
     firstCorner = new Uint32Array(tile.corners.length + 1);
   for (let i = 0; i < many; i++)
@@ -95,14 +108,13 @@ export function bodies(tile: Tile, { size, unit, finer }: Plan, omit?: ReadonlyS
   const tenths = unit * 10;
   const keys = new Float64Array(many);
   for (let i = 0; i < many; i++) {
-    const c = firstCorner[firstRing[i]];
-    const square = finer
-      ? Math.max(
-          0,
-          Math.min(across - 1, Math.floor((tile.x[c] * unit) / finer)),
-        ) +
-        across * Math.max(0, Math.floor((tile.z[c] * unit) / finer))
-      : 0;
+    let square = 0;
+    if (finer) {
+      // The finer tile that has it is the one with the middle of its surface.
+      const [x, z] = middle(tile, firstCorner[firstRing[i]], firstCorner[firstRing[i] + 1]);
+      const at = (v: number, most: number) => Math.max(0, Math.min(most - 1, Math.floor((v * unit) / finer)));
+      square = at(x, across) + across * at(z, down);
+    }
     keys[i] = keyOf(square, tile.home[i], tile.touch[i]);
   }
   const order = Uint32Array.from({ length: many }, (_, i) => i).sort(

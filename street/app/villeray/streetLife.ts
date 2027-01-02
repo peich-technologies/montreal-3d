@@ -33,7 +33,7 @@ import { signalLamps } from "./bustle/lamps";
 import { shining } from "./driving/faults";
 import { aimBeams, bicycleLamps, carLights, type Lit } from "./carLights";
 import { cityLamps } from "./cityLamps";
-import type { Lamp } from "./lampField";
+import type { Lamp, Spill } from "./lampField";
 import { abroad } from "./hours";
 import { viewScale, type Crossings } from "./crossings";
 import type { Drivable } from "./driving/town";
@@ -465,8 +465,8 @@ export function streetLife(
     },
     parkBeyond,
     /** Lights the lamps of streets that are on no detailed map. Gives a way to put them out. */
-    lightBeyond(lamps: Lamp[]) {
-      const { leave } = lit.join(lamps, [], true);
+    lightBeyond(lamps: Lamp[], spills: readonly Spill[] = []) {
+      const { leave } = lit.join(lamps, spills, true);
       return leave;
     },
     /** The cars of the whole city, once they are there. */

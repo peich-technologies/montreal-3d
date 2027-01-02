@@ -53,6 +53,17 @@ test("walls and roofs face outwards and close over the house", () => {
   assert.ok([...shape.look].filter((_, i) => i % 4 === 0).some((v) => v >> 4 === side.roof));
 });
 
+test("a building over the edge of a square counts where the middle of its surface is", () => {
+  const over = { ...tile, x: tile.x.slice(), z: tile.z.slice() },
+    many = tile.corners[0];
+  // Its first corner lies beyond the tile.
+  [[5000, 20600], [5300, 20600], [5300, 20000], [5000, 20000]].forEach(([x, z], k) => ((over.x[k] = x), (over.z[k] = z)));
+  assert.equal(many, 4);
+  const { parts, position, index, scale } = bodies(over, plans.middle);
+  const reaches = parts.find(({ start, count }) => Array.from(index.subarray(start, start + count)).some((v) => position[v * 4 + 2] * scale[2] > 2050));
+  assert.equal(reaches.square, 1 + 4 * 3);
+});
+
 test("what belongs to a detailed quarter steps aside, and so does what only touches it", () => {
   const shape = bodies(tile, near);
   assert.equal(shape.parts.length, 2);

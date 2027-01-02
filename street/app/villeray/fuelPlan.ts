@@ -13,7 +13,7 @@ export type FuelStation = {
   brand: string;
   address: string;
   /** Cents a litre for regular, super and diesel. */
-  prices: [number, number, number | null];
+  prices: [number, number | null, number | null];
   x: number;
   z: number;
   canopy: Point[];
@@ -45,11 +45,23 @@ export type FuelList = {
 };
 /** The stations of every area that is up. */
 export let fuelStations: readonly FuelStation[] = [];
+/** The stations that a part of the city in detail has drawn by now. It is another set whenever one comes or goes. */
+export let drawnStations: ReadonlySet<FuelStation> = new Set();
+export function noteDrawn(list: readonly FuelStation[], there: boolean) {
+  const now = new Set(drawnStations);
+  for (const s of list) now[there ? "add" : "delete"](s);
+  drawnStations = now;
+}
+/** Whether no part of the city in detail draws a station yet, which is also so while one of them is still on its way. */
+export function undrawn(station: FuelStation, theirs: readonly FuelStation[], free: (x: number, z: number) => boolean) {
+  const same = theirs.find((o) => o.address === station.address && Math.hypot(o.x - station.x, o.z - station.z) < 60);
+  return same ? !drawnStations.has(same) : free(station.x, station.z);
+}
 const bounds = new Map<FuelStation, ReturnType<typeof ringBounds>>();
 const made = new Map<FuelStation, { things: FuelThing[]; columns: Point[] }>();
 const open = new Map<string, readonly FuelStation[]>();
 /** Notes the stations of an area beside those of the others. Without a list it has none any more. */
-export function openFuel(area: string, list?: FuelList) {
+export function openFuel(area: string, list?: Pick<FuelList, "stations">) {
   for (const s of open.get(area) ?? []) {
     bounds.delete(s);
     made.delete(s);
@@ -79,7 +91,7 @@ export const middleOf = (ring: Point[]): Point => [
 const surface = (ring: Point[]) =>
   Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
 /** How far a place is from the edge of a ring. */
-function fromEdge([x, z]: Point, ring: Point[]) {
+export function fromEdge([x, z]: Point, ring: Point[]) {
   let least = Infinity;
   ring.forEach(([ax, az], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length],
@@ -209,18 +221,16 @@ export function forecourtAt(x: number, z: number, room = 0) {
 }
 export const onForecourt = (x: number, z: number, room = 0) => forecourtAt(x, z, room) !== undefined;
 
-/** Whether cars cross there on their way in or out, over the sidewalk and the edge of the street. */
-export const onEntrance = (x: number, z: number) =>
-  fuelStations.some(
-    (s) =>
-      Math.abs(x - s.x) < 90 &&
-      Math.abs(z - s.z) < 90 &&
-      s.mouths.some(([u, v, heading, wide, over]) => {
-        const ahead = (x - u) * Math.cos(heading) - (z - v) * Math.sin(heading),
-          aside = (x - u) * Math.sin(heading) + (z - v) * Math.cos(heading);
-        return ahead > -3 && ahead < over + 3.5 && Math.abs(aside) < wide / 2 + 0.3;
-      }),
-  );
+/** Whether cars cross a place on their way in or out, over the sidewalk and the edge of the street. */
+export const crossed = ({ x: sx, z: sz, mouths }: Pick<FuelStation, "x" | "z" | "mouths">, x: number, z: number) =>
+  Math.abs(x - sx) < 90 &&
+  Math.abs(z - sz) < 90 &&
+  mouths.some(([u, v, heading, wide, over]) => {
+    const ahead = (x - u) * Math.cos(heading) - (z - v) * Math.sin(heading),
+      aside = (x - u) * Math.sin(heading) + (z - v) * Math.cos(heading);
+    return ahead > -3 && ahead < over + 3.5 && Math.abs(aside) < wide / 2 + 0.3;
+  });
+export const onEntrance = (x: number, z: number) => fuelStations.some((s) => crossed(s, x, z));
 
 /** Whether a building of the plain city stands for a part of a station, which has its own drawing. */
 export function standsAsStation(ring: Point[]) {

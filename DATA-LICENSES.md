@@ -4,11 +4,11 @@ The [MIT licence](LICENSE) covers the code of this project. It does not cover th
 
 | What | From | Licence | What you owe |
 | --- | --- | --- | --- |
-| Roofs, streets, sidewalks, trees, heights, shops, signs | Ville de Montréal | CC BY 4.0 | Name the city |
+| Roofs, streets, sidewalks, trees, heights, shops, signs, the lots of fuel stations from the property roll | Ville de Montréal | CC BY 4.0 | Name the city |
 | Orthophoto of 2018, and what is read from it | Gouvernement du Québec | CC BY 4.0 | © Gouvernement du Québec |
 | Bus lines | Société de transport de Montréal | CC BY 4.0 | Name the STM |
 | Fuel stations and prices | Régie de l'énergie du Québec | CC BY 4.0 | Name the Régie |
-| Surroundings, the light layer of the island, paths, parts of parks | OpenStreetMap contributors | ODbL | Credit OpenStreetMap. A database made from it stays under the ODbL |
+| Surroundings, the light layer of the island, roofs and entrances of its fuel stations (`fuel/`), paths, parts of parks | OpenStreetMap contributors | ODbL | Credit OpenStreetMap. A database made from it stays under the ODbL |
 | Drawings of homes and shop fronts, and the readings behind them | Street photos on Mapillary | CC BY-SA 4.0 | Credit the photographers and share your version under the same licence |
 | Places of road signs (`signs/wayside.bin`) | Detections of Mapillary | CC BY-SA 4.0 | The same |
 | Distant ground | Sentinel-2 cloudless, EOX | CC BY 4.0 | The line in `district-sources.txt` |

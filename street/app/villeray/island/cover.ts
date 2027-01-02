@@ -4,7 +4,8 @@
 import type { MountainPark } from "./mountainPark.ts";
 import type { Point } from "../geo.ts";
 import type { Plan } from "./shapes.ts";
-import { grounds, type Ground, type Tile } from "./tiles.ts";
+import { grounds, type Ground } from "./tiles.ts";
+import type { Served } from "./fuelTile.ts";
 
 export const corners: Record<Ground | "yard", string> = {
   yard: "#000",
@@ -33,7 +34,7 @@ export function trailStrokes(paths: Trails["paths"], i: number, j: number, wide:
   ]);
 }
 
-export function paint(brush: Brush, tile: Tile, { size, unit }: Plan, wide: number, high: number, trails?: Trails) {
+export function paint(brush: Brush, tile: Served, { size, unit }: Plan, wide: number, high: number, trails?: Trails) {
   const scale = (wide / size[0]) * unit;
   brush.fillStyle = corners.yard;
   brush.fillRect(0, 0, wide, high);
@@ -67,6 +68,15 @@ export function paint(brush: Brush, tile: Tile, { size, unit }: Plan, wide: numb
         }
     }
     if (kind === "road") streets();
+    // The lot of a fuel station is asphalt up to the sidewalk.
+    if (kind === "water")
+      for (const ring of tile.lots?.rings ?? []) {
+        brush.fillStyle = corners.road;
+        brush.beginPath();
+        ring.forEach(([x, z], k) => brush[k ? "lineTo" : "moveTo"]((x / unit) * scale, (z / unit) * scale));
+        brush.closePath();
+        brush.fill("evenodd");
+      }
     const rings = tile[`${kind}Rings`],
       x = tile[`${kind}X`],
       z = tile[`${kind}Z`];

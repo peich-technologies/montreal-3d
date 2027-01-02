@@ -29,7 +29,7 @@ import { stutters, type CityLamps, type Spill } from "./cityLamps";
 import { bikeShare } from "./stations";
 import { crowds, onGround, type Station } from "./stationPlan";
 import { forecourts } from "./fuel";
-import { carsAtPumps, lightsOf, onEntrance, onForecourt, type FuelStation } from "./fuelPlan";
+import { carsAtPumps, lightsOf, noteDrawn, onEntrance, onForecourt, type FuelStation } from "./fuelPlan";
 import { covers as onGrid, owns, type Heights } from "./grid";
 import { areas, type Plot } from "./place";
 import type { ZoneOutline } from "./zone";
@@ -339,6 +339,7 @@ export function streetSide(
     await Promise.all(parts.map(poised));
     signal.throwIfAborted();
     group.add(...parts);
+    noteDrawn(fuelStations, true);
     solid = { ...life, signs: plan.posts };
     beyond = around;
     if (view) follow(view);
@@ -379,6 +380,7 @@ export function streetSide(
     things?.dispose();
     rented?.dispose();
     pumps?.dispose();
+    noteDrawn(fuelStations, false);
     yards?.dispose();
     road?.dispose();
     lit?.leave();
