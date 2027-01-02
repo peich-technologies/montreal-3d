@@ -385,8 +385,26 @@ def spot(place):
     return [round(x, 2), round(z, 2), round(-way, 3), *(round(v, 1) for v in rest)]
 
 
-def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, washes, bay):
-    """Everything about one station that the viewer draws."""
+def gated(ground, gates, pumps, street, others):
+    """A forecourt with a way to each entrance that was seen, and those entrances at the edge of it."""
+    lanes = [sh.LineString([gate[:2], sh.shortest_line(sh.Point(gate[:2]), pumps).coords[1]]).buffer(4, cap_style="square") for gate in gates]
+    ground = largest(sh.union_all([ground, *lanes]).difference(street.buffer(0.05)).difference(others.buffer(0.3, join_style="mitre")).buffer(-0.8, join_style="mitre").buffer(0.8, join_style="mitre")).simplify(0.15)
+    found = []
+    for x, z, way in gates:
+        out = np.array([math.cos(way), math.sin(way)])
+        ray = sh.LineString([np.array([x, z]) - out * 14, np.array([x, z]) + out * 14]).intersection(ground)
+        ends = [p for g in sh.get_parts(ray) for p in g.coords]
+        at = max(ends, key=lambda p: np.array(p) @ out, default=(x, z))
+        found.append((*at, way, 8.0))
+    return ground, found
+
+
+def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, washes, bay, pumps=None, gates=()):
+    """Everything about one station that the viewer draws.
+
+    `pumps` are islands that stand open on the slab `canopy`, and `gates` entrances with their way out,
+    where a picture shows them.
+    """
     if shop is None:
         # Pay at a booth under the end of the canopy.
         middle, turn, long, _ = bays(canopy)
@@ -399,13 +417,18 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
     if booth:
         long -= 3.6
         middle = middle - np.array([math.cos(turn), math.sin(turn)]) * 1.8
-    pumps = [p for p in islands(middle, turn, long, wide) if sh.Point(p[:2]).distance(shop) > (5 if not booth else 2.6)] or outer_row(middle, turn, long, wide, shop)
+    open_ = pumps is not None
+    if open_:
+        middle = np.mean([p[:2] for p in pumps], 0)
+    pumps = pumps or [p for p in islands(middle, turn, long, wide) if sh.Point(p[:2]).distance(shop) > (5 if not booth else 2.6)] or outer_row(middle, turn, long, wide, shop)
     if lot is None:
         hull = sh.union_all([canopy, shop]).convex_hull.buffer(APRON, join_style="mitre")
         lot = hull
     # A long lot is a forecourt only around its pumps.
     lot = lot.intersection(sh.union_all([canopy, shop]).buffer(24))
     ground = largest(lot.difference(street.buffer(0.05)).difference(others.buffer(0.3, join_style="mitre")).buffer(-0.8, join_style="mitre").buffer(0.8, join_style="mitre")).simplify(0.15)
+    if gates:
+        ground, gates = gated(ground, gates, canopy, street, others)
     sides = fronts(ground, walks) or fronts(ground, lines, 7)
     taken = sh.union_all([canopy.buffer(1), shop.buffer(1.5), *(sh.Point(p[:2]).buffer(4.5) for p in pumps)])
     pole = sign(ground, sides, taken)
@@ -421,8 +444,8 @@ def lay(station, canopy, shop, lot, street, walks, lines, others, roofs, tall, w
         "bay": side_of(shop.simplify(0.25), bay, front(shop.simplify(0.25), canopy)) if bay is not None else None,
         "wash": corners(wash.simplify(0.25)) if wash is not None else None,
         "ground": corners(ground), "sign": spot(pole) if pole else None,
-        "mouths": [spot((*m, over(m, walks))) for m in mouths(sides, bed.buffer(0.8))],
-        "roofs": roofs,
+        "mouths": [spot((*m, over(m, walks))) for m in gates or mouths(sides, bed.buffer(0.8))],
+        "roofs": roofs, **({"open": True} if open_ else {}),
     }  # fmt: skip
 
 

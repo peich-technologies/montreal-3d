@@ -6,8 +6,12 @@ FOLDER keeps what is read from the sources: the province's register of stations,
 around them and the lots of the property roll. All of them cover the whole island, the linked cities too.
 The roofs, streets, sidewalks and water are those of the published tiles, which the page draws.
 
-A station takes its canopy from the first source that has one (`canopy` in `fuelRegister.json`):
+`fuelSeen.json` has what somebody read by eye in the aerial pictures of the province, where the other
+sources do not settle it: canopies, open pumps, shops and entrances. A reading wins over every rule and goes
+into `fuelRegister.json` with its station. A station takes its canopy from the first source that has one
+(`canopy` in `fuelRegister.json`):
 
+- `picture`: the outline read in the aerial picture, or `none` where the picture shows open pumps
 - `area`: the plan that a detailed neighbourhood already has
 - `openmap`: the outline in OpenStreetMap, moved to where the city's survey has it
 - `survey`: the roof of the city's survey on the lot that looks most like a canopy, by its height and place
@@ -39,6 +43,7 @@ from neighbourhood.island.read_tiles import Tiles
 PUBLIC = ROOT / "street/public"
 OUT = PUBLIC / "fuel"
 LISTED = ROOT / "street/app/villeray/island/fuelTiles.json"
+SEEN = ROOT / "neighbourhood/island/fuelSeen.json"
 REGISTER = ROOT / "neighbourhood/island/fuelRegister.json"
 # Metres around a listed place in which the sources are kept, and in which a station may really lie.
 AROUND, STRAY = 300, 260
@@ -55,6 +60,32 @@ USUAL_CANOPIES = [(21, 9), (15, 8.5), (10, 7.5), (8, 6)]
 def page(points):
     """From EPSG:2950 to the metres of the page."""
     return points[:, :2] * [1, -1] + [-E, N]
+
+
+def readings():
+    """What was read in the aerial pictures, by the address and the brand of a station."""
+    return {(s["address"], s["brand"]): {k: v for k, v in s.items() if k not in ("address", "brand")} for s in json.loads(SEEN.read_text())["stations"]}
+
+
+def seen_islands(lines):
+    """Pump islands from their two ends: middle and way."""
+    return [((x0 + x1) / 2, (z0 + z1) / 2, math.atan2(z1 - z0, x1 - x0)) for x0, z0, x1, z1 in lines]
+
+
+def slab_under(pumps, shop):
+    """The concrete that open pumps stand on, with room for a car to each side."""
+    each = [affinity.rotate(sh.box(x - 4, z - 3.4, x + 4, z + 3.4), way, origin=(x, z), use_radians=True) for x, z, way in pumps]
+    return fuel.largest(sh.union_all(each).convex_hull.difference(shop.buffer(1, join_style="mitre")))
+
+
+def seen_gates(points, near):
+    """Entrances with their way out, which is that to the nearest street of the open map."""
+    streets = [g for t, g in near if t.get("highway") in fuel.WIDTHS and g.geom_type == "LineString"]
+    found = []
+    for p in points:
+        (x, z), (u, v) = sh.shortest_line(sh.Point(p), min(streets, key=sh.Point(p).distance)).coords
+        found.append((x, z, math.atan2(v - z, u - x)))
+    return found
 
 
 def kept(path, make):
@@ -234,17 +265,24 @@ def to_the_street(lot, street, held, most=5):
     return fuel.largest(sh.union_all([lot, *joins]).buffer(0.2, join_style="mitre").buffer(-0.2, join_style="mitre"))
 
 
-def planned(s, spot, lot, near, bodies, tiles, axes, how, held):
-    """The whole plan of a station, or the reason why there is none."""
+def planned(s, spot, lot, near, bodies, tiles, axes, how, held, seen):
+    """The whole plan of a station, or the reason why there is none. What was `seen` in a picture comes first."""
     area = spot.buffer(95)
     squares = tiles.around(area)
     road, walks, water = (sh.union_all([t.grounds[kind].intersection(area) for t in squares]) for kind in ("road", "walk", "water"))
     built = [(t, g) for t, g in near if "building" in t and g.geom_type == "Polygon" and g.area > 12]
-    canopy, solid = fuel.canopy_of(built, spot)
+    pumps = seen_islands(seen["islands"]) if "islands" in seen else None
+    ring = lambda key: sh.Polygon(seen[key]) if seen.get(key) else None
+    if pumps:
+        canopy, solid, how["canopy"] = slab_under(pumps, sh.union_all([g for _, g in bodies])), False, "none"
+    elif seen.get("canopy"):
+        canopy, solid, how["canopy"] = ring("canopy"), False, "picture"
+    else:
+        canopy, solid = fuel.canopy_of(built, spot)
+        how["canopy"] = "openmap"
     if canopy is None and lot is not None:
         canopy, solid = fuel.canopy_of([(t, g) for t, g in built if g.intersection(lot).area > 0.6 * g.area], spot, 60)
-    how["canopy"] = "openmap"
-    if canopy is not None and canopy.intersection(road).area > 2:
+    if canopy is not None and how["canopy"] == "openmap" and canopy.intersection(road).area > 2:
         canopy = None
     if canopy is None:
         solid, how["canopy"] = False, "survey"
@@ -263,6 +301,10 @@ def planned(s, spot, lot, near, bodies, tiles, axes, how, held):
         moved = fuel.settled(canopy, surveyed)
         canopy = canopy if moved.intersection(road).area > 2 else moved
     shop, wash, bay = fuel.shop_of(canopy, solid, built, near, surveyed, lot)
+    wash = [ring("wash")] if seen.get("wash") else wash
+    if seen.get("shop"):
+        shop = tidied(ring("shop").difference(canopy.buffer(0.02)))
+        bay = next((g.centroid for t, g in near if t.get("amenity") == "car_wash" and g.distance(shop) < 4), None) if not wash else None
     if shop is not None and shop.intersection(road).area > 2:
         shop = None
     # The front of a shop inside a larger building is a thin strip along its wall, and the building stays.
@@ -282,7 +324,7 @@ def planned(s, spot, lot, near, bodies, tiles, axes, how, held):
 
     if lot is not None:
         lot = to_the_street(lot, street, held)
-    row = fuel.lay(s, canopy, shop, lot, street, ways, lines, others, [], tall, wash, bay)
+    row = fuel.lay(s, canopy, shop, lot, street, ways, lines, others, [], tall, wash, bay, pumps, seen_gates(seen.get("mouths", []), near))
     if not row["islands"]:
         return "no room for pumps"
     if row["sign"] is None:
@@ -378,7 +420,7 @@ def build(folder, extract, roll, limits):
     near_lots = [(use, sh.from_wkb(g)) for use, g in kept(folder / "lots.pickle", lambda: rolled(roll, spots))]
     tree, tree_of_lots = sh.STRtree([g for _, g in near_map]), sh.STRtree([g for _, g in near_lots])
     around = lambda shape: [near_map[k] for k in tree.query(shape, predicate="intersects")]
-    tiles, known = Tiles(), drawn_by_areas()
+    tiles, known, seen_at = Tiles(), drawn_by_areas(), readings()
     rows, notes, counters, taken = [], [], set(), []
     # Those that lie in their place first, so that one that strayed does not take the place of another.
     strayed, places = [], {}
@@ -398,7 +440,13 @@ def build(folder, extract, roll, limits):
         if far:
             how["moved"] = round(at.distance(spot))
             taken.append(at)
-        drawn = min((d for d in known if math.dist((d[0]["x"], d[0]["z"]), (s["x"], s["z"])) < 45 and d[0]["address"] == s["address"]), key=lambda d: not d[2], default=None)
+        seen = seen_at.get((s["address"], s["brand"]), {})
+        outline = seen.get("canopy") or [end for i in seen.get("islands", []) for end in (i[:2], i[2:])]
+        if outline:
+            at = sh.MultiPoint(outline).centroid
+            if at.distance(spot) > 60:
+                how["moved"] = round(at.distance(spot))
+        drawn = min((d for d in known if not ({"canopy", "mouths"} & set(seen)) and math.dist((d[0]["x"], d[0]["z"]), (s["x"], s["z"])) < 45 and d[0]["address"] == s["address"]), key=lambda d: not d[2], default=None)
         if drawn:
             row, how["canopy"], how["area"] = {**drawn[0], "roofs": []}, "area", drawn[1]
             counter = False
@@ -418,11 +466,13 @@ def build(folder, extract, roll, limits):
                 how["lot"] = "apron"
             squares = tiles.around(at.buffer(100))
             bodies = [(b, g) for t in squares for b, g in zip(t.bodies, t.shapes) if g.area > 0 and g.distance(at) < 100]
-            row = planned(s, at, lot, near, bodies, tiles, [a for t in squares for a in t.axes if 3 < a[1] < 9 or a[1] == 0], how, beside)
+            row = planned(s, at, lot, near, bodies, tiles, [a for t in squares for a in t.axes if 3 < a[1] < 9 or a[1] == 0], how, beside, seen)
             counter = how.pop("counter", False)
         how.pop("yard", None)
         reason = row if isinstance(row, str) else clashes(row, tiles, rows, counter)
         note["how"] = how
+        if seen:
+            note["seen"] = seen
         if reason:
             note["missing"] = reason
             continue

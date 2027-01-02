@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import { atOnce } from "./app/villeray/chores.ts";
 import { carsAtPumps, columnsOf, lightsOf, noteDrawn, openFuel, thingsOf, undrawn } from "./app/villeray/fuelPlan.ts";
-import { bandAt, brands, nameAt, station } from "./app/villeray/fuelShapes.ts";
+import { bandAt, brands, fromAfar, nameAt, station } from "./app/villeray/fuelShapes.ts";
 import { inside } from "./app/villeray/geo.ts";
 import { corners, paint } from "./app/villeray/island/cover.ts";
 import { dressing, standing, stuffs } from "./app/villeray/island/dressing.ts";
@@ -129,7 +129,7 @@ test("every station is drawn whole: its brand has a look, its things keep their 
   for (const s of all) {
     assert.ok(brands.includes(s.brand), s.brand);
     const things = thingsOf(s);
-    assert.ok(s.islands.length && columnsOf(s).length >= 2, s.address);
+    assert.ok(s.islands.length && columnsOf(s).length >= (s.open ? 1 : 2), s.address);
     for (const t of things) {
       assert.ok(!inside([t.x, t.z], [s.shop]), `${s.address} ${t.kind}`);
       if (t.kind === "pump") assert.ok(inside([t.x, t.z], [s.canopy]), s.address);
@@ -141,6 +141,30 @@ test("every station is drawn whole: its brand has a look, its things keep their 
     most = Math.max(most, [shape.index, ...Object.values(shape.attributes)].reduce((n, a) => n + a.array.byteLength, 0));
   }
   assert.ok(most < 1_500_000, `${most} bytes`);
+});
+
+test("pumps without a canopy have nothing above them but their lamps", () => {
+  const bare = all.filter((s) => s.open);
+  assert.ok(bare.length);
+  for (const s of bare) {
+    const roofed = { ...s, open: undefined },
+      flat = () => 0;
+    const afar = (one) => fromAfar([one], flat).shape.index.count;
+    assert.ok(afar(s) < afar(roofed), s.address);
+    const { shape } = atOnce(station(s, flat, false));
+    const area = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
+    // The surface that lies flat above a tall van is that of a few lamps.
+    const { position } = shape.attributes,
+      index = shape.index.array;
+    let high = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const p = [0, 1, 2].map((k) => [position.getX(index[i + k]) + s.x, position.getZ(index[i + k]) + s.z]),
+        y = [0, 1, 2].map((k) => position.getY(index[i + k]));
+      if (Math.min(...y) > 3 && inside([(p[0][0] + p[1][0] + p[2][0]) / 3, (p[0][1] + p[1][1] + p[2][1]) / 3], [s.canopy])) high += area(p);
+    }
+    assert.ok(high > 0.2 && high < 2 * s.islands.length, `${s.address} ${high}`);
+    assert.ok(lightsOf(s).length >= 2 * s.islands.length, s.address);
+  }
 });
 
 test("no name on the sheet lies over another", () => {

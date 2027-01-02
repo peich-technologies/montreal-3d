@@ -320,6 +320,19 @@ function band(kit: Forecourt, ring: Point[], base: number, from: number, to: num
   });
 }
 
+/** Open pumps have a lamp to each side on a post. */
+function lampPosts(kit: Forecourt, s: FuelStation) {
+  for (const foot of columnsOf(s)) {
+    const tall = s.top - 0.6;
+    kit.place(foot, headingOf(s)).of(steel).box([0, tall / 2, 0], [0.13, tall, 0.13]);
+    kit.of(steel).box([0, tall - 0.05, 0], [0.08, 0.08, 1.5]);
+    for (const side of [1, -1]) {
+      kit.of(steel).box([0, tall, side * 0.9], [0.34, 0.1, 0.62]);
+      kit.of(lamp).box([0, tall - 0.06, side * 0.9], [0.26, 0.04, 0.5]);
+    }
+  }
+}
+
 const fascia = 0.95;
 function canopy(kit: Forecourt, s: FuelStation, look: Look) {
   const base = 0,
@@ -581,7 +594,7 @@ function wash(kit: Forecourt, s: FuelStation, look: Look) {
   for (const [, i] of ends) shutterOn(kit, ring, i, base, top);
 }
 
-/** The pad under the canopy, entrances, tank lids and what is painted on the ground. */
+/** The pad under the pumps, entrances, tank lids and what is painted on the ground. */
 function* floor(kit: Forecourt, s: FuelStation, paved: boolean): Chore {
   const heading = headingOf(s);
   // Beyond the detailed map nothing paints the ground, so the lot brings its own asphalt.
@@ -670,7 +683,8 @@ export function* station(s: FuelStation, ground: Ground, paved: boolean): Chore<
     look = looks[s.brand] ?? looks.Esso;
   yield* floor(kit, s, paved);
   yield;
-  canopy(kit, s, look);
+  if (s.open) lampPosts(kit, s);
+  else canopy(kit, s, look);
   yield;
   shop(kit, s, look);
   wash(kit, s, look);
@@ -712,7 +726,7 @@ export function fromAfar(stations: readonly FuelStation[], ground: Ground) {
     const look = looks[s.brand] ?? looks.Esso,
       y = ground(s.x, s.z);
     const paint = { colour: look.main, rough: 0.5 };
-    solid(s.canopy, y + s.top - fascia + 0.14, y + s.top - 0.2, paint, { colour: "#8c8d8b", rough: 0.9 });
+    if (!s.open) solid(s.canopy, y + s.top - fascia + 0.14, y + s.top - 0.2, paint, { colour: "#8c8d8b", rough: 0.9 });
     const floor = wallOf(s.shop, s.front),
       low = ground(...before(floor, floor.long / 2, 0.3));
     const top = s.booth ? Math.min(s.eaves, s.top - fascia - 0.15) : s.eaves;

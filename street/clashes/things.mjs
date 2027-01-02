@@ -344,7 +344,7 @@ export function stationsOfFuel(solids, { road }) {
     // Its roof hangs over the lot, and trees and lamps reach up to it.
     const e = s.canopy,
       [a, b, , d] = e;
-    if (e.length === 4) {
+    if (e.length === 4 && !s.open) {
       const mid = code.fuel.middleOf(e),
         long = Math.hypot(b[0] - a[0], b[1] - a[1]);
       solids.upright("fuel roof", own, [mid[0], road(...mid) + s.top - 0.9, mid[1]], [long, 0.9, Math.hypot(d[0] - a[0], d[1] - a[1])], Math.atan2(a[1] - b[1], b[0] - a[0]), `canopy ${s.address}`);

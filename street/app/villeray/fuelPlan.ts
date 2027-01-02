@@ -16,7 +16,10 @@ export type FuelStation = {
   prices: [number, number | null, number | null];
   x: number;
   z: number;
+  /** The roof over the pumps, or the slab they stand on where they are `open`. */
   canopy: Point[];
+  /** No canopy: lamps on posts light the pumps. */
+  open?: boolean;
   /** Metres from the ground to the top of the canopy, and of the shop. */
   top: number;
   eaves: number;
@@ -154,9 +157,9 @@ function laid(s: FuelStation) {
   for (const [n, island] of s.islands.entries()) {
     const heading = island[2];
     put("pump", [island[0], island[1]], heading);
-    // The ends of an island where a column holds up the canopy.
+    // The ends of an island where a column holds up the canopy, or a lamp.
     const free = [1.45, -1.45].filter((u) => roofed(placeAt(island, u, 0)));
-    const held = s.islands.length === 1 ? free : free.slice(0, 1);
+    const held = s.islands.length === 1 && !s.open ? free : free.slice(0, 1);
     for (const u of held) columns.push(placeAt(island, u, 0));
     for (const u of [1.45, -1.45]) if (!held.includes(u) && (n % 2 === 0 || s.islands.length < 3)) put("bin", placeAt(island, u * 0.8, 0), heading);
     for (const end of [1, -1]) {
@@ -164,7 +167,7 @@ function laid(s: FuelStation) {
       if (clear(at, 0.56)) put("bollard", at, heading);
     }
   }
-  if (columns.length < 2) {
+  if (columns.length < 2 && !s.open) {
     // A small canopy stands on its corners.
     const mid = middleOf(s.canopy);
     for (const [x, z] of s.canopy.slice(0, 4)) {
@@ -208,7 +211,7 @@ export function headingOf({ islands, canopy }: Pick<FuelStation, "islands" | "ca
 }
 /** What stands on a forecourt and gives way to a car. */
 export const thingsOf = (s: FuelStation): readonly FuelThing[] => laid(s).things;
-/** The feet of the canopy. */
+/** The feet of the canopy, or of the lamps over open pumps. */
 export const columnsOf = (s: FuelStation): readonly Point[] => laid(s).columns;
 
 /** The station on whose lot a place lies, or that lies within so many metres of it. */

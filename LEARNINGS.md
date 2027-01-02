@@ -2450,6 +2450,19 @@ The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%
 
 **Next test.** Draw the open loggia, then see whether the homes of avenue Laval pass.
 
+<a id="fuel-canopies"></a>
+## 2027-01-01 | Which fuel stations have no canopy, and where do the doubtful ones stand?
+
+**Inputs.** 37 of the island's 227 drawn stations: the 26 on a standard plan, two with canopy and shop swapped, and those with a doubtful canopy or no entrance. The pictures are the province's `Imagerie_GQ` layer, which for all 37 says spring 2022 at 10 cm a pixel. OpenStreetMap and the heights of the city's survey were read beside them.
+
+**Method.** Somebody read each picture under a grid of metres and wrote the canopy, pump islands, shop and entrances into [`fuelSeen.json`](neighbourhood/island/fuelSeen.json). Walls lean by up to 2.5 m in the picture, so readings were moved to the survey's outline where there is one. [`island/fuel.py`](neighbourhood/island/fuel.py) puts a reading before every rule and copies it into [`fuelRegister.json`](neighbourhood/island/fuelRegister.json). Open pumps are drawn on their slab with lamps on posts, as the pictures show.
+
+**Outcome.** 11 stations have open pumps. 19 canopies moved to where the picture has them, and five of the eight stations without an entrance got one. The other three are entered through the car park of a store. At 2848 des Sources the rule had taken the car wash for the canopy, and at 12645 Sherbrooke Est a restaurant. Tests compare every drawn canopy, island count, shop and entrance with its reading.
+
+**Limits.** The readings are by eye, by one reader, and have no second check. 6155 Henri-Bourassa Ouest was an empty lot in 2022, and 9531 Gouin Ouest shows neither pumps nor a canopy, so both keep the standard plan. At 12651 Sherbrooke Est a plain roof 5 m high is most likely the canopy. 3335 des Sources has a second canopy of open lattice that is not drawn, and the hipped roof at 18401 Antoine-Faucon is drawn flat. A station rebuilt since 2022 would be wrong. The 190 others were not compared with a picture.
+
+**Next test.** Draw 30 of the 40 canopies that come from the survey at random and compare them with the picture. That says how often the rule is right where no map knows the answer.
+
 <a id="island-fuel"></a>
 ## 2027-01-01 | Does every fuel station of the island stand on the map?
 
@@ -2465,6 +2478,6 @@ The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%
 
 **Weight.** The 242 files have 283 KB together and 4.2 KB at most. Around one station six are read, 6 KB. The script grows by 10 KB (5 KB compressed). On the mini, in three rounds in turns with and without the stations in Verdun, the graphics chip took 10.4 and 10.5 ms a frame from above and 8.8 and 8.2 ms in the street. At phone size buffers grew by 0.4 MB and the time differed by less than the rounds did. The mini was busy with other work, and no phone was timed.
 
-**Limits.** Many of the 26 on a standard plan have pumps without a canopy in the aerial picture. Canopy and shop are swapped at 9950 Louis-H.-Lafontaine and 2544 Masson, and uncertain at a dozen more in the West Island and the east. Eight stations have no entrance, because no street of the tiles passes close enough. Prices are those of one day.
+**Limits.** The standard plans, two swapped canopies and the stations without an entrance are corrected in [a later entry](#fuel-canopies). Prices are those of one day.
 
-**Next test.** Look at the 26 standard plans against a recent picture, and draw pumps without a canopy where there is none.
+**Next test.** [Done](#fuel-canopies) for the 26 standard plans. Next are the canopies that come from the survey.

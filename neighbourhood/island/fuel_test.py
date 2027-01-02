@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 import shapely as sh
 
+from neighbourhood import fuel as stations
 from neighbourhood.island import fuel
 from neighbourhood.island.frame import NEAR
 from neighbourhood.island.read_tiles import Tiles
@@ -70,6 +71,38 @@ class Places(unittest.TestCase):
         self.assertEqual(fuel.found_at(s, [({"brand": "Esso"}, sh.Point(100, 0))], [("5533", sh.box(0, 0, 9, 9))], []), (sh.Point(3, 0), False))
 
 
+class Readings(unittest.TestCase):
+    """What was read by eye in the aerial pictures."""
+
+    station = {"brand": "Esso", "address": "1", "prices": [150, None, None]}
+    lot, street = sh.box(0, 0, 50, 40), sh.box(-20, 40, 70, 52)
+
+    def laid(self, slab, **own):
+        return stations.lay(self.station, slab, sh.box(5, 1, 25, 10), self.lot, self.street, sh.Polygon(), self.street, sh.Polygon(), [], lambda shape: None, [], None, **own)
+
+    def test_pumps_without_a_canopy_stand_where_they_were_seen(self):
+        pumps = fuel.seen_islands([[10, 25, 14, 25], [20, 25, 24, 25]])
+        slab = fuel.slab_under(pumps, sh.Polygon())
+        row = self.laid(slab, pumps=pumps)
+        self.assertTrue(row["open"])
+        self.assertEqual([i[:2] for i in row["islands"]], [[12, 25], [22, 25]])
+        self.assertEqual([row["x"], row["z"]], [17, 25])
+        self.assertTrue(all(sh.Polygon(row["canopy"]).contains(sh.Point(i[:2])) for i in row["islands"]))
+
+    def test_a_station_with_a_canopy_says_nothing_of_open_pumps(self):
+        self.assertNotIn("open", self.laid(sh.box(12, 20, 32, 29)))
+
+    def test_an_entrance_that_was_seen_is_joined_to_the_pumps_and_leads_to_the_street(self):
+        gates = fuel.seen_gates([[70, 36]], [({"highway": "secondary"}, sh.LineString([(-50, 46), (150, 46)]))])
+        row = self.laid(sh.box(12, 20, 32, 29), gates=gates)
+        self.assertEqual(len(row["mouths"]), 1)
+        x, z, heading, wide = row["mouths"][0][:4]
+        self.assertAlmostEqual(x, 70, delta=0.5)
+        self.assertAlmostEqual(z, 40, delta=0.5)
+        self.assertAlmostEqual(-math.sin(heading), 1, delta=0.01)
+        self.assertTrue(sh.Polygon(row["ground"]).buffer(0.1).contains(sh.Point(60, 32)))
+
+
 class Lots(unittest.TestCase):
     def test_a_lot_reaches_over_the_public_strip_to_its_sidewalk_and_not_into_its_neighbour(self):
         lot, walk, neighbour = sh.box(0, 0, 30, 30), sh.box(-20, 33, 60, 35), sh.box(30, 0, 60, 30)
@@ -103,6 +136,30 @@ class Published(unittest.TestCase):
         for n in self.rows:
             if "at" in n:
                 self.assertLess(math.dist(n["at"], (n["x"], n["z"])), fuel.STRAY + 60 if "moved" in n["how"] else 75, n["address"])
+
+    def test_every_reading_of_the_pictures_is_drawn_and_kept_in_the_register(self):
+        drawn = {(s["address"], s["brand"]): s for s in self.stations}
+        notes = {(n["address"], n["brand"]): n for n in self.rows}
+        for key, seen in fuel.readings().items():
+            s, note = drawn[key], notes[key]
+            self.assertEqual(note["seen"], seen)
+            if seen.get("canopy"):
+                ring, seen_ring = sh.Polygon(s["canopy"]), sh.Polygon(seen["canopy"])
+                self.assertGreater(ring.intersection(seen_ring).area, 0.97 * sh.union(ring, seen_ring).area, key)
+                self.assertEqual(note["how"]["canopy"], "picture")
+            self.assertEqual(s.get("open", False), "islands" in seen, key)
+            if "islands" in seen:
+                self.assertEqual(note["how"]["canopy"], "none")
+                self.assertEqual(len(s["islands"]), len(seen["islands"]))
+            if seen.get("shop"):
+                own, theirs = sh.Polygon(s["shop"]), sh.Polygon(seen["shop"]).difference(sh.Polygon(s["canopy"]))
+                self.assertGreater(own.intersection(theirs).area, 0.9 * theirs.area, key)
+            self.assertEqual(len(s["mouths"]) if "mouths" in seen else 0, len(seen.get("mouths", [])), key)
+            for p in seen.get("mouths", []):
+                self.assertLess(min(math.dist(p, m[:2]) for m in s["mouths"]), 8, key)
+
+    def test_only_what_a_picture_shows_is_drawn_without_a_canopy(self):
+        self.assertEqual({(s["address"], s["brand"]) for s in self.stations if s.get("open")}, {k for k, seen in fuel.readings().items() if "islands" in seen})
 
     def test_none_stands_on_a_road_or_in_water(self):
         for s in self.stations:
