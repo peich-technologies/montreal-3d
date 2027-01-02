@@ -18,6 +18,7 @@ export const code = {
   ...(await load("facades")),
   ...(await load("geo")),
   homes: await load("homes"),
+  bearing: (await load("craft")).bearing,
   ...(await load("joinery")),
   ...(await load("planting")),
   ...(await load("shops")),

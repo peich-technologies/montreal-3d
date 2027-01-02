@@ -6,7 +6,7 @@ import { MeshLambertMaterial } from "three";
 import { archParts, craft, doorNumbers, doorParts, hangings } from "./app/villeray/craft.ts";
 import { bindDrawings } from "./app/villeray/facades.ts";
 import { narrow } from "./app/villeray/narrow.ts";
-import { abroad, fitted, flush, models, readPlans, stairSide, typicals, writePlans } from "./app/villeray/typical.ts";
+import { abroad, fitted, flush, models, readPlans, stairSide, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
 import { frontHeight } from "./app/villeray/geo.ts";
 import { glazed, marks, numbered, surfaces, tileOf } from "./app/villeray/tiles.ts";
 import { facadeMeshes } from "./app/villeray/joinery.ts";
@@ -129,6 +129,52 @@ test("a borrowed home wears the brick and keeps the stair side its photos show",
   }
   assert.ok(bricks > 40, String(bricks));
   assert.ok(sides > 5, String(sides));
+});
+
+/** How far two fronts cover each other where they stand in one line, in metres. */
+function shared(p, q) {
+  const run = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]),
+    u = [0, 1].map((k) => (p.b[k] - p.a[k]) / run);
+  const [s, t] = [q.a, q.b].map((v) => [(v[0] - p.a[0]) * u[0] + (v[1] - p.a[1]) * u[1], (v[0] - p.a[0]) * u[1] - (v[1] - p.a[1]) * u[0]]);
+  if (t[0] < s[0] || Math.abs(s[1]) > 0.3 || Math.abs(t[1]) > 0.3) return 0;
+  return Math.min(run, t[0]) - Math.max(0, s[0]);
+}
+
+test("one front stands on each stretch of wall", () => {
+  const district = asset("district");
+  const bound = bindDrawings(district.buildings, drawings);
+  const plans = typicals(district, bound);
+  let fronts = 0;
+  for (const roof of district.buildings) {
+    const laid = roof.faces.flatMap((f) => (plans.has(f) ? typicalDrawings(f, plans.get(f), 8) : []));
+    fronts += laid.length;
+    laid.forEach((d, i) => laid.slice(i + 1).forEach((e) => assert.ok(shared(d, e) < 0.1, `${d.name} and ${e.name}`)));
+  }
+  assert.ok(fronts > 6000);
+});
+
+test("a wall behind a wider front is drawn where it comes out from behind it", () => {
+  const district = asset("district");
+  const roof = district.buildings.find((b) => !b.pitch && b.faces.some((f) => f.use === "residential" && !f.side && f.setback > 3 && Math.hypot(f.a[0] - f.b[0], f.a[1] - f.b[1]) > 7));
+  const face = roof.faces.find((f) => f.use === "residential" && !f.side && f.setback > 3);
+  const wall = (from, to, more) => ({ ...face, side: undefined, a: [from, 0], b: [to, 0], ...more });
+  const lay = (faces, drawn = new Map()) => {
+    const own = { ...district, buildings: [{ ...roof, faces }] };
+    const guests = models(district.buildings, bindDrawings(district.buildings, drawings));
+    const plans = typicals(own, drawn, undefined, undefined, guests);
+    return faces.map((f) => (plans.has(f) ? typicalDrawings(f, plans.get(f), 8).map(({ a, b }) => [a[0], b[0]].map((v) => +v.toFixed(2))) : []));
+  };
+  const wide = wall(0, 10), next = wall(6, 14), hidden = wall(2, 9);
+  const [all, rest, none] = lay([wide, next, hidden]);
+  assert.deepEqual([all[0][0], all.at(-1)[1]], [0, 10]);
+  assert.deepEqual([rest[0][0], rest.at(-1)[1]], [10, 14]);
+  assert.deepEqual(none, []);
+  // What was drawn from photos stays, however narrow.
+  assert.deepEqual(lay([wide, wall(0, 6)], new Map([[wide, drawings[0]]]))[1], []);
+  const [left] = (() => { const own = wall(0, 4.5), bigger = wall(0, 10); return lay([bigger, own], new Map([[own, drawings[0]]])); })();
+  assert.deepEqual([left[0][0], left.at(-1)[1]], [4.5, 10]);
+  // Walls that turn a corner or stand back from each other both keep their fronts.
+  assert.ok(lay([wide, wall(0, 8, { a: [0, 2], b: [8, 2] })]).every((f) => f.length));
 });
 
 test("a stair in the middle of the front changes side when mirrored", () => {

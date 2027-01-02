@@ -7,7 +7,7 @@ import test from "node:test";
 import { areas } from "./app/villeray/place.ts";
 
 // Those that take longest first.
-const rules = ["clashes", "bustleLights", "bustleWalks", "bustleGame", "backs", "clashesDriven", "bustle", "clashesGrown", "clearWays", "curb", "fields", "forecourts", "forest", "fuel", "room", "shops", "signs", "stations", "streetLife", "works", "zone"];
+const rules = ["clashes", "bustleLights", "bustleWalks", "bustleGame", "backs", "clashesDriven", "bustle", "clashesGrown", "clearWays", "curb", "fields", "forecourts", "forest", "fuel", "panes", "room", "shops", "signs", "stations", "streetLife", "works", "zone"];
 // Node 22 writes another form than this one when nobody looks at its output.
 const failures = (out) => out.slice(out.indexOf("failing tests:"));
 const built = areas.slice(1).filter(({ base }) => existsSync(new URL(`public${base}/district/homes.bin`, import.meta.url)));

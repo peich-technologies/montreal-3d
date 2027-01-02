@@ -1,5 +1,6 @@
 import type { Drawing } from "./facades";
 import type { Face } from "./geo";
+import { clearOpenings } from "./openings.ts";
 
 type Parts = NonNullable<Drawing["parts"]>;
 // Many homes stand on a lot no wider than a room. One part of the front carries
@@ -120,7 +121,7 @@ export function narrow(
     }
   }
   parts.push(["cap", 0, 0, 0, 0, 0, height + 0.03, 0, width, 0.07, 0, ...(cap?.slice(11) ?? ["#b7b4a7"])]);
-  return {
+  return clearOpenings({
     name,
     roof: like.roof,
     a,
@@ -135,5 +136,5 @@ export function narrow(
     rods,
     flight: [],
     parts,
-  };
+  });
 }

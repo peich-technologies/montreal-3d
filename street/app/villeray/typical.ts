@@ -36,6 +36,8 @@ export type Typical = {
   /** On which sides each section keeps clear of what stands before the neighbours. */
   sides?: number[];
   returns?: [boolean, boolean];
+  /** The stretch of the wall it is drawn on, as shares of its length. The rest stands behind another front. */
+  stretch?: [number, number];
 };
 export type Typicals = Map<Face, Typical>;
 
@@ -432,11 +434,55 @@ export function typicals(
       });
     }
   }
-  for (const roof of data.buildings) for (const face of roof.faces ?? []) {
-    const plan = result.get(face);
-    if (plan) plan.returns = returnsAt(face, roof.faces);
+  for (const roof of data.buildings) {
+    for (const face of roof.faces ?? []) {
+      const plan = result.get(face);
+      if (plan) plan.returns = returnsAt(face, roof.faces);
+    }
+    shareWalls(roof.faces ?? [], drawings, result);
   }
   return result;
+}
+
+/** What `other` covers of a wall it stands in line with, in metres from its end `a`. */
+function covered(face: Face, other: Face): [number, number] | undefined {
+  const run = span(face),
+    [x, z] = [0, 1].map((k) => (face.b[k] - face.a[k]) / run);
+  const [p, q] = [other.a, other.b].map(([u, v]) => [
+    (u - face.a[0]) * x + (v - face.a[1]) * z,
+    (u - face.a[0]) * z - (v - face.a[1]) * x,
+  ]);
+  const inLine = Math.abs(p[1]) < 0.3 && Math.abs(q[1]) < 0.3 && q[0] > p[0];
+  return inLine && Math.min(run, q[0]) - Math.max(0, p[0]) > 0.05 ? [p[0], q[0]] : undefined;
+}
+
+/** Two addresses can share a stretch of wall. It shows the home drawn from photos, or else the wider front. */
+function shareWalls(faces: Face[], drawings: Drawings, plans: Typicals) {
+  const rank = (f: Face) => (drawings.has(f) ? Infinity : span(f));
+  const shown = faces.filter((f) => drawings.has(f) || plans.has(f)).sort((f, g) => rank(g) > rank(f) ? 1 : rank(g) < rank(f) ? -1 : 0);
+  shown.forEach((face, i) => {
+    const plan = plans.get(face);
+    if (!plan) return;
+    const run = span(face);
+    let free: [number, number][] = [[0, run]];
+    for (const other of shown.slice(0, i)) {
+      const cut = covered(face, other);
+      if (cut) free = free.flatMap(([l, r]): [number, number][] => [[l, Math.min(r, cut[0])], [Math.max(l, cut[1]), r]]).filter(([l, r]) => r > l);
+    }
+    const [l, r] = free.sort((p, q) => q[1] - q[0] - p[1] + p[0])[0] ?? [0, 0],
+      left = r - l;
+    if (left === run) return;
+    if (left < 0.6) return void plans.delete(face);
+    plan.stretch = [l / run, r / run];
+    const count = Math.max(1, Math.round((plan.sections.length * left) / run)),
+      { model } = plan.sections[0];
+    plan.sections = plan.sections.slice(0, count);
+    // A home squeezed into the corner of its wall would have slits for windows.
+    if (model && left / count < 0.75 * model.width && left <= 7) {
+      plan.sections = [{ mirror: false }];
+      plan.narrow = { like: model.drawing, role: "windows", room: face.setback };
+    }
+  });
 }
 
 /** Ends where the wall folds in on another front of this roof. */
@@ -460,7 +506,8 @@ export type Plan = [
   mirrors: (0 | 1)[],
   lender: Lender,
   narrow: [role: string, room: number, brick: string, surface: number] | null,
-  sides?: number[],
+  sides?: number[] | null,
+  stretch?: [number, number],
 ];
 const colours = (seen: Face["seen"]): [string, number] => [seen?.brick ?? "", seen?.surface ?? -1];
 const seenAs = (brick: string, surface: number): Face["seen"] =>
@@ -490,7 +537,7 @@ export function writePlans(
     roof.faces.flatMap((face, k): Plan[] => {
       const plan = plans.get(face);
       if (!plan) return [];
-      const { sections, brick, narrow: thin, sides } = plan;
+      const { sections, brick, narrow: thin, sides, stretch } = plan;
       const lent = lender(thin?.like ?? sections[0].model!.drawing);
       return [[
         b,
@@ -499,7 +546,7 @@ export function writePlans(
         sections.map(({ mirror }) => (mirror ? 1 : 0)),
         lent,
         thin ? [thin.role, thin.room, ...colours(thin.seen)] : null,
-        ...(sides ? [sides] : []),
+        ...(stretch ? [sides ?? null, stretch] : sides ? [sides] : []),
       ] as Plan];
     }),
   );
@@ -529,7 +576,7 @@ export function readPlans(
     return found;
   }
   return new Map(
-    plans.map(([b, k, brick, mirrors, lender, thin, sides]): [Face, Typical] => [
+    plans.map(([b, k, brick, mirrors, lender, thin, sides, stretch]): [Face, Typical] => [
       data.buildings[b].faces[k],
       {
         brick,
@@ -553,6 +600,7 @@ export function readPlans(
             }
           : {}),
         ...(sides ? { sides } : {}),
+        ...(stretch ? { stretch } : {}),
       },
     ]),
   );
@@ -668,10 +716,11 @@ export function typicalDrawings(face: Face, plan: Typical, height: number) {
     dz = face.b[1] - face.a[1];
   // Deep windows need room before the plain front that the city keeps for the distance.
   const out = 0.13 / Math.hypot(dx, dz);
-  const at = (f: number): [number, number] => [
-    face.a[0] + dx * f + dz * out,
-    face.a[1] + dz * f - dx * out,
-  ];
+  const [from, to] = plan.stretch ?? [0, 1];
+  const at = (share: number): [number, number] => {
+    const f = from + (to - from) * share;
+    return [face.a[0] + dx * f + dz * out, face.a[1] + dz * f - dx * out];
+  };
   return plan.sections.map(({ model, mirror }, i) => {
     const place = [
       `${face.address} ${i}`,

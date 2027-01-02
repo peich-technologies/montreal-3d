@@ -835,6 +835,43 @@ function stain(d: Drawing, b: Bench, x: number, top: number, w: number, h: numbe
 
 // Draw a home's named parts in full. Boxes that no part stands for keep their shape
 // and take a surface that suits their colour.
+/** How far to both sides of an opening `w` wide the wall goes on at height `y`, from its middle. There a sill or a lintel ends. */
+export function bearing(d: Drawing, x: number, y: number, z: number, yaw: number, w: number): [number, number] {
+  const cos = Math.cos(yaw),
+    sin = Math.sin(yaw);
+  let known = false;
+  const stretches = d.wall.flatMap(([l, r, low, high, , front, back, turn]): [number, number][] => {
+    if (Math.abs((turn ?? 0) - yaw) > 0.05) return [];
+    const [face, rear] = [front ?? 0, back ?? -0.29];
+    const aside = (l + r) / 2 - x,
+      out = (face + rear) / 2 - z;
+    if (Math.abs(aside * sin + out * cos + (face - rear) / 2) > 0.08) return [];
+    const u = aside * cos - out * sin;
+    if (Math.abs(u) < (r - l + w) / 2) known = true;
+    if (y < low || y > high) return [];
+    return [[u - (r - l) / 2, u + (r - l) / 2]];
+  });
+  if (!known) return [-Infinity, Infinity];
+  const joint = 0.03;
+  /** Where the wall beside the opening ends on one side. */
+  const end = (side: number) => {
+    let at = w / 2;
+    const beside = stretches.map(([l, r]) => (side < 0 ? [-r, -l] : [l, r])).sort((p, q) => p[0] - q[0]);
+    for (const [l, r] of beside) if (l < at + joint) at = Math.max(at, r);
+    return side * at;
+  };
+  return [end(-1), end(1)];
+}
+
+/** The same place with nothing beyond these ends of its wall. */
+const upTo =
+  (put: Place, [left, right]: [number, number]): Place =>
+  (u, v, out, w, ...rest) => {
+    const [l, r] = [Math.max(left, u - w / 2), Math.min(right, u + w / 2)];
+    if (l > u - w / 2 || r < u + w / 2) put((l + r) / 2, v, out, r - l, ...rest);
+    else put(u, v, out, w, ...rest);
+  };
+
 export function craft(d: Drawing): Drawing {
   const random = chance(d);
   const b = new Bench();
@@ -870,7 +907,7 @@ export function craft(d: Drawing): Drawing {
     if (kind === "window") {
       const [type, frame, division, behind, across, down, , sill] = look;
       windowParts(
-        put,
+        sill === "none" ? put : upTo(put, bearing(d, x, y - h / 2 - 0.05, z, yaw, w)),
         w,
         h,
         type,
@@ -902,7 +939,7 @@ export function craft(d: Drawing): Drawing {
       );
       gives(kind);
     } else if (kind === "head")
-      headParts(put, w, h, look[0], look[1], d.brick, random);
+      headParts(upTo(put, bearing(d, x, y + 0.08, z, yaw, w)), w, h, look[0], look[1], d.brick, random);
     else if (kind === "arch")
       archParts(put, w, h, look[0], look[1], Number(look[2]), look[3], look[4], random);
     else if (kind === "crest") crestParts(put, w, h, look[0], look[1]);

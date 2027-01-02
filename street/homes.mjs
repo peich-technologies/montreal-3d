@@ -19,6 +19,7 @@ import { pavementHeight, sidewalkRise } from "./app/villeray/slabs.ts";
 import { settle } from "./app/villeray/town.ts";
 import { clearStairs } from "./app/villeray/stairways.ts";
 import { abroad, borrowed, borrowedShops, flush, models, typicalDrawings, typicals, writePlans } from "./app/villeray/typical.ts";
+import { clearOpenings } from "./app/villeray/openings.ts";
 import { looseDoors, upstairs, withoutLooseDoors } from "./app/villeray/upperDoors.ts";
 import { roofWithinLot, withinLot } from "./app/villeray/withinLot.ts";
 import { crowded, overLanes, overWalls, tangled } from "./clashes/neighbours.mjs";
@@ -34,9 +35,9 @@ const read = readIn(folder);
 const packed = readFileSync(folder + "facades.bin");
 const stores = read("shops");
 const portraits = JSON.parse(gunzipSync(readFileSync("shop-portraits.bin")));
-const drawings = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores, portraits.drawn)), 0.04)));
+const drawings = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(clearOpenings(d), stores, portraits.drawn)), 0.04)));
 // The same walls with plain shop fronts, which decide who lends to whom.
-const common = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(withShops(d, stores))));
+const common = JSON.parse(gunzipSync(packed)).map((d) => withoutLooseDoors(roofWithinLot(withShops(clearOpenings(d), stores))));
 const place = read("district"),
   { buildings } = place;
 const records = read("roofs");
@@ -53,7 +54,7 @@ function neighbours() {
   const [x, z] = shiftOf(areas[0], area),
     [east, south] = place.middle ?? [0, 0],
     shifted = [x + east, z + south];
-  const drawn = read("facades").map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(d, stores))))).filter((d) => !tangled(d));
+  const drawn = read("facades").map((d) => withoutLooseDoors(roofWithinLot(clearStairs(withShops(clearOpenings(d), stores))))).filter((d) => !tangled(d));
   return abroad(models(buildings, bindDrawings(buildings, drawn)), shifted);
 }
 let guests = neighbours();

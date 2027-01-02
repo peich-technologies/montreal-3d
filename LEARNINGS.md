@@ -2481,3 +2481,30 @@ The allowed share of sidewalk through posts went down from 0.4% and 0.6% to 0.1%
 **Limits.** The standard plans, two swapped canopies and the stations without an entrance are corrected in [a later entry](#fuel-canopies). Prices are those of one day.
 
 **Next test.** [Done](#fuel-canopies) for the 26 standard plans. Next are the canopies that come from the survey.
+
+## 2027-01-01 | What clips in the windows of the Plateau?
+
+**Question.** Parts of homes stand in windows and doors on the live map, in the Plateau in particular. Where, and why?
+
+**Method.** 74 close views from the sidewalk in both halves, then [an audit](street/clashes/panes.mjs) that sends 64 rays out from the glass of every window and door, as the viewer draws them, and names what they meet. It also looks for a wall behind both ends of each sill and lintel, and for two fronts on one wall. The worst hits of each kind were checked by eye. 306,000 openings in four areas; 26 to 39 s an area on a busy machine.
+
+**Causes and outcome.** All are settled by rule, when the files for the viewer are made or when a home is drawn close by. No home needs a new drawing.
+
+| What, before and after | Plateau 1 | Plateau 2 | La Petite-Patrie | Villeray |
+| --- | --- | --- | --- | --- |
+| Openings a fifth hidden by a cornice or the edge of a roof | 0, 0 | 100, 0 | 4, 0 | 0, 0 |
+| By anything of the next front | 18, 6 | 174, 7 | 49, 30 | 47, 30 |
+| By corner stones, bands or panels | 15, 2 | 17, 3 | 33, 7 | 35, 27 |
+| By a downspout | 3, 0 | 0, 0 | 102, 0 | 37, 0 |
+| Ends of sills and lintels without a wall | 1,140, 306 | 1,443, 272 | 1,819, 217 | 1,834, 124 |
+
+- Two addresses of one building can share a stretch of wall, and both borrowed a front. Now [one keeps it](street/app/villeray/typical.ts).
+- Corner stones and cornices were drawn without regard for the openings. [`openings.ts`](street/app/villeray/openings.ts) cuts them there.
+- A band took its depth from the middle of the front, so one that met a bay ran on through the air, on 134 homes. Arches lay flat over windows on the turned sides of a bay, on 9 homes.
+- Sills and lintels ran a fixed length past their window, also round a corner.
+
+**What failed first.** The first pictures after the fix looked the same as before, because the page reads `public/plots`, which `plots.mjs` writes after `homes.mjs`. Ending a sill where the wall under its window ends doubled the count of hanging stones: a window over a door rests on the wall beside it. The audit missed the bands and the arches, which only the pictures showed.
+
+**Limitations.** Flicker was looked for in nine pairs of views 3 cm apart, and none was found on walls or windows. Changes with distance were not compared. What is left: the corner post of a bay over the edge of a slanted window (8 and 9 homes of the Plateau over a fifth of the glass), fronts behind another building or a shop, 2 homes with slates over a dormer window, and the letters of some shops inside their awning.
+
+**Next test.** Draw the windows of slanted bay sides clear of the corner post, and add bands and awnings to the audit.
